@@ -14,3 +14,12 @@ s13-evidence
 .DS_Store
 .env*
 !docker-compose.yml
+
+.reeprov
+**/.reeprov
+**/.agentpulse
+**/.env*
+**/*.pem
+**/*.key
+**/node_modules
+**/.next
