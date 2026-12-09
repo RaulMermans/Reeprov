@@ -232,10 +232,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // Unlocked: render shell with full nav and content.
   return (
-    <DashboardAuthContext.Provider value={{ isUnlocked: true, lock, onUnauthorized }}>
+    <DashboardAuthContext.Provider value={{ isUnlocked: true, lock, onUnauthorized, readOnlyDemo: operatingMode === "hosted_demo" }}>
       <div className="min-h-screen bg-[#f7f8fb] text-slate-900">
-        <NavBar onLock={lock} />
+        <NavBar onLock={operatingMode === "hosted_demo" ? undefined : lock} readOnlyDemo={operatingMode === "hosted_demo"} />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          {operatingMode === "hosted_demo" && <div className="mb-5 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><strong>Public demonstration · read only.</strong> Explore synthetic runs, saved comparisons and regression evidence. Live execution, ingestion and changes are disabled.</div>}
           {children}
         </main>
       </div>
