@@ -9,6 +9,10 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        dockerfile: [Dockerfile, Dockerfile.cloud-demo]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,9 +23,9 @@ jobs:
       - name: Gateway policy tests
         run: npx vitest run scripts/cloud-demo-gateway.test.mjs
       - name: Build image
-        run: docker build -f Dockerfile.cloud-demo -t reeprov-cloud-demo .
+        run: docker build -f ${{ matrix.dockerfile }} -t reeprov-cloud-demo .
       - name: Start image
-        run: docker run -d --name reeprov-demo -e PORT=8090 -p 127.0.0.1:8090:8090 reeprov-cloud-demo
+        run: docker run -d --name reeprov-demo -e K_SERVICE=reeprov -e PORT=8090 -p 127.0.0.1:8090:8090 reeprov-cloud-demo
       - name: Verify synthetic evidence and read-only boundary
         run: |
           set -eu
@@ -44,9 +48,22 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/runs/compare" -d '{}')" = 405
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/admin/migrate")" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/runs/not-a-demo-run")" = 404
+      - name: Verify ordinary Docker remains private
+        if: matrix.dockerfile == 'Dockerfile'
+        run: |
+          set -eu
+          docker run -d --name reeprov-private -e PORT=8091 -p 127.0.0.1:8091:8091 reeprov-cloud-demo
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --connect-timeout 2 --max-time 5 -fsS http://127.0.0.1:8091/api/health; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          curl -fsS http://127.0.0.1:8091/api/auth/session | jq -e '.mode == "self_hosted" and .requiresAuth == true and .authenticated == false'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8091/api/projects)" = 401
       - name: Logs
         if: always()
         run: docker logs reeprov-demo || true
       - name: Cleanup
         if: always()
-        run: docker rm -f reeprov-demo || true
+        run: docker rm -f reeprov-demo reeprov-private || true
