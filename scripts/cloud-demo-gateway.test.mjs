@@ -13,3 +13,11 @@ test("rejects mutations, admin, scanner, arbitrary runs and traversal", () => {
   for (const url of ["/api/admin/migrate", "/api/scan", "/api/repos", "/api/projects/demo-support-agent/export", "/api/runs/other-run", "/dashboard/settings", "/api/auth/unlock"]) assert.equal(classify("GET", url).status, 404, url);
   for (const url of ["//example.com", "/api/runs/../admin/migrate", "/api/runs/%2e%2e/admin", "/api/baselines?id=../secret", "/api/runs?url=http://example.com", "/_next/static/../../api/admin/migrate"]) assert.equal(classify("GET", url).status, 400, url);
 });
+
+ test("strips tracking parameters from shared links without weakening route policy", () => {
+  assert.deepEqual(classify("GET", "/dashboard?utm_source=chatgpt.com"), { status: 200, target: "/dashboard" });
+  assert.deepEqual(classify("GET", "/dashboard/runs/compare?utm_source=LinkedIn&baseline=demo_run_success_001&fbclid=abc.def"), { status: 200, target: "/dashboard/runs/compare?baseline=demo_run_success_001" });
+  assert.equal(classify("GET", "/api/admin/migrate?utm_source=chatgpt.com").status, 404);
+  assert.equal(classify("POST", "/dashboard?utm_source=chatgpt.com").status, 405);
+  assert.equal(classify("GET", "/api/runs?utm_source=chatgpt.com&url=http://example.com").status, 400);
+});
