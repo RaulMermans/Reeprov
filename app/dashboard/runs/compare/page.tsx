@@ -17,7 +17,7 @@ import type { RunRecord, TraceEvent, ToolCallRecord, EvalResult } from "@/lib/pr
 function ComparePageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { onUnauthorized } = useDashboardAuth();
+  const { onUnauthorized, readOnlyDemo } = useDashboardAuth();
 
   const baselineParam = searchParams.get("baseline") ?? "";
   const candidateParam = searchParams.get("candidate") ?? "";
@@ -70,10 +70,18 @@ function ComparePageContent() {
     if (comparisonIdParam) {
       void loadComparisonById(comparisonIdParam);
     } else if (baselineParam && candidateParam) {
-      void runComparison(baselineParam, candidateParam);
+      if (readOnlyDemo) {
+        void fetch(`/api/runs/compare?baseline=${encodeURIComponent(baselineParam)}&candidate=${encodeURIComponent(candidateParam)}`)
+          .then(async res => {
+            if (!res.ok) throw new Error("Saved comparison unavailable.");
+            const data = await res.json();
+            if (!data.comparisons?.length) throw new Error("No saved comparison for these runs.");
+            await loadComparisonById(data.comparisons[0].comparison_id);
+          }).catch(err => setError((err as Error).message));
+      } else void runComparison(baselineParam, candidateParam);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comparisonIdParam, baselineParam, candidateParam]);
+  }, [comparisonIdParam, baselineParam, candidateParam, readOnlyDemo]);
 
   async function loadComparisonById(id: string) {
     setLoading(true);
@@ -202,7 +210,7 @@ function ComparePageContent() {
       </div>
 
       {/* Launcher Bar (if no comparison yet or wanting to select new runs) */}
-      <Card className="mb-6 p-5 shadow-sm">
+      {!readOnlyDemo && <Card className="mb-6 p-5 shadow-sm">
         <form onSubmit={handleStartCompare} className="flex flex-wrap items-end gap-4">
           <div className="min-w-64 flex-1">
             <label htmlFor="baseline-input" className="block text-xs font-semibold text-slate-700">
@@ -251,7 +259,7 @@ function ComparePageContent() {
             {loading ? "Comparing..." : "Compare Runs"}
           </Button>
         </form>
-      </Card>
+      </Card>}
 
       {/* Loading state */}
       {loading && (
@@ -341,9 +349,7 @@ function ComparePageContent() {
                   </p>
                 </div>
                 <Link
-                  href={`/dashboard/runs/compare?baseline=${encodeURIComponent(
-                    c.baseline_run_id
-                  )}&candidate=${encodeURIComponent(c.candidate_run_id)}`}
+                  href={readOnlyDemo ? `/dashboard/runs/compare?comparisonId=${encodeURIComponent(c.comparison_id)}` : `/dashboard/runs/compare?baseline=${encodeURIComponent(c.baseline_run_id)}&candidate=${encodeURIComponent(c.candidate_run_id)}`}
                   className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
                 >
                   View Diff

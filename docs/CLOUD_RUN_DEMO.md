@@ -7,7 +7,8 @@ The visitor can explore Projects, Runs, saved comparisons, evaluation definition
 ## Verify locally
 
 ```sh
-node --test scripts/cloud-demo-gateway.test.mjs
+npm ci
+npx vitest run scripts/cloud-demo-gateway.test.mjs
 docker build -f Dockerfile.cloud-demo -t reeprov-cloud-demo .
 docker run --rm -p 127.0.0.1:8080:8080 reeprov-cloud-demo
 ```

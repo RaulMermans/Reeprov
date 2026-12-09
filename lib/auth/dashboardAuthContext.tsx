@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 export interface DashboardAuthContextValue {
   isUnlocked: boolean;
+  readOnlyDemo?: boolean;
   lock: () => void;
   onUnauthorized: (message?: string) => void;
 }
