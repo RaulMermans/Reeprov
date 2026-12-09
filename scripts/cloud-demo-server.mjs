@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import process from "node:process";
 import console from "node:console";
 import { setTimeout } from "node:timers";
+import { waitForBackend } from "./cloud-demo-readiness.mjs";
 import { classifyDemoRequest } from "./cloud-demo-gateway.mjs";
 
 if (process.env.REEPROV_HOSTED_DEMO !== "1") throw new Error("Explicit hosted demo mode is required.");
@@ -64,13 +65,26 @@ const server = createServer((req, res) => {
     incoming.pipe(res);
   });
   upstream.on("timeout", () => upstream.destroy());
-  upstream.on("error", () => { if (!res.headersSent) json(res, 503, { error: "Demo backend unavailable" }); else res.destroy(); });
+  upstream.on("error", error => {
+    if (res.destroyed) return;
+    console.error("Demo upstream request failed:", error.code ?? error.name);
+    if (!res.headersSent) json(res, 503, { error: "Demo backend unavailable" }); else res.destroy();
+  });
   res.on("close", () => upstream.destroy());
   req.resume();
   upstream.end();
 });
 server.requestTimeout = 20000;
 server.headersTimeout = 10000;
+// Cloud Run considers the container ready when the external port opens.
+// Keep that port closed until the internal Next.js HTTP backend is healthy.
+try {
+  await waitForBackend({ port: 3001 });
+} catch (error) {
+  console.error("Demo backend failed startup readiness:", error.message);
+  child.kill("SIGTERM");
+  process.exit(1);
+}
 server.listen(port, "0.0.0.0", () => console.info("Reeprov read-only demo gateway listening on " + port));
 const stop = () => {
   if (closing) return;
