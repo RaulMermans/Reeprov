@@ -1,7 +1,7 @@
 {
-  "timestamp": "2026-10-16T11:03:19.090Z",
-  "total_scanned_hits": 742,
-  "approved_legacy_hits": 742,
+  "timestamp": "2026-12-09T22:09:31.688Z",
+  "total_scanned_hits": 736,
+  "approved_legacy_hits": 736,
   "unapproved_active_hits": 0,
   "status": "PASSED",
   "unapproved_items": []

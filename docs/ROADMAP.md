@@ -348,6 +348,12 @@ Verdict `EXTERNAL_REPLAY_AND_FORK_VERIFIED` (see `docs/sprints/S13-external-repl
 
 Still open: Python host replay, OS-level isolation for untrusted host code, a live Postgres concurrency test, an SDK release (version decision pending owner approval), and a live LLM leg.
 
+## Sprint 14 — Reeprov OS Foundation
+
+Studio chrome becomes Reeprov OS: debugging workspace shell, Connect Agent entry, capability profiles, and route aliases. Replay/eval/regression engines are unchanged. Details: `docs/sprints/S14-os-foundation.md`.
+
+Next: Sprint 15 universal connectivity and onboarding; 16 ingestion adapters; 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification.
+
 ## Sprint P1 — Runtime & Evidence Readiness
 
 Establishes experimental readiness for later multi-agent research without implementing SwarmGuard.

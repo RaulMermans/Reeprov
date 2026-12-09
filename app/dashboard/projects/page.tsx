@@ -4,10 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ConnectAgentWizard } from "@/components/projects/ConnectAgentWizard";
 import { FirstLaunchOnboarding } from "@/components/projects/FirstLaunchOnboarding";
+import { EmptyState } from "@/components/os/EmptyState";
+import { EvidenceBadge } from "@/components/os/EvidenceBadge";
+import { useDashboardAuth } from "@/lib/auth/dashboardAuthContext";
+import { capabilitiesFromReadiness } from "@/lib/studio/capabilityProfile";
 import type { Project } from "@/lib/projects/projectTypes";
 import type { CaptureReadinessReport } from "@/lib/projects/captureReadiness";
 
 export default function ProjectsPage() {
+  const { readOnlyDemo } = useDashboardAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -139,8 +144,15 @@ export default function ProjectsPage() {
     );
   }
 
-  // First-launch empty state
   if (projects.length === 0) {
+    if (readOnlyDemo) {
+      return (
+        <EmptyState
+          title="No agents in this public demonstration store"
+          body="The hosted demo is read-only. It does not create projects or issue ingest keys."
+        />
+      );
+    }
     return (
       <FirstLaunchOnboarding
         onDemoLoaded={() => void fetchProjects()}
@@ -154,20 +166,26 @@ export default function ProjectsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="text-xl font-bold text-slate-950">Projects</h1>
+          <h1 className="text-xl font-bold text-slate-950">Agents</h1>
           <p className="mt-1 text-xs text-slate-500">
-            Local AI agent projects and execution environments.
+            Connected agents use the existing project identity and storage model.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setWizardOpen(true)}
-            className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-800 transition"
-          >
-            + Connect Agent
-          </button>
+          {!readOnlyDemo ? (
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="rounded-lg bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-teal-800 transition"
+            >
+              + Connect Agent
+            </button>
+          ) : (
+            <Link href="/dashboard/connect" className="text-xs font-semibold text-teal-700">
+              Connect Agent (preview)
+            </Link>
+          )}
         </div>
       </div>
 
@@ -262,20 +280,24 @@ export default function ProjectsPage() {
                   >
                     Quality Score
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleExport(p.id)}
-                    className="rounded px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
-                  >
-                    Export
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDelete(p.id, p.name)}
-                    className="rounded px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
-                  >
-                    Delete
-                  </button>
+                  {!readOnlyDemo ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleExport(p.id)}
+                        className="rounded px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition"
+                      >
+                        Export
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDelete(p.id, p.name)}
+                        className="rounded px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 transition"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : null}
                 </div>
 
                 <Link
@@ -316,46 +338,17 @@ export default function ProjectsPage() {
             </div>
 
             <div className="py-4 space-y-4">
-              {/* Score card */}
-              <div className="flex items-center justify-between rounded-xl bg-slate-50 p-4 border border-slate-200">
-                <div>
-                  <span className="text-xs font-semibold text-slate-500">Overall Diagnostic Quality</span>
-                  <div className="text-2xl font-black text-slate-950">
-                    {readinessModal.report.overallScore} / 100
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-semibold text-slate-500">Replay Projection</span>
-                  <div className="text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 rounded px-2 py-1 mt-0.5 font-mono">
-                    {readinessModal.report.replayProjection.projectedMode}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-xs text-slate-600 bg-slate-50/50 p-3 rounded-lg border border-slate-100 leading-relaxed">
-                {readinessModal.report.replayProjection.explanation}
-              </div>
-
-              {/* Dimensions list */}
+              <p className="text-xs text-slate-600">{readinessModal.report.replayProjection.explanation}</p>
               <div>
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Evidence Coverage</h4>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                  {readinessModal.report.dimensions.map((dim, i) => (
-                    <div key={i} className="flex items-center justify-between rounded-lg border border-slate-100 p-2 text-xs">
-                      <span className="font-medium text-slate-800">{dim.name}</span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          dim.level === "COMPLETE"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : dim.level === "PARTIAL"
-                            ? "bg-amber-50 text-amber-700"
-                            : dim.level === "NOT_APPLICABLE"
-                            ? "bg-slate-100 text-slate-500"
-                            : "bg-red-50 text-red-700"
-                        }`}
-                      >
-                        {dim.level}
-                      </span>
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Capability profile</h4>
+                <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                  {capabilitiesFromReadiness(readinessModal.report).map((item) => (
+                    <div key={item.id} className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 p-2 text-xs">
+                      <div>
+                        <span className="font-medium text-slate-800">{item.label}</span>
+                        <p className="text-slate-500">{item.detail}</p>
+                      </div>
+                      <EvidenceBadge state={item.state} />
                     </div>
                   ))}
                 </div>

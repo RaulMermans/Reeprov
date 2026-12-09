@@ -4,7 +4,9 @@
 
   <h1>REEPROV</h1>
 
-  **The debugging and regression lab for AI agents.**
+  **Any agent. One debugging workspace.**
+
+  Connect your agent. Reproduce the failure. Prove the fix.
 
   Capture what happened. Replay recorded boundaries. Find the first divergence.<br>
   Test a candidate fix before the same failure reaches production again.

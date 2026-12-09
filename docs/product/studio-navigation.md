@@ -1,14 +1,18 @@
 # Studio Navigation & Workspace Structure
 
-The Reeprov Studio UI provides a focused developer experience organized around debugging, evaluating, and governing autonomous AI agents.
+Reeprov OS is a desktop-first engineering workspace for inspecting, reproducing, comparing, and evaluating agent executions. It is not an agent framework.
 
-## Core Navigation Modules
+Shell: `components/os/OsShell.tsx`. Route table: `docs/product/os-routes.md`.
 
-1. **Project Switcher**: Located in the top navigation bar (`components/layout/NavBar.tsx`), allowing operators to seamlessly switch active projects, view project health, or create new projects.
-2. **Projects Overview** (`/dashboard/projects`): Comprehensive project management displaying capture readiness scores, run counts, active frameworks, and project export/deletion options.
-3. **Run Debugger** (`/dashboard/runs/[runId]`): Execution trace inspection, interactive visual run graph, token attribution, memory intelligence, and checkpoint timelines.
-4. **Run Comparison** (`/dashboard/runs/compare`): Diff view contrasting two run executions, highlighting divergent branches, prompt mutations, and output variances.
-5. **Eval Studio** (`/dashboard/evals`): Systematic dataset evaluation, evaluation suites, test cases, and custom metric assertions.
-6. **Experiment Lab** (`/dashboard/experiments`): Systematic experimentation matrix, parameter sweeps, and comparative trial scoring.
-7. **Regression Studio** (`/dashboard/regressions`): Golden run baselines, regression gate checks, capability snapshots, and drift detection.
-8. **Settings & Privacy** (`/dashboard/settings`): Storage directory inspection, active operating mode indicator, demo project reset, and zero-telemetry verification.
+## Primary domains
+
+1. **Overview** (`/dashboard`): connected agents, investigation candidates, recent executions, evidence-backed comparisons.
+2. **Agents** (`/dashboard/agents`, alias `/dashboard/projects`): project identity, integrations, capture capability profile.
+3. **Investigations** (`/dashboard/investigations`): failed/degraded/eval-failing runs linked to existing execution views. Not a persistent case system.
+4. **Executions** (`/dashboard/runs`): recorded runs and the visual execution canvas.
+5. **Replay Lab** (`/dashboard/replay`): host-replay/fork prerequisites and saved comparisons (`/dashboard/runs/compare`).
+6. **Evaluations** (`/dashboard/evals`): existing Eval Studio.
+7. **Regression Center** (`/dashboard/regressions`): existing Regression Studio.
+8. **Settings** (`/dashboard/settings`): private installs only.
+
+Connect Agent (`/dashboard/connect`) is the onboarding entry. Command palette: ⌘K / Ctrl+K.

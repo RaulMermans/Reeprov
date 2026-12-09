@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { NavBar } from "@/components/layout/NavBar";
+import { OsShell } from "@/components/os/OsShell";
+import { WorkspaceProvider } from "@/components/os/WorkspaceProvider";
 import { DashboardAuthContext } from "@/lib/auth/dashboardAuthContext";
 import { clearInternalKey, getInternalKey, setInternalKey } from "@/lib/auth/internalKey";
 import type { FormEvent } from "react";
@@ -230,16 +231,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Unlocked: render shell with full nav and content.
+  const readOnlyDemo = operatingMode === "hosted_demo";
+
   return (
-    <DashboardAuthContext.Provider value={{ isUnlocked: true, lock, onUnauthorized, readOnlyDemo: operatingMode === "hosted_demo" }}>
-      <div className="min-h-screen bg-[#f7f8fb] text-slate-900">
-        <NavBar onLock={operatingMode === "hosted_demo" ? undefined : lock} readOnlyDemo={operatingMode === "hosted_demo"} />
-        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          {operatingMode === "hosted_demo" && <div className="mb-5 rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><strong>Public demonstration · read only.</strong> Explore synthetic runs, saved comparisons and regression evidence. Live execution, ingestion and changes are disabled.</div>}
+    <DashboardAuthContext.Provider value={{ isUnlocked: true, lock, onUnauthorized, readOnlyDemo, operatingMode }}>
+      <WorkspaceProvider>
+        <OsShell
+          readOnlyDemo={readOnlyDemo}
+          operatingMode={operatingMode}
+          onLock={readOnlyDemo ? undefined : lock}
+        >
           {children}
-        </main>
-      </div>
+        </OsShell>
+      </WorkspaceProvider>
     </DashboardAuthContext.Provider>
   );
 }

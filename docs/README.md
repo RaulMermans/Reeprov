@@ -11,7 +11,11 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [First Run Experience](product/first-run.md) — Walkthrough of what to expect on initial execution.
 
 ## 2. Product Guides
-- [Studio Navigation](product/studio-navigation.md) — Exploration of the product views: Projects, Runs, Compare, Evals, Regressions.
+- [Studio Navigation](product/studio-navigation.md) — Reeprov OS domains and workspace structure.
+- [OS routes](product/os-routes.md) — Canonical paths and legacy aliases.
+- [OS design tokens](product/os-design-system.md)
+- [Integration capability matrix](product/integration-capability-matrix.md)
+- [OS shell ADR](architecture/os-shell.md)
 - [Run Debugger](product/run-debugger.md) — Trajectory inspection, step graphs, token usage, and boundary analysis.
 - [Eval Studio](product/eval-studio.md) — Test suites, evaluation datasets, and automated model benchmarks.
 - [Experiment Lab](product/experiment-lab.md) — Hypothesis tracking, lineage trees, and "Fork from Here".
