@@ -21,11 +21,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Gateway policy tests
-        run: npx vitest run scripts/cloud-demo-gateway.test.mjs
+        run: npx vitest run scripts/cloud-demo-gateway.test.mjs scripts/cloud-demo-readiness.test.mjs
       - name: Build image
         run: docker build -f ${{ matrix.dockerfile }} -t reeprov-cloud-demo .
       - name: Start image
-        run: docker run -d --name reeprov-demo -e K_SERVICE=reeprov -e PORT=8090 -p 127.0.0.1:8090:8090 reeprov-cloud-demo
+        run: docker run -d --name reeprov-demo --cpus=1 --memory=1g -e K_SERVICE=reeprov -e PORT=8090 -p 127.0.0.1:8090:8090 reeprov-cloud-demo
       - name: Verify synthetic evidence and read-only boundary
         run: |
           set -eu
@@ -37,6 +37,10 @@ jobs:
             sleep 2
           done
           test "$ready" = 1
+          curl -fsS "$base/dashboard?utm_source=chatgpt.com" -o /tmp/reeprov-shared.html
+          grep -q '<html' /tmp/reeprov-shared.html
+          curl -fsS "$base/dashboard" -o /tmp/reeprov-overview.html
+          grep -q '<html' /tmp/reeprov-overview.html
           curl -fsS "$base/dashboard/projects" -o /tmp/reeprov-demo.html
           grep -q '<html' /tmp/reeprov-demo.html
           curl -fsS "$base/api/auth/session" | jq -e '.mode == "hosted_demo" and .requiresAuth == false'
