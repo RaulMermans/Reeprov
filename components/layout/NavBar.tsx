@@ -24,7 +24,7 @@ const DEVELOPER_TOOLS_ITEMS = [
   { label: "Experiment Lab", href: "/dashboard/experiments" },
 ] as const;
 
-export function NavBar({ onLock }: { onLock?: () => void }) {
+export function NavBar({ onLock, readOnlyDemo = false }: { onLock?: () => void; readOnlyDemo?: boolean }) {
   const pathname = usePathname();
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -34,7 +34,9 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
     return pathname.startsWith(href);
   }
 
-  const isDevToolActive = DEVELOPER_TOOLS_ITEMS.some((item) => isActive(item.href));
+  const primaryItems = PRIMARY_NAV_ITEMS.filter(item => !readOnlyDemo || item.label !== "Settings");
+  const developerItems = DEVELOPER_TOOLS_ITEMS.filter(item => !readOnlyDemo || item.label === "Overview");
+  const isDevToolActive = developerItems.some((item) => isActive(item.href));
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
@@ -43,7 +45,7 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
           <Link href="/dashboard" className="flex shrink-0 items-center gap-2">
             <span className="text-sm font-bold tracking-tight text-slate-950">Reeprov</span>
             <span className="hidden rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-xs font-medium text-teal-700 sm:inline">
-              Personal Studio
+              {readOnlyDemo ? "Public demo" : "Personal Studio"}
             </span>
           </Link>
 
@@ -53,7 +55,7 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
             Menu
           </button>
           <nav aria-label="Main navigation" className="hidden min-w-0 items-center gap-1 overflow-x-auto sm:flex">
-            {PRIMARY_NAV_ITEMS.map(({ label, href }) => (
+            {primaryItems.map(({ label, href }) => (
               <Link
                 key={href}
                 href={href}
@@ -98,7 +100,7 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
                   <div className="px-3 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                     Advanced & History
                   </div>
-                  {DEVELOPER_TOOLS_ITEMS.map(({ label, href }) => (
+                  {developerItems.map(({ label, href }) => (
                     <Link
                       key={href}
                       href={href}
@@ -119,7 +121,7 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
         </div>
         {mobileOpen && <nav id="mobile-main-navigation" aria-label="Mobile navigation"
           className="absolute left-4 right-4 top-full z-50 grid gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg sm:hidden">
-          {[...PRIMARY_NAV_ITEMS, ...DEVELOPER_TOOLS_ITEMS].map(({ label, href }) => (
+          {[...primaryItems, ...developerItems].map(({ label, href }) => (
             <Link key={href} href={href} onClick={() => setMobileOpen(false)}
               className="rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
               aria-current={isActive(href) ? "page" : undefined}>{label}</Link>
@@ -129,7 +131,7 @@ export function NavBar({ onLock }: { onLock?: () => void }) {
         <div className="flex shrink-0 items-center gap-3">
           <div className="hidden items-center gap-1.5 text-xs text-slate-500 sm:flex" title="Dashboard is unlocked">
             <span className="h-1.5 w-1.5 rounded-full bg-teal-400" aria-hidden />
-            Unlocked
+            {readOnlyDemo ? "Read only" : "Unlocked"}
           </div>
           {onLock && (
             <button
