@@ -1,0 +1,50 @@
+name: Hosted Reeprov demo
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Gateway policy tests
+        run: node --test scripts/cloud-demo-gateway.test.mjs
+      - name: Build image
+        run: docker build -f Dockerfile.cloud-demo -t reeprov-cloud-demo .
+      - name: Start image
+        run: docker run -d --name reeprov-demo -e PORT=8090 -p 127.0.0.1:8090:8090 reeprov-cloud-demo
+      - name: Verify synthetic evidence and read-only boundary
+        run: |
+          set -eu
+          base=http://127.0.0.1:8090
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --connect-timeout 2 --max-time 5 -fsS "$base/api/health"; then ready=1; break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' reeprov-demo)" != true ]; then docker logs reeprov-demo; exit 1; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          curl -fsS "$base/dashboard/projects" -o /tmp/reeprov-demo.html
+          grep -q '<html' /tmp/reeprov-demo.html
+          curl -fsS "$base/api/auth/session" | jq -e '.mode == "hosted_demo" and .requiresAuth == false'
+          curl -fsS "$base/api/projects" | jq -e '.projects | length == 1 and .[0].id == "demo-support-agent"'
+          curl -fsS "$base/api/runs" | jq -e '.runs | length >= 2'
+          curl -fsS "$base/api/runs/demo_run_success_001/canonical" | jq -e '.identity.run_id == "demo_run_success_001"'
+          curl -fsS "$base/api/runs/compare" | jq -e '.comparisons | length >= 1'
+          curl -fsS "$base/api/baselines" | jq -e '.baselines | length >= 1'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/runs/compare" -d '{}')" = 405
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/admin/migrate")" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/runs/not-a-demo-run")" = 404
+      - name: Logs
+        if: always()
+        run: docker logs reeprov-demo || true
+      - name: Cleanup
+        if: always()
+        run: docker rm -f reeprov-demo || true
