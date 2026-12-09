@@ -2,6 +2,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { createServer, request } from "node:http";
 import { mkdtempSync } from "node:fs";
 import process from "node:process";
+import console from "node:console";
+import { setTimeout } from "node:timers";
 import { classifyDemoRequest } from "./cloud-demo-gateway.mjs";
 
 if (process.env.REEPROV_HOSTED_DEMO !== "1") throw new Error("Explicit hosted demo mode is required.");
