@@ -7,7 +7,10 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 ## 1. Getting Started
 - [Quick Start Guide](../README.md#quick-start) — Local clone, installation, and first launch.
 - [Migration Guide](migration/reeprov-to-reeprov.md) — Upgrading from Reeprov to Reeprov.
-- [Connect Your Agent](product/connect-agent.md) — 3-step project onboarding and framework instrumentation.
+- [Connect Your Agent](product/connect-agent.md) — unified five-stage onboarding.
+- [Onboarding ADR](architecture/os-onboarding.md)
+- [Connection diagnostics](product/connection-diagnostics.md)
+- [Sprint 15](sprints/S15-universal-agent-connectivity.md)
 - [First Run Experience](product/first-run.md) — Walkthrough of what to expect on initial execution.
 
 ## 2. Product Guides

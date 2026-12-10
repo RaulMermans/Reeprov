@@ -445,7 +445,10 @@ html:not(.dark) .os-connect-btn {
 
 .os-badge-verified,
 .os-badge-available,
-.os-badge-ok {
+.os-badge-ok,
+.os-badge-verified_generic_sdk,
+.os-badge-verified_manual_rest,
+.os-badge-verified_native_adapter {
   color: var(--os-ok);
 }
 
@@ -459,7 +462,9 @@ html:not(.dark) .os-connect-btn {
 
 .os-badge-unsupported,
 .os-badge-not_configured,
-.os-badge-planned {
+.os-badge-missing_prerequisites,
+.os-badge-planned,
+.os-badge-compatible_unverified {
   color: var(--os-muted);
 }
 

@@ -6,13 +6,21 @@ export type CapabilityState =
   | "partial"
   | "unsupported"
   | "unverified"
-  | "not_configured";
+  | "not_configured"
+  | "missing_prerequisites";
+
+export type CapabilityProvenance = "capture_readiness" | "none";
 
 export interface CapabilityItem {
   id: string;
   label: string;
   state: CapabilityState;
   detail: string;
+  evidenceReferences: string[];
+  missingPrerequisites: string[];
+  nextStep: string;
+  provenance: CapabilityProvenance;
+  verificationStatus: "verified" | "inferred" | "unverified";
 }
 
 function fromDimension(
@@ -27,30 +35,119 @@ function mapLevel(level: ReadinessLevel | undefined, absent: CapabilityState = "
   if (level === "COMPLETE") return "available";
   if (level === "PARTIAL") return "partial";
   if (level === "NOT_APPLICABLE") return "unsupported";
+  if (level === "ABSENT") return "missing_prerequisites";
   return absent;
 }
+
+function item(
+  partial: Omit<CapabilityItem, "provenance" | "verificationStatus" | "evidenceReferences" | "missingPrerequisites" | "nextStep"> &
+    Partial<Pick<CapabilityItem, "evidenceReferences" | "missingPrerequisites" | "nextStep" | "provenance" | "verificationStatus">>,
+): CapabilityItem {
+  const state = partial.state;
+  return {
+    evidenceReferences: [],
+    missingPrerequisites: [],
+    nextStep: "Instrument start/complete and inspect the first persisted run.",
+    provenance: "none",
+    verificationStatus: state === "verified" || state === "available" ? "inferred" : "unverified",
+    ...partial,
+  };
+}
+
+const EMPTY: CapabilityItem[] = [
+  item({
+    id: "observation",
+    label: "Execution observation",
+    state: "not_configured",
+    detail: "No capture evidence for this agent yet.",
+    nextStep: "POST /api/runs/start then /api/runs/complete (or the SDK equivalents).",
+  }),
+  item({
+    id: "inspection",
+    label: "Structured inspection",
+    state: "not_configured",
+    detail: "No captured inputs, outputs, or boundaries.",
+  }),
+  item({
+    id: "boundaries",
+    label: "Boundary capture",
+    state: "not_configured",
+    detail: "No run artifact to inspect.",
+  }),
+  item({
+    id: "model",
+    label: "Model-call inspection",
+    state: "not_configured",
+    detail: "No model-call evidence.",
+  }),
+  item({
+    id: "tools",
+    label: "Tool-call inspection",
+    state: "not_configured",
+    detail: "No tool-call evidence.",
+  }),
+  item({
+    id: "io",
+    label: "Input/output inspection",
+    state: "not_configured",
+    detail: "No captured payloads.",
+  }),
+  item({
+    id: "state",
+    label: "State visibility",
+    state: "not_configured",
+    detail: "No state snapshots.",
+  }),
+  item({
+    id: "replay",
+    label: "Recorded replay",
+    state: "unsupported",
+    detail: "Replay requires captured boundaries and a compatible host adapter. Observation alone is not replayability.",
+    nextStep: "Do not treat a successful first run as replay-ready.",
+  }),
+  item({
+    id: "checkpoints",
+    label: "Checkpoint inspection",
+    state: "not_configured",
+    detail: "No checkpoints recorded.",
+  }),
+  item({
+    id: "restore",
+    label: "Checkpoint restoration",
+    state: "unsupported",
+    detail: "A checkpoint identifier does not prove restoration is supported.",
+  }),
+  item({
+    id: "fork",
+    label: "Fork eligibility",
+    state: "unsupported",
+    detail: "Forking requires a restorable checkpoint and a verified host adapter.",
+  }),
+  item({
+    id: "evals",
+    label: "Evaluation readiness",
+    state: "not_configured",
+    detail: "No evaluation assertions recorded.",
+  }),
+  item({
+    id: "regression",
+    label: "Regression qualification",
+    state: "not_configured",
+    detail: "Baselines and evals are required. An eval result does not prove a regression improvement.",
+  }),
+];
 
 /**
  * Independent capability flags from existing capture-readiness evidence.
  * Never invents a percentage score for the OS profile.
+ * Never infers replay or restoration from framework names.
  */
 export function capabilitiesFromReadiness(
   report: CaptureReadinessReport | null | undefined,
 ): CapabilityItem[] {
-  if (!report) {
-    return [
-      { id: "observation", label: "Execution observation", state: "not_configured", detail: "No capture evidence for this agent yet." },
-      { id: "boundaries", label: "Boundary capture", state: "not_configured", detail: "No run artifact to inspect." },
-      { id: "io", label: "Input/output inspection", state: "not_configured", detail: "No captured payloads." },
-      { id: "state", label: "State visibility", state: "not_configured", detail: "No state snapshots." },
-      { id: "replay", label: "Replay eligibility", state: "unsupported", detail: "Replay requires captured boundaries and a host adapter." },
-      { id: "checkpoints", label: "Checkpoint availability", state: "not_configured", detail: "No checkpoints recorded." },
-      { id: "restore", label: "Checkpoint restoration", state: "unsupported", detail: "Restoration requires a registered restorable checkpoint and host adapter." },
-      { id: "evals", label: "Evaluation coverage", state: "not_configured", detail: "No evaluation assertions recorded." },
-      { id: "regression", label: "Regression eligibility", state: "not_configured", detail: "Baselines and evals are required." },
-    ];
-  }
+  if (!report) return EMPTY;
 
+  const provenance: CapabilityProvenance = "capture_readiness";
   const replay = report.replayProjection;
   const replayState: CapabilityState = replay.isFullyReplayable
     ? "available"
@@ -58,66 +155,127 @@ export function capabilitiesFromReadiness(
       ? "unsupported"
       : "partial";
 
-  const restoreState: CapabilityState = replay.canForkFromCheckpoint
-    ? "unverified"
-    : "unsupported";
+  const restoreState: CapabilityState = replay.canForkFromCheckpoint ? "unverified" : "unsupported";
+  const runRef = report.runId ? [`run:${report.runId}`] : [];
 
   return [
-    {
+    item({
       id: "observation",
       label: "Execution observation",
       state: mapLevel(fromDimension(report, "RUN_LIFECYCLE")),
       detail: report.dimensions.find((d) => d.category === "RUN_LIFECYCLE")?.details ?? "Lifecycle evidence missing.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+      verificationStatus: fromDimension(report, "RUN_LIFECYCLE") === "COMPLETE" ? "verified" : "inferred",
+      nextStep: "Open the persisted run in Executions.",
+    }),
+    item({
+      id: "inspection",
+      label: "Structured inspection",
+      state: mapLevel(fromDimension(report, "EVIDENCE") ?? fromDimension(report, "MODEL") ?? fromDimension(report, "TOOLS")),
+      detail: "Valid captured inputs, outputs, or boundaries.",
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "boundaries",
       label: "Boundary capture",
       state: mapLevel(fromDimension(report, "MODEL") ?? fromDimension(report, "TOOLS"), "partial"),
       detail: "Model and tool boundaries from the last observed run.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
+      id: "model",
+      label: "Model-call inspection",
+      state: mapLevel(fromDimension(report, "MODEL")),
+      detail: report.dimensions.find((d) => d.category === "MODEL")?.details ?? "No model-call dimension.",
+      evidenceReferences: runRef,
+      provenance,
+      nextStep: "Record modelCallCompleted after a real or mock model boundary.",
+    }),
+    item({
+      id: "tools",
+      label: "Tool-call inspection",
+      state: mapLevel(fromDimension(report, "TOOLS")),
+      detail: report.dimensions.find((d) => d.category === "TOOLS")?.details ?? "No tool-call dimension.",
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "io",
       label: "Input/output inspection",
       state: mapLevel(fromDimension(report, "EVIDENCE") ?? fromDimension(report, "MODEL")),
       detail: "Payload visibility depends on capture policy and redaction.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "state",
       label: "State visibility",
       state: mapLevel(fromDimension(report, "STATE") ?? fromDimension(report, "MEMORY") ?? fromDimension(report, "CONTEXT")),
       detail: report.dimensions.find((d) => d.category === "STATE" || d.category === "MEMORY")?.details ?? "No state dimension recorded.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "replay",
-      label: "Replay eligibility",
+      label: "Recorded replay",
       state: replayState,
       detail: replay.explanation,
-    },
-    {
+      evidenceReferences: runRef,
+      missingPrerequisites: replay.missingRequirements,
+      provenance,
+      verificationStatus: replay.isFullyReplayable ? "inferred" : "unverified",
+      nextStep: replay.isFullyReplayable
+        ? "Use host-replay against the TypeScript adapter. Python host replay is unsupported."
+        : "Capture restorable checkpoints and a compatible host adapter before claiming replay.",
+    }),
+    item({
       id: "checkpoints",
-      label: "Checkpoint availability",
+      label: "Checkpoint inspection",
       state: mapLevel(fromDimension(report, "CHECKPOINTS"), replay.hasStateSnapshots ? "available" : "not_configured"),
       detail: replay.hasStateSnapshots ? "State snapshots present on the last run." : "No checkpoint snapshots on the last run.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "restore",
       label: "Checkpoint restoration",
       state: restoreState,
       detail: replay.canForkFromCheckpoint
         ? "Checkpoints exist; restorability still requires a verified host adapter (not assumed here)."
         : "No restorable checkpoint evidence.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+      verificationStatus: "unverified",
+      nextStep: "Call registerCheckpoint with adapter identity; do not infer restore from checkpoint_id alone.",
+    }),
+    item({
+      id: "fork",
+      label: "Fork eligibility",
+      state: restoreState,
+      detail: "Fork uses the same restorable-checkpoint contract as restoration.",
+      evidenceReferences: runRef,
+      provenance,
+      verificationStatus: "unverified",
+    }),
+    item({
       id: "evals",
-      label: "Evaluation coverage",
+      label: "Evaluation readiness",
       state: mapLevel(fromDimension(report, "EVALS")),
       detail: report.dimensions.find((d) => d.category === "EVALS")?.details ?? "No evals.",
-    },
-    {
+      evidenceReferences: runRef,
+      provenance,
+    }),
+    item({
       id: "regression",
-      label: "Regression eligibility",
+      label: "Regression qualification",
       state: fromDimension(report, "EVALS") === "COMPLETE" ? "available" : "not_configured",
       detail: "Regression gates use stored eval suites and baselines, not a successful run alone.",
-    },
+      evidenceReferences: runRef,
+      provenance,
+      nextStep: "Attach an eval suite and a baseline before claiming a regression improvement.",
+    }),
   ];
 }

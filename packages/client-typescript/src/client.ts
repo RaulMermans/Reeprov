@@ -137,6 +137,19 @@ export class ReeprovClient {
     return this.enabled;
   }
 
+  /** Early configuration check. Does not send network traffic or throw. */
+  public validateConfiguration(): string[] {
+    const issues: string[] = [];
+    if (!this.endpoint) issues.push("REEPROV_URL is missing.");
+    if (!this.apiKey) {
+      issues.push("REEPROV_INGEST_KEY is missing. Telemetry stays disabled until a project ingest key is set.");
+    }
+    if (!this.defaultProjectId || this.defaultProjectId === "default-project") {
+      issues.push("REEPROV_PROJECT_ID is unset; ingest will use default-project.");
+    }
+    return issues;
+  }
+
   // ── Run Lifecycle ────────────────────────────────────────────────────────────
 
   public async startRun(input: StartRunInput): Promise<StartRunResult> {

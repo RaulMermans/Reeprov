@@ -75,6 +75,11 @@ class TestReeprovClient(unittest.TestCase):
                          "sha256:" + __import__("hashlib").sha256(
                              '{"a":[null,true,"é",0.1,1e+21,0],"b":1,"z":{"x":"line\\n","y":2}}'.encode()).hexdigest())
 
+    def test_validate_configuration_reports_missing_key(self):
+        client = ReeprovClient(url="http://127.0.0.1:3000", project_id="p", enabled=False)
+        issues = client.validate_configuration()
+        self.assertTrue(any("INGEST_KEY" in issue for issue in issues))
+
     def test_instantiation_defaults(self):
         client = ReeprovClient(
             url="http://127.0.0.1:3000",

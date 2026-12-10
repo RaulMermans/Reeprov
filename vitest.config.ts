@@ -10,7 +10,7 @@ export default defineConfig({
     },
   },
   test: {
-    exclude: [...configDefaults.exclude, ".claude/**", ".cursor/**", "packages/**"],
+    exclude: [...configDefaults.exclude, ".claude/**", ".cursor/**", "packages/**", "tests/browser/**"],
     fileParallelism: false,
     isolate: false,
     pool: "threads",

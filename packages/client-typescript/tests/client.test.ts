@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert";
-import { AgentPulseClient, AgentPulseError } from "../src/index.js";
+import { AgentPulseClient, AgentPulseError, ReeprovClient } from "../src/index.js";
+
+test("ReeprovClient validateConfiguration reports a missing ingest key", () => {
+  const client = new ReeprovClient({ url: "http://127.0.0.1:3000", projectId: "p", enabled: false });
+  const issues = client.validateConfiguration();
+  assert.ok(issues.some((issue) => issue.includes("INGEST_KEY")));
+});
 
 test("AgentPulseClient instantiates with default options", () => {
   const client = new AgentPulseClient({

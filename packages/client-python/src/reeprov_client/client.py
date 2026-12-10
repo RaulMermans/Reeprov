@@ -154,6 +154,19 @@ class ReeprovClient:
     def is_enabled(self) -> bool:
         return self._enabled
 
+    def validate_configuration(self) -> list[str]:
+        """Early configuration check. Does not send network traffic or raise."""
+        issues: list[str] = []
+        if not self._url:
+            issues.append("REEPROV_URL is missing.")
+        if not self._ingest_key:
+            issues.append(
+                "REEPROV_INGEST_KEY is missing. Telemetry stays disabled until a project ingest key is set."
+            )
+        if not self._project_id or self._project_id == "default-project":
+            issues.append("REEPROV_PROJECT_ID is unset; ingest will use default-project.")
+        return issues
+
     # ── Run Lifecycle ──────────────────────────────────────────────────────────
 
     def start_run(
