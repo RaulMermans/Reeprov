@@ -11,6 +11,10 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Onboarding ADR](architecture/os-onboarding.md)
 - [Connection diagnostics](product/connection-diagnostics.md)
 - [Sprint 15](sprints/S15-universal-agent-connectivity.md)
+- [Sprint 15.1 qualification](sprints/S15.1-connectivity-qualification.md)
+- [Cloud Run qualification](testing/S15.1-cloud-run.md)
+- [Browser testing](testing/browser-testing.md)
+- [Three-agent qualification](testing/three-agent-qualification.md)
 - [First Run Experience](product/first-run.md) — Walkthrough of what to expect on initial execution.
 
 ## 2. Product Guides

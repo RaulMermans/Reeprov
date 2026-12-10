@@ -78,6 +78,57 @@ describe("registry truthfulness", () => {
 });
 
 describe("capability profile extras", () => {
+  it("does not grant checkpoints or regression from snapshots and evals alone", () => {
+    const items = capabilitiesFromReadiness({
+      runId: "r-state",
+      overallScore: 80,
+      rating: "ACTIONABLE",
+      hasComparableBaseline: false,
+      dimensions: [
+        { name: "State", category: "STATE", level: "COMPLETE", details: "snapshot", score: 10 },
+        { name: "Checkpoints", category: "CHECKPOINTS", level: "ABSENT", details: "none", score: 0 },
+        { name: "Evals", category: "EVALS", level: "COMPLETE", details: "1 eval", score: 10 },
+      ],
+      replayProjection: {
+        projectedMode: "UNSUPPORTED",
+        isFullyReplayable: false,
+        canForkFromCheckpoint: false,
+        hasStateSnapshots: true,
+        missingRequirements: ["registered checkpoint"],
+        explanation: "Snapshots only.",
+      },
+      recommendations: [],
+    });
+    expect(items.find((i) => i.id === "state")?.state).toBe("available");
+    expect(items.find((i) => i.id === "checkpoints")?.state).toBe("missing_prerequisites");
+    expect(items.find((i) => i.id === "restore")?.state).toBe("unsupported");
+    expect(items.find((i) => i.id === "evals")?.state).toBe("available");
+    expect(items.find((i) => i.id === "regression")?.state).toBe("missing_prerequisites");
+    expect(items.find((i) => i.id === "replay")?.state).not.toBe("verified");
+  });
+
+  it("does not label eligible replay as verified", () => {
+    const items = capabilitiesFromReadiness({
+      runId: "r-replay",
+      overallScore: 90,
+      rating: "OPTIMAL",
+      dimensions: [
+        { name: "Run Lifecycle", category: "RUN_LIFECYCLE", level: "COMPLETE", details: "ok", score: 10 },
+      ],
+      replayProjection: {
+        projectedMode: "DETERMINISTIC_MOCK",
+        isFullyReplayable: true,
+        canForkFromCheckpoint: false,
+        hasStateSnapshots: false,
+        missingRequirements: [],
+        explanation: "Boundaries complete.",
+      },
+      recommendations: [],
+    });
+    expect(items.find((i) => i.id === "replay")?.state).toBe("available");
+    expect(items.find((i) => i.id === "replay")?.verificationStatus).toBe("unverified");
+  });
+
   it("never treats observation as restoration", () => {
     const items = capabilitiesFromReadiness({
       runId: "r1",

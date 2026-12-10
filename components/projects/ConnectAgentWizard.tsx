@@ -12,13 +12,14 @@ import {
 } from "@/lib/studio/connectMethods";
 import { capabilitiesFromReadiness } from "@/lib/studio/capabilityProfile";
 import {
-  FIRST_RUN_POLL_INTERVAL_MS,
-  FIRST_RUN_POLL_TIMEOUT_MS,
   diagnosticFor,
   lifecycleFromEvidence,
   lifecycleLabel,
-  shouldStopPolling,
 } from "@/lib/studio/connectionLifecycle";
+import {
+  listProjectRuns,
+  runFirstRunPollLoop,
+} from "@/lib/studio/firstRunPolling";
 import { DEMO_INGEST_KEY_PLACEHOLDER, buildSetupSnippet } from "@/lib/studio/setupSnippets";
 import { EvidenceBadge } from "@/components/os/EvidenceBadge";
 
@@ -79,52 +80,47 @@ export function ConnectAgentWizard({
   useEffect(() => {
     if (!isOpen || step < 4 || !projectId || demoMode) return;
 
-    let unmounted = false;
-    let succeeded = false;
-    const startedAt = Date.now();
+    const abort = new AbortController();
+    const sessionProjectId = projectId;
+    const notBeforeMs = Date.now();
     setWaitingForRun(true);
     setTimedOut(false);
+    setCapturedRunId(null);
+    setReadiness(null);
 
-    const interval = setInterval(() => {
-      void (async () => {
-        if (
-          shouldStopPolling({
-            unmounted,
-            succeeded,
-            timedOut: Date.now() - startedAt >= FIRST_RUN_POLL_TIMEOUT_MS,
-          })
-        ) {
-          if (!unmounted && !succeeded) {
-            setTimedOut(true);
-            setWaitingForRun(false);
-          }
-          clearInterval(interval);
+    void (async () => {
+      const outcome = await runFirstRunPollLoop({
+        projectId: sessionProjectId,
+        notBeforeMs,
+        signal: abort.signal,
+        listRuns: ({ projectId: id, signal }) => listProjectRuns({ projectId: id, signal }),
+      });
+      if (abort.signal.aborted) return;
+      if (outcome.kind === "timeout") {
+        setTimedOut(true);
+        setWaitingForRun(false);
+        return;
+      }
+      if (outcome.kind !== "captured") return;
+      setCapturedRunId(outcome.runId);
+      setWaitingForRun(false);
+      try {
+        const ready = await fetch(`/api/projects/${encodeURIComponent(sessionProjectId)}/readiness`, {
+          signal: abort.signal,
+        });
+        if (!ready.ok || abort.signal.aborted) return;
+        const body = (await ready.json()) as { readiness: CaptureReadinessReport };
+        if (!abort.signal.aborted && body.readiness?.projectId && body.readiness.projectId !== sessionProjectId) {
           return;
         }
-        try {
-          const res = await fetch(`/api/runs?projectId=${encodeURIComponent(projectId)}&limit=1`);
-          if (!res.ok || unmounted) return;
-          const data = (await res.json()) as { runs?: Array<{ run_id: string }> };
-          const runId = data.runs?.[0]?.run_id;
-          if (!runId) return;
-          succeeded = true;
-          setCapturedRunId(runId);
-          setWaitingForRun(false);
-          const ready = await fetch(`/api/projects/${encodeURIComponent(projectId)}/readiness`);
-          if (ready.ok) {
-            const body = (await ready.json()) as { readiness: CaptureReadinessReport };
-            if (!unmounted) setReadiness(body.readiness);
-          }
-          clearInterval(interval);
-        } catch {
-          // Transient poll errors are not ingest failures.
-        }
-      })();
-    }, FIRST_RUN_POLL_INTERVAL_MS);
+        if (!abort.signal.aborted) setReadiness(body.readiness);
+      } catch {
+        // Readiness is supplementary; a persisted run already completed capture.
+      }
+    })();
 
     return () => {
-      unmounted = true;
-      clearInterval(interval);
+      abort.abort();
     };
   }, [step, projectId, isOpen, demoMode, pollGeneration]);
 
@@ -335,6 +331,7 @@ export function ConnectAgentWizard({
               <input
                 type="text"
                 readOnly
+                data-testid="project-ingest-key"
                 value={demoMode ? DEMO_INGEST_KEY_PLACEHOLDER : rawKey || ""}
                 className="w-full rounded-lg border border-[var(--os-border)] bg-transparent px-3 py-2 font-mono text-xs"
               />
@@ -419,12 +416,12 @@ export function ConnectAgentWizard({
             <div className="text-xs">
               <p>{diagnosticFor("network_timeout").title}</p>
               <p className="os-muted">{diagnosticFor("network_timeout").recovery}</p>
-              <button type="button" className="os-connect-btn mt-3" onClick={() => setPollGeneration((n) => n + 1)}>
+              <button type="button" className="os-connect-btn mt-3" data-testid="first-run-retry" onClick={() => setPollGeneration((n) => n + 1)}>
                 Retry
               </button>
             </div>
           ) : capturedRunId ? (
-            <p className="text-xs">First execution persisted: {capturedRunId}</p>
+            <p className="text-xs" data-testid="first-run-id">First execution persisted: {capturedRunId}</p>
           ) : (
             <p className="text-xs os-muted">Start your agent, then continue. Onboarding is not complete until a run is stored for this project.</p>
           )}

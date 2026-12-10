@@ -10,6 +10,9 @@ test("allows only inspected fixture reads and Studio routes", () => {
 
 test("rejects mutations, admin, scanner, arbitrary runs and traversal", () => {
   for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) assert.equal(classify(method, "/api/runs/compare").status, 405);
+  for (const method of ["POST", "DELETE"]) assert.equal(classify(method, "/api/projects/demo-support-agent/ingest-key").status, 405);
+  assert.equal(classify("POST", "/api/projects").status, 405);
+  assert.equal(classify("POST", "/api/runs/start").status, 405);
   for (const url of ["/api/admin/migrate", "/api/scan", "/api/repos", "/api/projects/demo-support-agent/export", "/api/runs/other-run", "/dashboard/settings", "/api/auth/unlock"]) assert.equal(classify("GET", url).status, 404, url);
   for (const url of ["//example.com", "/api/runs/../admin/migrate", "/api/runs/%2e%2e/admin", "/api/baselines?id=../secret", "/api/runs?url=http://example.com", "/_next/static/../../api/admin/migrate"]) assert.equal(classify("GET", url).status, 400, url);
 });

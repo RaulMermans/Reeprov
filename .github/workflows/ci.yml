@@ -32,7 +32,8 @@ jobs:
         run: npm run ci
 
   browser:
-    runs-on: ubuntu-latest
+    # Playwright 1.57 does not install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,3 +50,38 @@ jobs:
         run: npm run build
       - name: Browser acceptance
         run: npm run test:browser
+        env:
+          CI: true
+      - name: Upload browser artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-browser-artifacts
+          path: |
+            playwright-report/
+            test-results/
+            docs/sprints/s15.1-screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  qualify-three-agents:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: npm ci
+      - name: Build Studio
+        run: npm run build
+      - name: Three-agent qualification
+        run: npm run test:qualify

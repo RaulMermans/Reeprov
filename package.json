@@ -27,6 +27,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
+    "test:qualify": "node scripts/qualify-three-agents.mjs",
+    "measure:onboarding": "node scripts/measure-onboarding.mjs",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",
     "seed:traces": "node --experimental-strip-types scripts/seed-trace-run.ts",
     "seed:cs": "node --experimental-strip-types scripts/seed-campaign-sandbox-run.ts",

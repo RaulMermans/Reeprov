@@ -155,7 +155,15 @@ export function capabilitiesFromReadiness(
       ? "unsupported"
       : "partial";
 
+  const checkpointLevel = fromDimension(report, "CHECKPOINTS");
   const restoreState: CapabilityState = replay.canForkFromCheckpoint ? "unverified" : "unsupported";
+  const evalsComplete = fromDimension(report, "EVALS") === "COMPLETE";
+  const hasBaseline = Boolean(report.hasComparableBaseline);
+  const regressionState: CapabilityState = hasBaseline && evalsComplete
+    ? "unverified"
+    : evalsComplete
+      ? "missing_prerequisites"
+      : "not_configured";
   const runRef = report.runId ? [`run:${report.runId}`] : [];
 
   return [
@@ -226,18 +234,26 @@ export function capabilitiesFromReadiness(
       evidenceReferences: runRef,
       missingPrerequisites: replay.missingRequirements,
       provenance,
-      verificationStatus: replay.isFullyReplayable ? "inferred" : "unverified",
+      verificationStatus: "unverified",
       nextStep: replay.isFullyReplayable
-        ? "Use host-replay against the TypeScript adapter. Python host replay is unsupported."
+        ? "Eligible recorded replay is not verified replay. Run host-replay on the TypeScript adapter to verify. Python host replay is unsupported."
         : "Capture restorable checkpoints and a compatible host adapter before claiming replay.",
     }),
     item({
       id: "checkpoints",
       label: "Checkpoint inspection",
-      state: mapLevel(fromDimension(report, "CHECKPOINTS"), replay.hasStateSnapshots ? "available" : "not_configured"),
-      detail: replay.hasStateSnapshots ? "State snapshots present on the last run." : "No checkpoint snapshots on the last run.",
+      state: mapLevel(checkpointLevel, "not_configured"),
+      detail: checkpointLevel === "COMPLETE" || checkpointLevel === "PARTIAL"
+        ? (report.dimensions.find((d) => d.category === "CHECKPOINTS")?.details ?? "Checkpoint records present.")
+        : replay.hasStateSnapshots
+          ? "State snapshots are visible. They are not checkpoint evidence."
+          : "No checkpoint records on the last run.",
       evidenceReferences: runRef,
+      missingPrerequisites: checkpointLevel === "COMPLETE" || checkpointLevel === "PARTIAL"
+        ? []
+        : ["Explicit checkpoint records (registered capture), not ordinary state snapshots."],
       provenance,
+      verificationStatus: checkpointLevel === "COMPLETE" ? "inferred" : "unverified",
     }),
     item({
       id: "restore",
@@ -271,11 +287,21 @@ export function capabilitiesFromReadiness(
     item({
       id: "regression",
       label: "Regression qualification",
-      state: fromDimension(report, "EVALS") === "COMPLETE" ? "available" : "not_configured",
-      detail: "Regression gates use stored eval suites and baselines, not a successful run alone.",
+      state: regressionState,
+      detail: hasBaseline && evalsComplete
+        ? "Eval coverage and a comparable baseline exist. Verified improvement still requires a passing regression gate."
+        : evalsComplete
+          ? "Evaluation coverage is complete. That is not regression readiness or verified improvement."
+          : "Regression gates require eval coverage plus a comparable baseline.",
       evidenceReferences: runRef,
+      missingPrerequisites: hasBaseline && evalsComplete
+        ? ["Executed regression comparison with a passing gate."]
+        : evalsComplete
+          ? ["Comparable baseline", "Matching eval suite/dataset versions"]
+          : ["Evaluation assertions", "Comparable baseline"],
       provenance,
-      nextStep: "Attach an eval suite and a baseline before claiming a regression improvement.",
+      verificationStatus: "unverified",
+      nextStep: "Attach an eval suite and a baseline, then run a comparable regression. A successful run is not verified improvement.",
     }),
   ];
 }

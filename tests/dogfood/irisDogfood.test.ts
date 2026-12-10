@@ -298,7 +298,8 @@ describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
     expect(stateDim?.level).toBe("COMPLETE");
 
     expect(report.replayProjection).toBeDefined();
-    expect(report.replayProjection.canForkFromCheckpoint).toBe(true);
+    expect(report.replayProjection.hasStateSnapshots).toBe(true);
+    expect(report.replayProjection.canForkFromCheckpoint).toBe(false);
   });
 
   // 7. Comparison: Baseline Failure vs Candidate Fix

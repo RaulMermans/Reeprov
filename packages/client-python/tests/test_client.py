@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 import json
 from reeprov_client import ReeprovClient, ReeprovError, ReeprovIngestError, canonical_sha256
+from reeprov_client.client import _omit_none
 from agentpulse_client import AgentPulseClient, AgentPulseError
 
 
@@ -116,6 +117,12 @@ class TestReeprovClient(unittest.TestCase):
         self.assertEqual(str(err), "Unauthorized")
         self.assertEqual(err.status, 401)
         self.assertFalse(err.is_retryable)
+
+    def test_omit_none_strips_json_nulls(self):
+        self.assertEqual(
+            _omit_none({"duration_ms": None, "node_id": None, "ok": True, "n": 0}),
+            {"ok": True, "n": 0},
+        )
 
     def test_legacy_alias(self):
         self.assertIs(AgentPulseClient, ReeprovClient)
