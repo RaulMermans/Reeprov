@@ -55,6 +55,7 @@ export function ConnectAgentWizard({
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [language, setLanguage] = useState<ProjectLanguage>(initialLanguage);
+  const [methodId, setMethodId] = useState<string>(initialLanguage === "other" ? "rest" : initialLanguage);
   const [framework, setFramework] = useState<string>("custom");
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -215,6 +216,7 @@ export function ConnectAgentWizard({
     endpoint,
     ingestKey: rawKey || "ree_live_your_ingest_key_here",
     demoMode,
+    methodId,
   });
   const capabilities = capabilitiesFromReadiness(readiness);
   const lifecycle = lifecycleFromEvidence({
@@ -225,7 +227,8 @@ export function ConnectAgentWizard({
     failed: timedOut,
     waiting: waitingForRun,
   });
-  const selectedMethod = CONNECT_METHODS.find((method) => method.id === (language === "other" ? "rest" : language));
+  const selectedMethod = CONNECT_METHODS.find((method) => method.id === methodId)
+    ?? CONNECT_METHODS.find((method) => method.id === (language === "other" ? "rest" : language));
 
   const body = (
     <div className={presentation === "page" ? "os-panel" : "w-full max-w-2xl rounded-2xl border border-[var(--os-border)] bg-[var(--os-surface)] p-6 shadow-2xl"} data-testid="connect-agent-wizard">
@@ -292,11 +295,35 @@ export function ConnectAgentWizard({
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => setLanguage(opt.id)}
+                  onClick={() => {
+                    setLanguage(opt.id);
+                    setMethodId(opt.id === "other" ? "rest" : opt.id);
+                  }}
                   className={`rounded-xl border p-3 text-left ${language === opt.id ? "border-[var(--os-accent)]" : "border-[var(--os-border)]"}`}
                 >
                   <div className="text-xs font-bold">{opt.label}</div>
                   <div className="text-[11px] os-muted mt-0.5">{opt.desc}</div>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="text-xs font-semibold mb-2">Connection method</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {CONNECT_METHODS.filter((method) => methodSelectableForOnboarding(method)).map((method) => (
+                <button
+                  key={method.id}
+                  type="button"
+                  onClick={() => {
+                    setMethodId(method.id);
+                    if (method.id === "python") setLanguage("python");
+                    else if (method.id === "typescript") setLanguage("typescript");
+                    else setLanguage("other");
+                  }}
+                  className={`rounded-xl border p-3 text-left ${methodId === method.id ? "border-[var(--os-accent)]" : "border-[var(--os-border)]"}`}
+                >
+                  <div className="text-xs font-bold">{method.displayName}</div>
+                  <div className="text-[11px] os-muted mt-0.5">{availabilityLabel(method.availability)}</div>
                 </button>
               ))}
             </div>

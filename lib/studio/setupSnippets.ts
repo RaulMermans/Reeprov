@@ -8,6 +8,7 @@ export interface SetupSnippetInput {
   endpoint: string;
   ingestKey: string;
   demoMode?: boolean;
+  methodId?: string;
 }
 
 export const DEMO_INGEST_KEY_PLACEHOLDER = "ree_live_<not_issued_in_public_demo>";
@@ -29,11 +30,55 @@ export function buildEnvBlock(input: SetupSnippetInput): string {
 }
 
 export function buildSetupSnippet(input: SetupSnippetInput): string {
-  const method = connectMethodById(languageToMethodId(input.language));
+  const methodId = input.methodId ?? languageToMethodId(input.language);
+  const method = connectMethodById(methodId);
   const env = buildEnvBlock(input);
   const pid = input.projectId || "my-agent-project";
   const name = input.projectName || pid;
   const install = method?.install ?? "";
+  const key = input.demoMode ? DEMO_INGEST_KEY_PLACEHOLDER : input.ingestKey;
+
+  if (methodId === "otlp") {
+    return `${env}
+export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${input.endpoint}/v1/traces"
+export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/json"
+export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=${key},x-reeprov-project-id=${pid}"
+
+# Official OpenTelemetry SDK exporter. Do not put the ingest key in the URL.
+# A received trace is observation. It is not recorded replay.`;
+  }
+  if (methodId === "webhook") {
+    return `${env}
+
+# Webhook-compatible: same REST ingest contract. Retry with the same event_id is idempotent.
+curl -s -X POST "$REEPROV_URL/api/runs/start" \\
+  -H "Content-Type: application/json" \\
+  -H "x-reeprov-key: ${key}" \\
+  -d '{"project_id":"${pid}","project_name":"${name}","workflow_id":"main","summary":"Webhook run"}'`;
+  }
+  if (methodId === "offline-import") {
+    return `${env}
+
+curl -s -X POST "$REEPROV_URL/api/ingest/import" \\
+  -H "Content-Type: application/json" \\
+  -H "x-reeprov-key: ${key}" \\
+  -H "x-reeprov-project-id: ${pid}" \\
+  --data-binary @execution.json`;
+  }
+  if (methodId === "langgraph") {
+    return `# ${install}
+
+${env}
+
+python examples/connect/langgraph-agent/run.py`;
+  }
+  if (methodId === "openai-agents") {
+    return `# ${install}
+
+${env}
+
+python examples/connect/openai-agents-sdk/run.py`;
+  }
 
   if (input.language === "typescript") {
     return `# Install (actual package name):

@@ -356,6 +356,12 @@ export default function RunDetailPage() {
           ⚠ Degraded
         </span>
       )}
+      {canonicalArtifact?.provenance?.metadata?.["imported"] ? (
+        <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-xs font-medium text-slate-700">Imported</span>
+      ) : null}
+      {canonicalArtifact?.provenance?.metadata?.["execution_completeness"] === "partial" ? (
+        <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800">Partial trace</span>
+      ) : null}
     </>
   );
 
@@ -410,6 +416,19 @@ export default function RunDetailPage() {
   const overviewTab = (
     <div className="grid gap-6">
       <RunSummaryHeader run={observedRun} issues={issues} evalResults={evalResults} artifactCount={artifactCount} badges={badges} />
+      {canonicalArtifact?.provenance ? (
+        <Card className="p-4" data-testid="evidence-provenance">
+          <h2 className="text-sm font-semibold text-slate-900">Evidence provenance</h2>
+          <dl className="mt-2 grid gap-1 text-xs text-slate-600 sm:grid-cols-2">
+            <div>Capture method: <span className="font-mono">{canonicalArtifact.provenance.capture_method}</span></div>
+            <div>Adapter: <span className="font-mono">{String(canonicalArtifact.provenance.captured_by ?? canonicalArtifact.provenance.metadata?.["source_adapter"] ?? "n/a")}</span></div>
+            <div>Adapter version: <span className="font-mono">{canonicalArtifact.provenance.adapter_version ?? "n/a"}</span></div>
+            <div>Completeness: <span className="font-mono">{String(canonicalArtifact.provenance.metadata?.["execution_completeness"] ?? run.status)}</span></div>
+            <div>External trace: <span className="font-mono">{String(canonicalArtifact.provenance.metadata?.["source_trace_id"] ?? "n/a")}</span></div>
+            <div>Replay from telemetry: <span className="font-mono">{String(canonicalArtifact.provenance.metadata?.["replay_from_telemetry"] ?? false)}</span></div>
+          </dl>
+        </Card>
+      ) : null}
 
       {criticalFindings}
 

@@ -114,6 +114,24 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     sensitivePayload: false,
     description: "Marks a run as failed with error details. Requires project-scoped ingest key.",
   },
+  {
+    pathPattern: "/api/v1/traces",
+    methods: ["POST"],
+    capability: "INGEST",
+    isWrite: true,
+    projectScope: "required",
+    sensitivePayload: true,
+    description: "OTLP/HTTP trace export. Project from scoped ingest key or x-reeprov-project-id; resource attributes are not trusted.",
+  },
+  {
+    pathPattern: "/api/ingest/import",
+    methods: ["POST"],
+    capability: "INGEST",
+    isWrite: true,
+    projectScope: "required",
+    sensitivePayload: true,
+    description: "Validated offline execution artifact import. JSON only; never executes imported content.",
+  },
 
   // Projects Management
   {

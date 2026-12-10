@@ -331,7 +331,25 @@ export async function computeCaptureReadiness(
     const canFork = registeredCheckpoints.length > 0
       && registeredCheckpoints.some((c) => Boolean(c.resume_adapter?.adapter_id));
 
-    if (plan.replayability_verdict === "REPLAYABLE" && hasBoundaryEvidence) {
+    const telemetryOnly = run.provenance?.captured_by === "otlp"
+      || run.provenance?.metadata?.["source_adapter"] === "otlp"
+      || run.provenance?.metadata?.["replay_from_telemetry"] === true
+      || ((run.boundaries?.length ?? 0) === 0 && Boolean(run.provenance?.metadata?.["source_trace_id"]));
+    const checkpointMetaOnly = hasCheckpointRecords && !canFork;
+
+    if (telemetryOnly || ((run.boundaries?.length ?? 0) === 0 && plan.replayability_verdict === "REPLAYABLE")) {
+      replayProjection = {
+        projectedMode: "UNSUPPORTED",
+        isFullyReplayable: false,
+        canForkFromCheckpoint: false,
+        hasStateSnapshots,
+        missingRequirements: [
+          "Trace observation is not recorded replay. Capture Reeprov execution boundaries and a host adapter.",
+          ...(checkpointMetaOnly ? ["Framework checkpoint metadata is not a restorable Reeprov checkpoint."] : []),
+        ],
+        explanation: "OTLP or framework telemetry without a boundary substitution contract is not replayable.",
+      };
+    } else if (plan.replayability_verdict === "REPLAYABLE" && hasBoundaryEvidence) {
       replayProjection = {
         projectedMode: "DETERMINISTIC_MOCK",
         isFullyReplayable: true,

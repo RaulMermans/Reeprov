@@ -9,10 +9,12 @@ Source: `lib/studio/connectMethods.ts` and `lib/studio/capabilityProfile.ts`.
 | `@reeprov/client` (TypeScript) | Verified generic SDK | `npm install @reeprov/client` |
 | `reeprov-client` (Python) | Verified generic SDK, prerequisites | `pip install ./packages/client-python`. Host replay is TypeScript-only. |
 | HTTP `/api/runs/start`, `/api/traces/events`, `/api/traces/boundaries`, `/api/runs/complete` | Verified manual REST | Same contracts as the SDKs |
-| LangGraph / CrewAI / OpenAI Agents / Claude Agent SDK / n8n | Compatible in principle, unverified | Use generic SDKs or REST. No first-party adapters. |
-| OTLP | Planned | No receiver (Sprint 16) |
-| Webhooks | Planned | Not implemented |
-| Offline artifact import | Experimental | Demo/fixture import only |
+| LangGraph | Verified native adapter (Python) | Checkpoint metadata is not restoration |
+| OpenAI Agents SDK | Verified native adapter (Python tracing processor) | TypeScript SDK unverified |
+| CrewAI / Claude Agent SDK / hosted n8n | Compatible in principle, unverified | Use generic SDKs, REST, webhook, or OTLP |
+| OTLP | Verified generic OpenTelemetry integration | OTLP/HTTP JSON and protobuf traces only |
+| Webhooks | Verified manual REST | Same ingest contract; n8n template unverified |
+| Offline artifact import | Experimental | JSON OTLP / Reeprov / adapter exports. No anonymous public uploads |
 
 Public demo never issues ingest keys.
 
@@ -23,8 +25,9 @@ Public demo never issues ingest keys.
 | Custom Python | Verified generic SDK |
 | Custom TypeScript | Verified generic SDK |
 | HTTP-capable runtime | Verified manual REST |
-| LangGraph, CrewAI, OpenAI Agents, Claude Agent SDK, n8n | Compatible, unverified |
-| OTLP exporters | Planned |
+| LangGraph, OpenAI Agents SDK (Python) | Verified native adapter |
+| CrewAI, Claude Agent SDK, n8n | Compatible, unverified |
+| OTLP exporters | Verified OTLP/HTTP traces |
 
 Native adapter means first-party instrumentation in this repository. Manual SDK use is not a native adapter.
 

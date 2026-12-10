@@ -12,6 +12,8 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Connection diagnostics](product/connection-diagnostics.md)
 - [Sprint 15](sprints/S15-universal-agent-connectivity.md)
 - [Sprint 15.1 qualification](sprints/S15.1-connectivity-qualification.md)
+- [Sprint 16 universal ingestion](sprints/S16-universal-ingestion.md)
+- [OpenTelemetry](integrations/opentelemetry.md)
 - [Cloud Run qualification](testing/S15.1-cloud-run.md)
 - [Browser testing](testing/browser-testing.md)
 - [Three-agent qualification](testing/three-agent-qualification.md)
@@ -41,7 +43,8 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [TypeScript Client SDK (`@reeprov/client`)](../packages/client-typescript/README.md) — Official Node.js/TypeScript SDK.
 - [Python Client SDK (`reeprov-client`)](../packages/client-python/README.md) — Official pure-stdlib Python SDK.
 - [REST Ingest API](../examples/integrations/rest/README.md) — Direct HTTP endpoints for custom runtimes.
-- [Framework Integration Strategy](integrations/frameworks.md) — Generic SDK status and community adapter contracts.
+- [Framework Integration Strategy](integrations/frameworks.md) — Adapter status and community contracts.
+- [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md)
 
 ## 5. Architecture Specifications
 - [System Architecture](ARCHITECTURE.md) — Core component overview and data flows.
