@@ -179,6 +179,15 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     sensitivePayload: false,
     description: "Preview resource counts before confirmed project deletion.",
   },
+  {
+    pathPattern: "/api/projects/[projectId]/ingest-key",
+    methods: ["POST", "DELETE"],
+    capability: "DASHBOARD_WRITE",
+    isWrite: true,
+    projectScope: "required",
+    sensitivePayload: true,
+    description: "Rotate or revoke a project-scoped ingest key. Raw key returned once on POST.",
+  },
 
   // Runs & Inspection
   {

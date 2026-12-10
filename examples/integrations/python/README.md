@@ -1,10 +1,10 @@
 # Reeprov Python Integration
 
-Copy `reeprov_client.py` into your project (or install `pip install reeprov-client`) and wrap your AI workflow.
+Copy `reeprov_client.py` into your project, or install from this repository (`pip install ./packages/client-python`). PyPI is not published.
 
 ## Setup
 
-1. Copy `reeprov_client.py` into your project or install `reeprov-client`.
+1. Copy `reeprov_client.py` into your project or `pip install ./packages/client-python`.
 2. Set environment variables:
 
 ```env

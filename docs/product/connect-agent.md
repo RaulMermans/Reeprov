@@ -1,20 +1,30 @@
-# Connect Agent Wizard
+# Connect Agent
 
-The **Connect Agent Wizard** (`components/projects/ConnectAgentWizard.tsx`) provides an interactive interface for connecting existing AI agents to Reeprov.
+Canonical onboarding lives in `components/projects/ConnectAgentWizard.tsx` and `/dashboard/connect`. Toolbar, command palette, Agents empty state, and project management all open this flow.
 
-## Supported Frameworks & Runtimes
+## Stages
 
-The wizard supports copy-paste integration across major agent ecosystems:
+1. Identify the agent (name, language, method, optional framework).
+2. Configure the connection (endpoint, project id, ingest key, install command).
+3. Instrument (generated snippet from the real SDK/REST contract).
+4. Capture the first execution (bounded poll, 90s).
+5. Validate (persisted run + evidence-backed capability profile). Onboarding is not complete until a run is stored for that project.
 
-1. **Python SDK / OpenTelemetry**: Native Python decorator or context manager emitting canonical lifecycle events.
-2. **LangChain / LangGraph**: Callbacks handler capturing agent steps, tool calls, and state transitions.
-3. **LlamaIndex**: Instrumentation hooks capturing document retrieval and prompt synthesis.
-4. **AutoGen & CrewAI**: Multi-agent message exchange, task handoffs, and delegation boundaries.
-5. **TypeScript / JavaScript SDK**: First-class Node.js/browser client for Next.js and Node agent runtimes.
-6. **Raw REST API**: Direct HTTP integration with `POST /api/runs/start` and `POST /api/traces/events`.
+## Methods
 
-## Scoped Ingest Credentials
+See `lib/studio/connectMethods.ts` and [integration capability matrix](integration-capability-matrix.md).
 
-- Creating a project automatically generates a dedicated project ingest key (`ree_live_<hash>`).
-- Keys are scoped strictly to the created project.
-- Ingest keys cannot browse, query, or delete runs or projects.
+- TypeScript: `npm install @reeprov/client`
+- Python: `pip install ./packages/client-python` (not on PyPI)
+- REST: `POST /api/runs/start` with `x-reeprov-key`
+- OTLP, webhooks, native LangGraph/CrewAI/n8n adapters: planned
+
+## Credentials
+
+Project ingest keys are issued once, hashed at rest, and never stored in `localStorage` or URLs. They authorize ingestion only. Public demo never issues keys.
+
+Rotate: `POST /api/projects/:projectId/ingest-key`. Revoke: `DELETE` the same path. Dashboard write capability required.
+
+## Examples
+
+`examples/connect/python-agent`, `examples/connect/typescript-agent`, `examples/connect/http-agent`.

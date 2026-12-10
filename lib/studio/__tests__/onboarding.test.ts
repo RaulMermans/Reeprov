@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { CONNECT_METHODS, FRAMEWORK_COMPATIBILITY, availabilityLabel, methodSelectableForOnboarding } from "../connectMethods";
+import { buildSetupSnippet, DEMO_INGEST_KEY_PLACEHOLDER } from "../setupSnippets";
+import {
+  diagnosticFor,
+  lifecycleFromEvidence,
+  shouldStopPolling,
+} from "../connectionLifecycle";
+import { capabilitiesFromReadiness } from "../capabilityProfile";
+
+describe("setup snippets", () => {
+  it("uses the Python SDK, not a urllib-only path", () => {
+    const snippet = buildSetupSnippet({
+      language: "python",
+      projectId: "p1",
+      projectName: "P1",
+      endpoint: "http://127.0.0.1:3000",
+      ingestKey: "ree_live_secret",
+    });
+    expect(snippet).toContain("from reeprov_client import ReeprovClient");
+    expect(snippet).toContain("pip install ./packages/client-python");
+    expect(snippet).toContain("ree_live_secret");
+  });
+
+  it("masks ingest keys in demo mode", () => {
+    const snippet = buildSetupSnippet({
+      language: "typescript",
+      projectId: "p1",
+      projectName: "P1",
+      endpoint: "http://127.0.0.1:3000",
+      ingestKey: "ree_live_secret",
+      demoMode: true,
+    });
+    expect(snippet).toContain(DEMO_INGEST_KEY_PLACEHOLDER);
+    expect(snippet).not.toContain("ree_live_secret");
+  });
+
+  it("emits a REST sequence for other languages", () => {
+    const snippet = buildSetupSnippet({
+      language: "other",
+      projectId: "p1",
+      projectName: "P1",
+      endpoint: "http://127.0.0.1:3000",
+      ingestKey: "k",
+    });
+    expect(snippet).toContain("/api/runs/start");
+    expect(snippet).toContain("/api/traces/boundaries");
+    expect(snippet).toContain("/api/runs/complete");
+  });
+});
+
+describe("connection lifecycle", () => {
+  it("does not mark connected before a persisted run", () => {
+    expect(lifecycleFromEvidence({ configured: true, waiting: true })).toBe("awaiting_first_execution");
+    expect(lifecycleFromEvidence({ configured: true, runId: "r1" })).toBe("connected");
+    expect(lifecycleFromEvidence({ configured: true, demoMode: true, runId: "r1" })).toBe("not_configured");
+  });
+
+  it("stops polling on unmount, success, or timeout", () => {
+    expect(shouldStopPolling({ unmounted: true, succeeded: false, timedOut: false })).toBe(true);
+    expect(shouldStopPolling({ unmounted: false, succeeded: true, timedOut: false })).toBe(true);
+    expect(shouldStopPolling({ unmounted: false, succeeded: false, timedOut: true })).toBe(true);
+    expect(shouldStopPolling({ unmounted: false, succeeded: false, timedOut: false })).toBe(false);
+  });
+
+  it("maps diagnostics to recovery text", () => {
+    expect(diagnosticFor("invalid_credentials").recovery).toMatch(/Rotate/);
+    expect(diagnosticFor("project_mismatch").code).toBe("project_mismatch");
+  });
+});
+
+describe("registry truthfulness", () => {
+  it("does not offer live onboarding for OTLP or framework adapters", () => {
+    expect(methodSelectableForOnboarding(CONNECT_METHODS.find((m) => m.id === "otlp")!)).toBe(false);
+    expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "langgraph")?.availability).toBe("compatible_unverified");
+    expect(availabilityLabel("verified_generic_sdk")).toContain("generic SDK");
+  });
+});
+
+describe("capability profile extras", () => {
+  it("never treats observation as restoration", () => {
+    const items = capabilitiesFromReadiness({
+      runId: "r1",
+      overallScore: 50,
+      rating: "BASIC",
+      dimensions: [
+        { name: "Run Lifecycle", category: "RUN_LIFECYCLE", level: "COMPLETE", details: "ok", score: 10 },
+      ],
+      replayProjection: {
+        projectedMode: "UNSUPPORTED",
+        isFullyReplayable: false,
+        canForkFromCheckpoint: false,
+        hasStateSnapshots: false,
+        missingRequirements: ["host adapter"],
+        explanation: "No replay evidence.",
+      },
+      recommendations: [],
+    });
+    expect(items.find((i) => i.id === "observation")?.state).toBe("available");
+    expect(items.find((i) => i.id === "restore")?.state).toBe("unsupported");
+    expect(items.find((i) => i.id === "fork")?.state).toBe("unsupported");
+    expect(items.find((i) => i.id === "observation")?.evidenceReferences).toContain("run:r1");
+  });
+});

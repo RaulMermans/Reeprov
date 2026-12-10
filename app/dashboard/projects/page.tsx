@@ -317,6 +317,7 @@ export default function ProjectsPage() {
         isOpen={wizardOpen}
         onClose={() => setWizardOpen(false)}
         onProjectCreated={() => void fetchProjects()}
+        demoMode={Boolean(readOnlyDemo)}
       />
 
       {/* Capture Readiness Modal */}

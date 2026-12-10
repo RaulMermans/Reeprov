@@ -770,3 +770,9 @@ Both SDKs:
 **Comparison and claims.** Comparing a fork with its parent aligns boundaries from the checkpoint cursor and diffs the restored state against the parent's checkpoint snapshot. `assessImprovementClaim` (`lib/core/comparison/improvementClaim.ts`) is the only way to claim an improvement.
 
 **Studio states.** LIVE, RECORDED, FORKED, REPLAYED, PARTIALLY VERIFIED and UNSUPPORTED are derived from evidence (`lib/dashboard/executionState.ts`). Canvas timeline playback is labelled as playback and is not replay.
+
+---
+
+## Connect Agent onboarding (Sprint 15)
+
+External agents keep their own runtime. Reeprov receives evidence through the existing ingest APIs. The wizard (`components/projects/ConnectAgentWizard.tsx`) is the only onboarding UI. Integration methods are listed in `lib/studio/connectMethods.ts`. Capability profiles come from capture readiness, not from the agent's declared framework. See `docs/architecture/os-onboarding.md`.

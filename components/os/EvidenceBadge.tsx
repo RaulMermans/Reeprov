@@ -8,6 +8,7 @@ const capabilityLabel: Record<CapabilityState, string> = {
   unsupported: "Unsupported",
   unverified: "Unverified",
   not_configured: "Not configured",
+  missing_prerequisites: "Missing prerequisites",
 };
 
 export function EvidenceBadge({

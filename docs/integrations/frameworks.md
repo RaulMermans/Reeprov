@@ -8,13 +8,14 @@ Reeprov provides official client SDKs for TypeScript and Python, along with an o
 - **Python SDK:** [`reeprov-client`](../../packages/client-python/README.md)
 - **Direct HTTP:** [`POST /api/traces/events`, `POST /api/traces/boundaries`](../trace_schema.md)
 
-Because the client SDKs communicate over standard HTTP contracts and operate independently of runtime heaps, **Reeprov can be used today with any external agent framework**, including:
-- LangChain / LangGraph
-- LlamaIndex
-- CrewAI
-- AutoGen
-- PydanticAI
-- Custom bespoke agent loops
+Generic SDKs and REST can instrument those runtimes **manually**. That is not a verified native adapter.
+
+| Runtime | Status |
+| --- | --- |
+| Custom Python / TypeScript | Verified generic SDK |
+| HTTP-capable runtimes | Verified manual REST |
+| LangGraph, CrewAI, OpenAI Agents, Claude Agent SDK, n8n, LlamaIndex, AutoGen, PydanticAI | Compatible in principle, unverified |
+| OTLP | Planned |
 
 ---
 

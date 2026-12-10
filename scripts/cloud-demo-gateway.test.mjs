@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { classifyDemoRequest as classify } from "./cloud-demo-gateway.mjs";
 
 test("allows only inspected fixture reads and Studio routes", () => {
-  for (const url of ["/dashboard/projects", "/dashboard/agents", "/dashboard/connect", "/dashboard/replay", "/dashboard/investigations", "/dashboard/runs", "/dashboard/runs/compare", "/api/projects", "/api/runs?limit=100", "/api/runs/demo_run_success_001/canonical", "/api/runs/compare/example", "/api/evals/suites", "/api/regressions/reports", "/_next/static/chunks/123.js"]) assert.equal(classify("GET", url).status, 200, url);
+  for (const url of ["/dashboard/projects", "/dashboard/agents", "/dashboard/connect", "/dashboard/connect?method=typescript", "/dashboard/replay", "/dashboard/investigations", "/dashboard/runs", "/dashboard/runs/compare", "/api/projects", "/api/runs?limit=100", "/api/runs/demo_run_success_001/canonical", "/api/runs/compare/example", "/api/evals/suites", "/api/regressions/reports", "/_next/static/chunks/123.js"]) assert.equal(classify("GET", url).status, 200, url);
   assert.equal(classify("GET", "/").location, "/dashboard/projects");
   assert.equal(classify("GET", "/api/auth/session").session, true);
 });

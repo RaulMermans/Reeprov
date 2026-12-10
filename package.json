@@ -26,6 +26,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "playwright test",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",
     "seed:traces": "node --experimental-strip-types scripts/seed-trace-run.ts",
     "seed:cs": "node --experimental-strip-types scripts/seed-campaign-sandbox-run.ts",
@@ -68,6 +69,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@tailwindcss/postcss": "^4.2.4",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^25.6.0",

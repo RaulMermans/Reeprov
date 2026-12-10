@@ -139,7 +139,9 @@ To run a private Docker instance, configure distinct <code>REEPROV_ACCESS_KEY</c
 
 ## Instrument your agent
 
-Connect using the [TypeScript SDK](packages/client-typescript/README.md), [Python SDK](packages/client-python/README.md) or [REST API](examples/integrations/rest/README.md). Create a project in Studio and obtain a project-scoped ingest key. **Do not commit credentials.**
+Open **Connect Agent** in Studio (`/dashboard/connect`) or copy the snippets below. Create a project and copy the project-scoped ingest key. **Do not commit credentials.** Public demo never issues keys.
+
+Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI.
 
 ~~~bash
 npm install @reeprov/client
