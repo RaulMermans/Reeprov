@@ -11,6 +11,7 @@ export type ConnectionLifecycle =
 export const FIRST_RUN_POLL_INTERVAL_MS = 2000;
 export const FIRST_RUN_POLL_TIMEOUT_MS = 90_000;
 export const FIRST_RUN_POLL_MAX_ATTEMPTS = Math.floor(FIRST_RUN_POLL_TIMEOUT_MS / FIRST_RUN_POLL_INTERVAL_MS);
+export const FIRST_RUN_REQUEST_TIMEOUT_MS = 8_000;
 
 export interface ConnectionDiagnostic {
   code: string;

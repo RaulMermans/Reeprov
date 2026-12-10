@@ -356,7 +356,11 @@ Studio chrome becomes Reeprov OS: debugging workspace shell, Connect Agent entry
 
 One Connect Agent flow, integration method registry, Python/TypeScript/REST examples, evidence-backed capability profiles, public demo walkthrough without credentials. Details: `docs/sprints/S15-universal-agent-connectivity.md`.
 
-Next: Sprint 16 ingestion interoperability and OTLP; 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification.
+## Sprint 15.1 — Connectivity Qualification
+
+Prove Python, TypeScript, and REST ingest against a running Studio; repair browser CI; correct checkpoint/regression capability claims; race-safe first-run polling. Details: `docs/sprints/S15.1-connectivity-qualification.md`.
+
+Next: Sprint 16 ingestion interoperability and OTLP; 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification. Only after the Sprint 16 entry gate in that report.
 
 ## Sprint P1 — Runtime & Evidence Readiness
 

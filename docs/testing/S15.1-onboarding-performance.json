@@ -1,0 +1,23 @@
+{
+  "measured_at": "2026-12-10T15:57:26.347Z",
+  "environment": {
+    "platform": "linux (implementation host)",
+    "node": "v22.23.4",
+    "python": "3.14.4",
+    "playwright": "1.57.0"
+  },
+  "methodology": "One automated `npm run test:qualify` sample against an isolated Studio. Stages include SDK pack/install and HTTP ingest. Not a human reading documentation.",
+  "human_onboarding_time": "unverified",
+  "sample_size": 1,
+  "samples": [
+    {
+      "sample": 1,
+      "qualify_ms": 7409,
+      "result": "pass"
+    }
+  ],
+  "notes": [
+    "Target of three samples per integration was not repeated here to avoid extra Studio processes; CI `qualify-three-agents` is the second independent execution.",
+    "Quickstart under two minutes and existing-agent under five minutes remain human-unverified."
+  ]
+}

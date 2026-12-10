@@ -1,0 +1,92 @@
+{
+  "started_at": "2026-12-10T15:57:18.938Z",
+  "finished_at": "2026-12-10T15:57:26.347Z",
+  "studio_url": "http://127.0.0.1:32887",
+  "result": "pass",
+  "integrations": {
+    "python": {
+      "method": "python_sdk",
+      "sdk": "reeprov-client 0.2.0b1 (local wheel, not PyPI)",
+      "project_id": "qualify-python-mxhqq396",
+      "execution_ids": [
+        "qualify-python-mxhqq396-c0kg8pr5",
+        "qualify-python-mxhqq396-c7agi5ro"
+      ],
+      "accepted_event_count": 4,
+      "canonical_status": "completed",
+      "failed_status": "failed",
+      "boundaries": ["tool_call", "model_call"],
+      "evidence_available": true,
+      "inspect": {
+        "listed": true,
+        "project_id": "qualify-python-mxhqq396",
+        "status": "completed",
+        "canonical_ok": true,
+        "accepted_events": 4,
+        "boundaries": ["tool_call", "model_call"],
+        "replay_projection": "DETERMINISTIC_MOCK",
+        "has_comparable_baseline": false
+      }
+    },
+    "typescript": {
+      "method": "typescript_sdk",
+      "sdk": "@reeprov/client 0.2.0-beta.1 (local tarball, not npm registry)",
+      "project_id": "qualify-typescript-mxhqq396",
+      "execution_ids": [
+        "qualify-typescript-mxhqq396-0c068294-aa88-4b21-a528-8fab269d0c16",
+        "qualify-typescript-mxhqq396-f679341f-cda9-4420-8783-db158051e030"
+      ],
+      "accepted_event_count": 4,
+      "canonical_status": "completed",
+      "evidence_available": true,
+      "inspect": {
+        "listed": true,
+        "project_id": "qualify-typescript-mxhqq396",
+        "status": "completed",
+        "canonical_ok": true,
+        "accepted_events": 4,
+        "boundaries": ["tool_call", "model_call"],
+        "replay_projection": "DETERMINISTIC_MOCK",
+        "has_comparable_baseline": false
+      }
+    },
+    "rest": {
+      "method": "rest",
+      "sdk": "HTTP fetch, no Reeprov SDK",
+      "project_id": "qualify-http-mxhqq396",
+      "execution_ids": [
+        "qualify-http-mxhqq396-1796918246201",
+        "qualify-http-mxhqq396-1796918246282"
+      ],
+      "accepted_event_count": 2,
+      "canonical_status": "completed",
+      "evidence_available": true,
+      "inspect": {
+        "listed": true,
+        "project_id": "qualify-http-mxhqq396",
+        "status": "completed",
+        "canonical_ok": true,
+        "accepted_events": 2,
+        "boundaries": ["tool_call", "model_call"],
+        "replay_projection": "DETERMINISTIC_MOCK",
+        "has_comparable_baseline": false
+      }
+    }
+  },
+  "packaging": {
+    "python": {
+      "install": "local wheel (not PyPI)",
+      "wheel": "reeprov_client-0.2.0b1-py3-none-any.whl"
+    },
+    "typescript": {
+      "install": "local tarball (not npm registry)",
+      "tarball": "reeprov-client-0.2.0-beta.1.tgz"
+    }
+  },
+  "notes": [
+    "Local package artifacts, not public npm/PyPI registries.",
+    "No paid model APIs.",
+    "Runs are created only via HTTP ingest.",
+    "Wall-clock for this harness sample was ~7.4s including packaging; that is not human onboarding time."
+  ]
+}

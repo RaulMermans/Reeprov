@@ -53,6 +53,8 @@ export interface CaptureReadinessReport {
   dimensions: ReadinessDimension[];
   replayProjection: ReplayReadinessProjection;
   recommendations: string[];
+  /** True only when a comparable baseline is attached to this evidence. Evals alone never set this. */
+  hasComparableBaseline?: boolean;
 }
 
 /**
@@ -205,22 +207,60 @@ export async function computeCaptureReadiness(
     });
   }
 
-  // 5. MEMORY / STATE & CHECKPOINTS
-  const checkpoints = run.checkpoints ?? (run as unknown as { state_checkpoints?: unknown[] }).state_checkpoints ?? [];
-  if (checkpoints.length > 0) {
+  // 5. STATE visibility (snapshots / memory / context) — not the same as checkpoints.
+  const stateSnapshots = run.state ?? [];
+  const memoryOps = run.memory?.operations ?? [];
+  const contextSnaps = run.context ?? [];
+  if (stateSnapshots.length > 0) {
     dimensions.push({
-      name: "State & Checkpoints",
+      name: "State visibility",
       category: "STATE",
       level: "COMPLETE",
-      details: `${checkpoints.length} execution state checkpoints captured with state hashes.`,
+      details: `${stateSnapshots.length} state snapshot(s) recorded. Snapshots are not restorable checkpoints.`,
       score: 10,
+    });
+  } else if (memoryOps.length > 0 || contextSnaps.length > 0) {
+    dimensions.push({
+      name: "State visibility",
+      category: "STATE",
+      level: "PARTIAL",
+      details: "Memory or context evidence is present without explicit state snapshots.",
+      score: 5,
     });
   } else {
     dimensions.push({
-      name: "State & Checkpoints",
+      name: "State visibility",
       category: "STATE",
       level: "ABSENT",
-      details: "No state checkpoints recorded. Safe forking requires state snapshots.",
+      details: "No state snapshots, memory operations, or context snapshots.",
+      score: 0,
+    });
+  }
+
+  const checkpoints = run.checkpoints ?? (run as unknown as { state_checkpoints?: unknown[] }).state_checkpoints ?? [];
+  const registeredCheckpoints = (run.checkpoints ?? []).filter((c) => c.capture_kind === "REGISTERED");
+  if (registeredCheckpoints.length > 0) {
+    dimensions.push({
+      name: "Checkpoints",
+      category: "CHECKPOINTS",
+      level: "COMPLETE",
+      details: `${registeredCheckpoints.length} registered checkpoint(s). Inspection is not restoration.`,
+      score: 10,
+    });
+  } else if (checkpoints.length > 0) {
+    dimensions.push({
+      name: "Checkpoints",
+      category: "CHECKPOINTS",
+      level: "PARTIAL",
+      details: `${checkpoints.length} checkpoint record(s) without registered restorable-checkpoint capture.`,
+      score: 6,
+    });
+  } else {
+    dimensions.push({
+      name: "Checkpoints",
+      category: "CHECKPOINTS",
+      level: "ABSENT",
+      details: "No checkpoint records. State snapshots alone do not create checkpoint availability.",
       score: 0,
     });
   }
@@ -280,51 +320,77 @@ export async function computeCaptureReadiness(
   let replayProjection: ReplayReadinessProjection;
   try {
     const plan = await buildReplayPlan(run, { verifyBlobs: false });
-    const canFork = (run.checkpoints?.length ?? 0) > 0 || ((run as unknown as { state_checkpoints?: unknown[] }).state_checkpoints?.length ?? 0) > 0;
+    const hasBoundaryEvidence =
+      (run.boundaries?.length ?? 0) > 0
+      || (run.models?.length ?? 0) > 0
+      || (run.tools?.length ?? 0) > 0
+      || (run.external_calls?.length ?? 0) > 0;
+    const hasStateSnapshots = (run.state?.length ?? 0) > 0;
+    const hasCheckpointRecords = (run.checkpoints?.length ?? 0) > 0
+      || ((run as unknown as { state_checkpoints?: unknown[] }).state_checkpoints?.length ?? 0) > 0;
+    const canFork = registeredCheckpoints.length > 0
+      && registeredCheckpoints.some((c) => Boolean(c.resume_adapter?.adapter_id));
 
-    if (plan.replayability_verdict === "REPLAYABLE") {
+    if (plan.replayability_verdict === "REPLAYABLE" && hasBoundaryEvidence) {
       replayProjection = {
         projectedMode: "DETERMINISTIC_MOCK",
         isFullyReplayable: true,
         canForkFromCheckpoint: canFork,
-        hasStateSnapshots: canFork,
-        missingRequirements: [],
-        explanation: "Run contains complete boundaries and snapshots. Deterministic offline replay is fully supported.",
+        hasStateSnapshots,
+        missingRequirements: canFork ? [] : ["Registered checkpoint with a compatible resume adapter is required for fork/restore."],
+        explanation: "Boundaries are complete enough for recorded host-replay eligibility. That is not a verified replay execution, and state snapshots are not checkpoints.",
       };
     } else if (canFork) {
       replayProjection = {
         projectedMode: "LIVE_FORK",
         isFullyReplayable: false,
         canForkFromCheckpoint: true,
-        hasStateSnapshots: true,
+        hasStateSnapshots,
         missingRequirements: [...plan.missing_evidence, ...plan.unsupported_features],
-        explanation: "Full deterministic replay is missing some boundary payloads, but checkpoint state allows live branching and forking.",
+        explanation: "A registered checkpoint with adapter identity exists. Restoration remains unverified until a compatible host adapter resumes it.",
       };
     } else {
       replayProjection = {
         projectedMode: plan.replayability_verdict === "PARTIALLY_REPLAYABLE" ? "PARTIAL" : "UNSUPPORTED",
         isFullyReplayable: false,
         canForkFromCheckpoint: false,
-        hasStateSnapshots: false,
-        missingRequirements: [...plan.missing_evidence, ...plan.unsupported_features],
-        explanation: "Some execution boundaries captured, but missing state checkpoints prevents checkpoint resumption.",
+        hasStateSnapshots,
+        missingRequirements: [
+          ...plan.missing_evidence,
+          ...plan.unsupported_features,
+          ...(hasCheckpointRecords && !canFork
+            ? ["Checkpoint records lack registered capture and a compatible resume adapter."]
+            : []),
+        ],
+        explanation: !hasBoundaryEvidence
+          ? "Lifecycle observation is not recorded replay. Capture model or tool boundaries first."
+          : hasStateSnapshots && !hasCheckpointRecords
+          ? "State snapshots are visible. They do not establish checkpoint restoration or fork eligibility."
+          : "Recorded replay is not available from observation or traces alone.",
       };
     }
   } catch {
+    const hasStateSnapshots = (run.state?.length ?? 0) > 0;
     const hasCheckpoints = (run.checkpoints?.length ?? 0) > 0 || ((run as unknown as { state_checkpoints?: unknown[] }).state_checkpoints?.length ?? 0) > 0;
     replayProjection = {
-      projectedMode: hasCheckpoints ? "EXACT_CHECKPOINT_RESUME" : "UNSUPPORTED",
+      projectedMode: "UNSUPPORTED",
       isFullyReplayable: false,
-      canForkFromCheckpoint: hasCheckpoints,
-      hasStateSnapshots: hasCheckpoints,
-      missingRequirements: ["Artifact missing boundary manifests required for replay planning."],
+      canForkFromCheckpoint: false,
+      hasStateSnapshots,
+      missingRequirements: [
+        "Artifact missing boundary manifests required for replay planning.",
+        ...(hasCheckpoints ? ["Checkpoint restoration was not verified."] : []),
+      ],
       explanation: "Unable to plan replay for this run structure.",
     };
   }
 
   const recommendations: string[] = [];
   if (dimensions.some((d) => d.category === "STATE" && d.level === "ABSENT")) {
-    recommendations.push("Capture agent memory or state checkpoints before and after tool calls to enable Fork & Replay.");
+    recommendations.push("Capture state snapshots if you need state visibility. Snapshots do not grant checkpoint restoration.");
+  }
+  if (dimensions.some((d) => d.category === "CHECKPOINTS" && (d.level === "ABSENT" || d.level === "PARTIAL"))) {
+    recommendations.push("Register restorable checkpoints with a compatible host adapter before claiming restore or fork.");
   }
   if (dimensions.some((d) => d.category === "CONFIGURATION" && d.level === "ABSENT")) {
     recommendations.push("Capture system prompts and model hyperparameters to track prompt drift and configuration regressions.");
@@ -341,5 +407,6 @@ export async function computeCaptureReadiness(
     dimensions,
     replayProjection,
     recommendations,
+    hasComparableBaseline: Boolean(run.comparison?.baseline_run_id),
   };
 }

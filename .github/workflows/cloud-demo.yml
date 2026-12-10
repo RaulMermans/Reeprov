@@ -43,6 +43,10 @@ jobs:
           grep -q '<html' /tmp/reeprov-overview.html
           curl -fsS "$base/dashboard/projects" -o /tmp/reeprov-demo.html
           grep -q '<html' /tmp/reeprov-demo.html
+          curl -fsS "$base/dashboard/connect" -o /tmp/reeprov-connect.html
+          grep -q '<html' /tmp/reeprov-connect.html
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/projects" -d '{}')" = 405
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/projects/demo-support-agent/ingest-key")" = 405
           curl -fsS "$base/api/auth/session" | jq -e '.mode == "hosted_demo" and .requiresAuth == false'
           curl -fsS "$base/api/projects" | jq -e '.projects | length == 1 and .[0].id == "demo-support-agent"'
           curl -fsS "$base/api/runs" | jq -e '.runs | length >= 2'

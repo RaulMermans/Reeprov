@@ -50,12 +50,8 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
       expect(retrievalDim?.level).toBe("NOT_APPLICABLE");
       expect(retrievalDim?.score).toBe(0);
 
-      // Applicable dimensions: RUN_LIFECYCLE (10), MODEL (0), STATE (0), CONFIGURATION (0), EVALS (0)
-      // Total applicable = 5 dimensions * 10 = 50 total possible.
-      // Sum = 10.
-      // Overall score should be 10 / 50 = 20%.
-      // If NOT_APPLICABLE inflated score (previously 10 each), sum would have been 30 / 70 = 43%.
-      expect(report.overallScore).toBe(20);
+      // Applicable: RUN_LIFECYCLE (10), MODEL (0), STATE (0), CHECKPOINTS (0), CONFIGURATION (0), EVALS (0)
+      expect(report.overallScore).toBe(17);
       expect(report.rating).toBe("INSUFFICIENT");
     });
 
@@ -71,12 +67,25 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
           },
         ],
         observability: { total_tokens: 1500 },
+        state: [
+          {
+            snapshot_id: "snap-1",
+            step_id: "s0",
+            snapshot_type: "STEP_STATE",
+            timestamp: "2026-10-13T10:00:01.000Z",
+            state_scope: "workflow",
+            state_data: { phase: "done" },
+            captured: true,
+          },
+        ],
         checkpoints: [
           {
             checkpoint_id: "chk-1",
-            step_index: 0,
+            step_id: "s0",
+            created_at: "2026-10-13T10:00:01.000Z",
+            capture_kind: "REGISTERED",
+            resume_adapter: { adapter_id: "ts-host", adapter_version: "1" },
             state_hash: "hash-123",
-            timestamp: "2026-10-13T10:00:01.000Z",
           },
         ],
         configuration_snapshot: {
@@ -98,7 +107,6 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
 
       const report = await computeCaptureReadiness(run);
 
-      // 5 applicable dimensions, all COMPLETE (10 each) -> 50 / 50 = 100%
       expect(report.overallScore).toBe(100);
       expect(report.rating).toBe("OPTIMAL");
 
@@ -268,31 +276,52 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
   });
 
   describe("Dimension: STATE / CHECKPOINTS", () => {
-    it("scores COMPLETE (10) when execution checkpoints exist", async () => {
+    it("scores STATE COMPLETE from snapshots without treating them as checkpoints", async () => {
+      const run = createBaseRun({
+        state: [
+          {
+            snapshot_id: "snap-001",
+            step_id: "s1",
+            snapshot_type: "STEP_STATE",
+            timestamp: "2026-10-13T10:00:02.000Z",
+            state_scope: "workflow",
+            state_data: { n: 1 },
+            captured: true,
+          },
+        ],
+        checkpoints: [],
+      });
+      const report = await computeCaptureReadiness(run);
+      expect(report.dimensions.find((d) => d.category === "STATE")?.level).toBe("COMPLETE");
+      expect(report.dimensions.find((d) => d.category === "CHECKPOINTS")?.level).toBe("ABSENT");
+      expect(report.replayProjection.hasStateSnapshots).toBe(true);
+      expect(report.replayProjection.canForkFromCheckpoint).toBe(false);
+    });
+
+    it("scores CHECKPOINTS PARTIAL for legacy records without a resume adapter", async () => {
       const run = createBaseRun({
         checkpoints: [
           {
             checkpoint_id: "chk-001",
-            step_index: 1,
+            step_id: "s1",
+            created_at: "2026-10-13T10:00:02.000Z",
             state_hash: "sha256:abc",
-            timestamp: "2026-10-13T10:00:02.000Z",
           },
         ],
       });
       const report = await computeCaptureReadiness(run);
-      const dim = report.dimensions.find((d) => d.category === "STATE");
-      expect(dim?.level).toBe("COMPLETE");
-      expect(dim?.score).toBe(10);
+      expect(report.dimensions.find((d) => d.category === "CHECKPOINTS")?.level).toBe("PARTIAL");
+      expect(report.replayProjection.canForkFromCheckpoint).toBe(false);
     });
 
-    it("scores ABSENT (0) when checkpoints are missing", async () => {
+    it("scores ABSENT when snapshots and checkpoints are missing", async () => {
       const run = createBaseRun({
         checkpoints: [],
+        state: [],
       });
       const report = await computeCaptureReadiness(run);
-      const dim = report.dimensions.find((d) => d.category === "STATE");
-      expect(dim?.level).toBe("ABSENT");
-      expect(dim?.score).toBe(0);
+      expect(report.dimensions.find((d) => d.category === "STATE")?.level).toBe("ABSENT");
+      expect(report.dimensions.find((d) => d.category === "CHECKPOINTS")?.level).toBe("ABSENT");
     });
   });
 
@@ -354,29 +383,56 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
 
   describe("Overall Rating Thresholds", () => {
     it("categorizes score < 50 as INSUFFICIENT", async () => {
-      // 1 COMPLETE (10) out of 5 applicable = 20%
       const run = createBaseRun();
       const report = await computeCaptureReadiness(run);
-      expect(report.overallScore).toBe(20);
+      expect(report.overallScore).toBe(17);
       expect(report.rating).toBe("INSUFFICIENT");
     });
 
     it("categorizes score 50..74 as BASIC", async () => {
-      // 3 COMPLETE (30) out of 5 applicable = 60%
       const run = createBaseRun({
         models: [{ model_name: "gpt-4", total_tokens: 500 }],
-        checkpoints: [{ checkpoint_id: "c1", step_index: 0, state_hash: "h", timestamp: "t" }],
+        state: [{
+          snapshot_id: "s1",
+          step_id: "st",
+          snapshot_type: "STEP_STATE",
+          timestamp: "t",
+          state_scope: "workflow",
+          state_data: {},
+          captured: true,
+        }],
+        checkpoints: [{
+          checkpoint_id: "c1",
+          step_id: "st",
+          created_at: "t",
+          capture_kind: "REGISTERED",
+          resume_adapter: { adapter_id: "ts-host", adapter_version: "1" },
+        }],
       });
       const report = await computeCaptureReadiness(run);
-      expect(report.overallScore).toBe(60);
+      expect(report.overallScore).toBe(67);
       expect(report.rating).toBe("BASIC");
     });
 
     it("categorizes score 75..89 as ACTIONABLE", async () => {
-      // 4 COMPLETE (40) out of 5 applicable = 80%
       const run = createBaseRun({
         models: [{ model_name: "gpt-4", total_tokens: 500 }],
-        checkpoints: [{ checkpoint_id: "c1", step_index: 0, state_hash: "h", timestamp: "t" }],
+        state: [{
+          snapshot_id: "s1",
+          step_id: "st",
+          snapshot_type: "STEP_STATE",
+          timestamp: "t",
+          state_scope: "workflow",
+          state_data: {},
+          captured: true,
+        }],
+        checkpoints: [{
+          checkpoint_id: "c1",
+          step_id: "st",
+          created_at: "t",
+          capture_kind: "REGISTERED",
+          resume_adapter: { adapter_id: "ts-host", adapter_version: "1" },
+        }],
         configuration_snapshot: {
           snapshot_id: "cfg-1",
           run_id: "r1",
@@ -386,15 +442,29 @@ describe("CaptureReadiness Scoring & Dimensional Model (Sprint Item 20, 30)", ()
         },
       });
       const report = await computeCaptureReadiness(run);
-      expect(report.overallScore).toBe(80);
+      expect(report.overallScore).toBe(83);
       expect(report.rating).toBe("ACTIONABLE");
     });
 
     it("categorizes score >= 90 as OPTIMAL", async () => {
-      // 5 COMPLETE (50) out of 5 applicable = 100%
       const run = createBaseRun({
         models: [{ model_name: "gpt-4", total_tokens: 500 }],
-        checkpoints: [{ checkpoint_id: "c1", step_index: 0, state_hash: "h", timestamp: "t" }],
+        state: [{
+          snapshot_id: "s1",
+          step_id: "st",
+          snapshot_type: "STEP_STATE",
+          timestamp: "t",
+          state_scope: "workflow",
+          state_data: {},
+          captured: true,
+        }],
+        checkpoints: [{
+          checkpoint_id: "c1",
+          step_id: "st",
+          created_at: "t",
+          capture_kind: "REGISTERED",
+          resume_adapter: { adapter_id: "ts-host", adapter_version: "1" },
+        }],
         configuration_snapshot: {
           snapshot_id: "cfg-1",
           run_id: "r1",

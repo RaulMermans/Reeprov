@@ -143,6 +143,25 @@ describe("Sprint 15 real ingest paths", () => {
     expect(res.status).toBe(401);
   });
 
+  it("does not mark trace-only capture as replayable or regression-ready", async () => {
+    const start = await startRun(req("/api/runs/start", {
+      run_id: "trace-only-1",
+      project_id: "trace-only",
+      project_name: "Trace",
+      workflow_id: "main",
+      summary: "trace",
+    }, "shared-ingest"));
+    expect(start.status).toBe(201);
+    await completeRun(req("/api/runs/complete", { run_id: "trace-only-1", summary: "done" }, "shared-ingest"));
+    const artifact = await getCanonicalRun("trace-only-1");
+    const report = await computeCaptureReadiness(artifact);
+    const caps = capabilitiesFromReadiness(report);
+    expect(caps.find((c) => c.id === "replay")?.state).not.toBe("verified");
+    expect(caps.find((c) => c.id === "replay")?.state).not.toBe("available");
+    expect(caps.find((c) => c.id === "regression")?.state).not.toBe("available");
+    expect(caps.find((c) => c.id === "checkpoints")?.state).not.toBe("available");
+  });
+
   it("records a controlled failure run", async () => {
     const start = await startRun(req("/api/runs/start", {
       run_id: "http-fail-1",

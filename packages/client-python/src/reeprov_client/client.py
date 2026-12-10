@@ -33,6 +33,15 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _omit_none(value: Any) -> Any:
+    """Drop JSON nulls. Zod optional fields reject explicit null."""
+    if isinstance(value, dict):
+        return {k: _omit_none(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_omit_none(item) for item in value]
+    return value
+
+
 class ReeprovError(Exception):
     """Exception raised for unrecoverable errors when fail_open is False."""
 
@@ -755,7 +764,7 @@ class ReeprovClient:
         None when the server could not be reached.
         """
         url = f"{self._url}{path}"
-        data = json.dumps(body).encode("utf-8")
+        data = json.dumps(_omit_none(body)).encode("utf-8")
         last_error: Optional[Exception] = None
 
         for attempt in range(self._max_retries + 1):
