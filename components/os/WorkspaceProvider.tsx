@@ -43,6 +43,13 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    const mq = window.matchMedia("(max-width: 767px)");
+    const collapseWhenNarrow = () => {
+      if (mq.matches) setSidebarCollapsedState(true);
+    };
+    collapseWhenNarrow();
+    mq.addEventListener("change", collapseWhenNarrow);
+    return () => mq.removeEventListener("change", collapseWhenNarrow);
   }, []);
 
   const setTheme = useCallback((next: OsTheme) => {

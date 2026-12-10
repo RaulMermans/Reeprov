@@ -82,8 +82,29 @@ a {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  max-width: 100%;
   background: var(--os-bg);
   color: var(--os-text);
+}
+
+.os-skip-link {
+  position: absolute;
+  z-index: 80;
+  left: 8px;
+  top: 8px;
+  padding: 6px 10px;
+  background: var(--os-elevated);
+  color: var(--os-text);
+  border: 2px solid var(--os-focus);
+  border-radius: 4px;
+  transform: translateY(-160%);
+  pointer-events: none;
+}
+
+.os-skip-link:focus,
+.os-skip-link:focus-visible {
+  transform: none;
+  pointer-events: auto;
 }
 
 .os-demo-banner {
@@ -99,8 +120,10 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: var(--os-topbar);
-  padding: 0 10px;
+  min-height: var(--os-topbar);
+  height: auto;
+  min-width: 0;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--os-border);
   background: var(--os-chrome);
 }
@@ -389,6 +412,8 @@ html:not(.dark) .os-connect-btn {
   border: 1px solid var(--os-border);
   background: var(--os-surface);
   padding: 14px;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .os-error {
@@ -411,7 +436,7 @@ html:not(.dark) .os-connect-btn {
 }
 
 .os-grid-2 {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
 }
 
 .os-table {
@@ -634,5 +659,49 @@ html.dark .os-legacy-page .bg-slate-100 { background-color: var(--os-elevated); 
   }
   .os-sidebar:not(.is-collapsed) {
     width: 180px;
+  }
+}
+
+@media (max-width: 767px) {
+  .os-body {
+    position: relative;
+  }
+  .os-sidebar:not(.is-collapsed) {
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(220px, calc(100vw - 48px));
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.28);
+  }
+  .os-sidebar.is-collapsed {
+    width: 0;
+    padding: 0;
+    overflow: hidden;
+    border-right-width: 0;
+  }
+  .os-inspector {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 31;
+    width: min(100%, 320px) !important;
+    max-width: 100%;
+  }
+  .os-topbar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .os-search-btn kbd,
+  .os-mode-pill {
+    display: none;
+  }
+  .os-workspace-header {
+    flex-direction: column;
+  }
+  .os-grid-2 {
+    grid-template-columns: 1fr;
   }
 }

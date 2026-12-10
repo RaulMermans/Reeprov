@@ -32,7 +32,9 @@ test.describe("Connect Agent acceptance", () => {
     await expect(page.getByTestId("integration-method-list")).toContainText("TypeScript");
     await expect(page.getByTestId("integration-method-list")).toContainText("REST");
     await expect(page.getByTestId("integration-method-list")).toContainText("OpenTelemetry");
-    await expect(page.getByText("not a live onboarding path").first()).toBeVisible();
+    await expect(page.getByTestId("integration-method-framework-generic")).toContainText("Compatible in principle, unverified");
+    await expect(page.getByTestId("integration-method-otlp")).toContainText("Planned");
+    await expect(page.getByTestId("integration-method-otlp")).toContainText("not a live onboarding path");
 
     await page.getByPlaceholder("e.g. Customer Support Agent").fill("Browser qualify REST");
     await page.getByRole("button", { name: "REST / any language" }).click();
@@ -54,10 +56,12 @@ test.describe("Connect Agent acceptance", () => {
     });
     await expect(page.getByTestId("first-run-id")).toContainText(runId, { timeout: 20_000 });
     await page.getByRole("button", { name: "Validate" }).click();
-    await expect(page.getByText("First run captured")).toBeVisible();
+    await expect(page.getByTestId("first-run-captured")).toBeVisible();
+    await expect(page.getByTestId("validated-run-id")).toHaveText(runId);
     await page.screenshot({ path: join(shotDir, "connect-captured.png") });
     await page.getByRole("link", { name: "Open execution" }).click();
     await expect(page).toHaveURL(new RegExp(`/dashboard/runs/${runId}`));
+    await page.screenshot({ path: join(shotDir, "execution-open.png") });
   });
 
   test("back from capture cancels waiting without completing", async ({ page }) => {

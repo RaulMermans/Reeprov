@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isActiveCapturePolling,
   isEligibleFirstCapture,
   runFirstRunPollLoop,
   type FirstRunSummary,
@@ -12,6 +13,22 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+
+describe("isActiveCapturePolling", () => {
+  const ready = { isOpen: true, step: 4, projectId: "p1", demoMode: false };
+
+  it("runs only on the capture step", () => {
+    expect(isActiveCapturePolling(ready)).toBe(true);
+    expect(isActiveCapturePolling({ ...ready, step: 5 })).toBe(false);
+    expect(isActiveCapturePolling({ ...ready, step: 3 })).toBe(false);
+  });
+
+  it("does not poll when the wizard is closed, demo, or missing a project", () => {
+    expect(isActiveCapturePolling({ ...ready, isOpen: false })).toBe(false);
+    expect(isActiveCapturePolling({ ...ready, demoMode: true })).toBe(false);
+    expect(isActiveCapturePolling({ ...ready, projectId: "" })).toBe(false);
+  });
+});
 
 describe("isEligibleFirstCapture", () => {
   it("rejects historical runs", () => {

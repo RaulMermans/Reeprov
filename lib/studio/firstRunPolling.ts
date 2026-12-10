@@ -18,6 +18,16 @@ export type FirstRunPollOutcome =
   | { kind: "timeout" }
   | { kind: "cancelled" };
 
+/** Poll only while capture is active. Validation must not restart this loop. */
+export function isActiveCapturePolling(input: {
+  isOpen: boolean;
+  step: number;
+  projectId: string;
+  demoMode: boolean;
+}): boolean {
+  return Boolean(input.isOpen && input.step === 4 && input.projectId && !input.demoMode);
+}
+
 /**
  * First-run correlation: the run must belong to this project and start at or
  * after polling began. Historical executions never complete a new capture.

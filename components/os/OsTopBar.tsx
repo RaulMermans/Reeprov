@@ -43,7 +43,7 @@ export function OsTopBar({
         </nav>
       </div>
       <div className="os-topbar-right">
-        <button type="button" className="os-search-btn" onClick={() => setPaletteOpen(true)}>
+        <button type="button" className="os-search-btn" aria-label="Search" onClick={() => setPaletteOpen(true)}>
           Search
           <kbd>⌘K</kbd>
         </button>

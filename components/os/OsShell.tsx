@@ -102,7 +102,10 @@ export function OsShell({
   const contextLabel = projects[0]?.name ?? "Reeprov OS";
 
   return (
-    <div className="os-root">
+    <div className="os-root" data-testid="os-shell">
+      <a className="os-skip-link" href="#os-main">
+        Skip to workspace
+      </a>
       {readOnlyDemo ? (
         <div className="os-demo-banner">
           <strong>Public demonstration · read only.</strong> Synthetic evidence only. Ingestion, replay against external hosts, and mutations are disabled.
@@ -111,7 +114,9 @@ export function OsShell({
       <OsTopBar readOnlyDemo={readOnlyDemo} onLock={onLock} contextLabel={contextLabel} />
       <div className="os-body">
         <OsSidebar readOnlyDemo={readOnlyDemo} projects={projects} />
-        <main className="os-main os-legacy-page">{children}</main>
+        <main id="os-main" className="os-main os-legacy-page" tabIndex={-1}>
+          {children}
+        </main>
         <OsInspector />
       </div>
       <OsStatusBar operatingMode={operatingMode} readOnlyDemo={readOnlyDemo} />

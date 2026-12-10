@@ -5,6 +5,11 @@ import { join } from "node:path";
 const shotDir = join(process.cwd(), "docs/sprints/s15.1-screenshots");
 mkdirSync(shotDir, { recursive: true });
 
+async function waitForOs(page: import("@playwright/test").Page) {
+  await expect(page.getByTestId("os-shell")).toBeVisible();
+  await expect(page.getByRole("link", { name: "REEPROV" })).toBeVisible();
+}
+
 test.describe("Reeprov OS onboarding", () => {
   test("public dashboard, palette, connect wizard, agents, executions", async ({ page }) => {
     const consoleErrors: string[] = [];
@@ -13,11 +18,12 @@ test.describe("Reeprov OS onboarding", () => {
     });
 
     await page.goto("/dashboard");
-    await expect(page.getByRole("link", { name: "REEPROV" })).toBeVisible();
+    await waitForOs(page);
     await page.screenshot({ path: join(shotDir, "overview.png") });
 
-    await page.getByRole("link", { name: "Agents" }).click();
+    await page.getByRole("link", { name: "Agents" }).first().click();
     await expect(page).toHaveURL(/\/dashboard\/(agents|projects)/);
+    await page.screenshot({ path: join(shotDir, "agents.png") });
 
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
@@ -28,7 +34,11 @@ test.describe("Reeprov OS onboarding", () => {
     await page.screenshot({ path: join(shotDir, "connect-wizard.png") });
 
     await expect(page.getByTestId("integration-method-list")).toContainText("OpenTelemetry");
-    await expect(page.getByText("Compatible in principle, unverified")).toBeVisible();
+    await expect(page.getByTestId("integration-method-framework-generic")).toContainText("Compatible in principle, unverified");
+    await expect(page.getByTestId("integration-method-otlp")).toContainText("Planned");
+    await expect(page.getByTestId("integration-method-python")).toContainText("Verified generic SDK");
+    await expect(page.getByTestId("integration-method-typescript")).toContainText("Verified generic SDK");
+    await expect(page.getByTestId("integration-method-rest")).toContainText("Verified manual REST");
 
     await page.goto("/dashboard/runs");
     await expect(page.getByRole("heading", { level: 1 }).or(page.locator("h1, h2").first())).toBeVisible();
@@ -49,6 +59,7 @@ test.describe("Reeprov OS onboarding", () => {
 
   test("theme toggle survives reload", async ({ page }) => {
     await page.goto("/dashboard");
+    await waitForOs(page);
     await page.getByRole("button", { name: "Search" }).click();
     const toggle = page.getByRole("button", { name: /Switch to (light|dark) theme/ });
     await toggle.click();
@@ -58,7 +69,7 @@ test.describe("Reeprov OS onboarding", () => {
 
   test("OS routes, history, shared URLs, and viewports", async ({ page }) => {
     await page.goto("/dashboard?utm_source=chatgpt.com&utm_campaign=sprint");
-    await expect(page.getByRole("link", { name: "REEPROV" })).toBeVisible();
+    await waitForOs(page);
 
     for (const href of ["/dashboard/agents", "/dashboard/runs", "/dashboard/evals", "/dashboard/regressions", "/dashboard/connect"]) {
       await page.goto(href);
@@ -72,21 +83,42 @@ test.describe("Reeprov OS onboarding", () => {
     await page.goForward();
     await expect(page).toHaveURL(/\/dashboard\/evals/);
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/dashboard");
-    await page.screenshot({ path: join(shotDir, "viewport-desktop.png") });
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.screenshot({ path: join(shotDir, "viewport-laptop.png") });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: join(shotDir, "viewport-narrow.png") });
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 8);
-    expect(overflow).toBe(false);
+    const viewports = [
+      { width: 1920, height: 1080, file: "viewport-desktop.png" },
+      { width: 1440, height: 900, file: "viewport-laptop.png" },
+      { width: 1280, height: 800, file: "viewport-1280.png" },
+      { width: 768, height: 1024, file: "viewport-tablet.png" },
+      { width: 390, height: 844, file: "viewport-narrow.png" },
+    ] as const;
+
+    for (const viewport of viewports) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto("/dashboard");
+      await waitForOs(page);
+      await page.screenshot({ path: join(shotDir, viewport.file) });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 8,
+      );
+      expect(overflow, `document overflow at ${viewport.width}x${viewport.height}`).toBe(false);
+    }
   });
 
   test("keyboard focus is visible on primary chrome", async ({ page }) => {
     await page.goto("/dashboard");
+    await waitForOs(page);
     await page.keyboard.press("Tab");
-    const focused = page.locator(":focus-visible");
-    await expect(focused.first()).toBeVisible();
+    const skip = page.getByRole("link", { name: "Skip to workspace" });
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeVisible();
+    const outline = await skip.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).not.toBe("none");
+
+    await page.screenshot({ path: join(shotDir, "keyboard-focus.png") });
+
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+    await expect(page.getByLabel("Filter commands")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
   });
 });
