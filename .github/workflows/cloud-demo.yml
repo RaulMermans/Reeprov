@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -56,6 +56,11 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/runs/compare" -d '{}')" = 405
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/admin/migrate")" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/runs/not-a-demo-run")" = 404
+      - name: Browser against hosted gateway
+        if: matrix.dockerfile == 'Dockerfile.cloud-demo'
+        run: |
+          npx playwright install --with-deps chromium
+          PLAYWRIGHT_DEMO_BASE_URL=http://127.0.0.1:8090 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8090 npx playwright test tests/browser/hosted-demo.spec.ts
       - name: Verify ordinary Docker remains private
         if: matrix.dockerfile == 'Dockerfile'
         run: |

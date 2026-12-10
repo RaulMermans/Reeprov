@@ -1,29 +1,33 @@
 {
-  "started_at": "2026-12-10T15:57:18.938Z",
-  "finished_at": "2026-12-10T15:57:26.347Z",
-  "studio_url": "http://127.0.0.1:32887",
-  "result": "pass",
+  "started_at": "2026-12-10T19:02:02.933Z",
+  "studio_url": "http://127.0.0.1:35493",
   "integrations": {
     "python": {
       "method": "python_sdk",
       "sdk": "reeprov-client 0.2.0b1 (local wheel, not PyPI)",
-      "project_id": "qualify-python-mxhqq396",
+      "project_id": "qualify-python-mxhxbo5i",
       "execution_ids": [
-        "qualify-python-mxhqq396-c0kg8pr5",
-        "qualify-python-mxhqq396-c7agi5ro"
+        "qualify-python-mxhxbo5i-fr5om8cc",
+        "qualify-python-mxhxbo5i-y0wy2250"
       ],
       "accepted_event_count": 4,
       "canonical_status": "completed",
       "failed_status": "failed",
-      "boundaries": ["tool_call", "model_call"],
+      "boundaries": [
+        "tool_call",
+        "model_call"
+      ],
       "evidence_available": true,
       "inspect": {
         "listed": true,
-        "project_id": "qualify-python-mxhqq396",
+        "project_id": "qualify-python-mxhxbo5i",
         "status": "completed",
         "canonical_ok": true,
         "accepted_events": 4,
-        "boundaries": ["tool_call", "model_call"],
+        "boundaries": [
+          "tool_call",
+          "model_call"
+        ],
         "replay_projection": "DETERMINISTIC_MOCK",
         "has_comparable_baseline": false
       }
@@ -31,21 +35,24 @@
     "typescript": {
       "method": "typescript_sdk",
       "sdk": "@reeprov/client 0.2.0-beta.1 (local tarball, not npm registry)",
-      "project_id": "qualify-typescript-mxhqq396",
+      "project_id": "qualify-typescript-mxhxbo5i",
       "execution_ids": [
-        "qualify-typescript-mxhqq396-0c068294-aa88-4b21-a528-8fab269d0c16",
-        "qualify-typescript-mxhqq396-f679341f-cda9-4420-8783-db158051e030"
+        "qualify-typescript-mxhxbo5i-7cb0c041-2e95-4138-baae-8cabe61e50d2",
+        "qualify-typescript-mxhxbo5i-f15b1003-9eca-4bd7-b997-94f1c928986a"
       ],
       "accepted_event_count": 4,
       "canonical_status": "completed",
       "evidence_available": true,
       "inspect": {
         "listed": true,
-        "project_id": "qualify-typescript-mxhqq396",
+        "project_id": "qualify-typescript-mxhxbo5i",
         "status": "completed",
         "canonical_ok": true,
         "accepted_events": 4,
-        "boundaries": ["tool_call", "model_call"],
+        "boundaries": [
+          "tool_call",
+          "model_call"
+        ],
         "replay_projection": "DETERMINISTIC_MOCK",
         "has_comparable_baseline": false
       }
@@ -53,21 +60,24 @@
     "rest": {
       "method": "rest",
       "sdk": "HTTP fetch, no Reeprov SDK",
-      "project_id": "qualify-http-mxhqq396",
+      "project_id": "qualify-http-mxhxbo5i",
       "execution_ids": [
-        "qualify-http-mxhqq396-1796918246201",
-        "qualify-http-mxhqq396-1796918246282"
+        "qualify-http-mxhxbo5i-1796929338219",
+        "qualify-http-mxhxbo5i-1796929338418"
       ],
       "accepted_event_count": 2,
       "canonical_status": "completed",
       "evidence_available": true,
       "inspect": {
         "listed": true,
-        "project_id": "qualify-http-mxhqq396",
+        "project_id": "qualify-http-mxhxbo5i",
         "status": "completed",
         "canonical_ok": true,
         "accepted_events": 2,
-        "boundaries": ["tool_call", "model_call"],
+        "boundaries": [
+          "tool_call",
+          "model_call"
+        ],
         "replay_projection": "DETERMINISTIC_MOCK",
         "has_comparable_baseline": false
       }
@@ -86,7 +96,8 @@
   "notes": [
     "Local package artifacts, not public npm/PyPI registries.",
     "No paid model APIs.",
-    "Runs are created only via HTTP ingest.",
-    "Wall-clock for this harness sample was ~7.4s including packaging; that is not human onboarding time."
-  ]
+    "Runs are created only via HTTP ingest."
+  ],
+  "finished_at": "2026-12-10T19:02:18.608Z",
+  "result": "pass"
 }

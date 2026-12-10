@@ -17,6 +17,7 @@ import {
   lifecycleLabel,
 } from "@/lib/studio/connectionLifecycle";
 import {
+  isActiveCapturePolling,
   listProjectRuns,
   runFirstRunPollLoop,
 } from "@/lib/studio/firstRunPolling";
@@ -77,8 +78,21 @@ export function ConnectAgentWizard({
     }
   }, [projectName, step]);
 
+  const captureProjectRef = useRef("");
+
   useEffect(() => {
-    if (!isOpen || step < 4 || !projectId || demoMode) return;
+    if (!projectId) return;
+    if (captureProjectRef.current && captureProjectRef.current !== projectId) {
+      setCapturedRunId(null);
+      setReadiness(null);
+      setTimedOut(false);
+      setWaitingForRun(false);
+    }
+    captureProjectRef.current = projectId;
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!isActiveCapturePolling({ isOpen, step, projectId, demoMode })) return;
 
     const abort = new AbortController();
     const sessionProjectId = projectId;
@@ -136,8 +150,22 @@ export function ConnectAgentWizard({
     setWaitingForRun(false);
     setCapturedRunId(null);
     setReadiness(null);
+    setTimedOut(false);
+    captureProjectRef.current = "";
     onClose();
   }
+
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
+  useEffect(() => {
+    if (!isOpen || presentation !== "modal") return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") handleCloseRef.current();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, presentation]);
 
   if (!isOpen) return null;
 
@@ -253,7 +281,7 @@ export function ConnectAgentWizard({
           </label>
           <fieldset>
             <legend className="text-xs font-semibold mb-2">Language and integration method</legend>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {(
                 [
                   { id: "typescript", label: "TypeScript / Node", desc: "Verified SDK" },
@@ -447,9 +475,10 @@ export function ConnectAgentWizard({
             <p className="text-xs">{diagnosticFor("demo_readonly").title}. Sample evidence lives on Executions; this is not your agent.</p>
           ) : capturedRunId ? (
             <>
-              <p className="text-sm font-bold">First run captured</p>
+              <p className="text-sm font-bold" data-testid="first-run-captured">First run captured</p>
               <p className="text-xs os-muted">
-                Evidence is associated with project <span className="os-mono">{projectId}</span>. Observation is not replayability.
+                Evidence is associated with project <span className="os-mono">{projectId}</span>
+                {" "}(<span className="os-mono" data-testid="validated-run-id">{capturedRunId}</span>). Observation is not replayability.
               </p>
               <ul className="text-xs space-y-1">
                 {capabilities.slice(0, 8).map((cap) => (
@@ -482,7 +511,13 @@ export function ConnectAgentWizard({
   if (presentation === "page") return body;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 overflow-y-auto"
+      role="presentation"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") handleClose();
+      }}
+    >
       {body}
     </div>
   );
@@ -492,7 +527,7 @@ export function IntegrationMethodList() {
   return (
     <ul data-testid="integration-method-list">
       {CONNECT_METHODS.map((method) => (
-        <li key={method.id} style={{ marginBottom: 8 }}>
+        <li key={method.id} data-method={method.id} data-testid={`integration-method-${method.id}`} style={{ marginBottom: 8 }}>
           <span className="text-sm">{method.displayName}</span>{" "}
           <EvidenceBadge state={method.support}>{availabilityLabel(method.availability)}</EvidenceBadge>
           {!methodSelectableForOnboarding(method) ? (
