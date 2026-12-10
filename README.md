@@ -78,6 +78,7 @@ flowchart LR
 | **Checkpoint-based forks** | Resume compatible host adapters from verified checkpoints with controlled state mutations |
 | **Run comparison** | Aligned differences, first divergence and evidence-linked candidate comparisons |
 | **Evaluation & regression gates** | Versioned checks, baseline comparisons and CI-friendly pass/fail evidence |
+| **Persistent investigations** | Cases, hypotheses, pinned evidence references and resolution over canonical runs |
 | **Studio · CLI · SDKs** | Visual investigation, scriptable workflows and TypeScript, Python or REST ingestion |
 
 **Positioning:** Reeprov is not a model provider, agent orchestrator or hosted observability SaaS. It is an **evidence and verification layer** around agents you already run.

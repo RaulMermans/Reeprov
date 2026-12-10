@@ -6,7 +6,7 @@ Canonical nav: `lib/studio/navigation.ts`.
 | --- | --- | --- |
 | Overview | `/dashboard` | — |
 | Agents | `/dashboard/agents` | `/dashboard/projects` |
-| Investigations | `/dashboard/investigations` | existing run links |
+| Investigations | `/dashboard/investigations` | `/dashboard/investigations/:id` |
 | Executions | `/dashboard/runs` | `/dashboard/runs/:id` |
 | Replay Lab | `/dashboard/replay` | `/dashboard/runs/compare` |
 | Evaluations | `/dashboard/evals` | — |

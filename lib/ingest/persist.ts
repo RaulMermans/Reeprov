@@ -16,21 +16,66 @@ export interface PersistIngestOutcome {
   completeness: "partial" | "complete";
 }
 
+const TERMINAL_RUN = new Set(["completed", "failed", "cancelled", "timed_out", "degraded"]);
+
+function flattenTraces(result: NormalizationResult): NormalizationResult[] {
+  return [result, ...(result.relatedTraces ?? [])];
+}
+
+export async function persistNormalizedBatch(
+  results: NormalizationResult[],
+  projectId: string,
+  projectName: string,
+): Promise<PersistIngestOutcome[]> {
+  const outcomes: PersistIngestOutcome[] = [];
+  for (const result of results) {
+    outcomes.push(await persistNormalizedResult(
+      { ...result, relatedTraces: undefined },
+      projectId,
+      projectName,
+    ));
+  }
+  return outcomes;
+}
+
 export async function persistNormalizedResult(
   result: NormalizationResult,
   projectId: string,
   projectName: string,
 ): Promise<PersistIngestOutcome> {
+  const related = result.relatedTraces ?? [];
+  if (related.length > 0) {
+    const [primary, ...rest] = flattenTraces(result);
+    const outcomes = await persistNormalizedBatch([primary!, ...rest], projectId, projectName);
+    const merged: PersistIngestOutcome = {
+      runId: primary!.runId,
+      accepted: 0,
+      duplicates: 0,
+      conflicts: [],
+      rejected: 0,
+      completeness: primary!.completeness,
+    };
+    for (const o of outcomes) {
+      merged.accepted += o.accepted;
+      merged.duplicates += o.duplicates;
+      merged.conflicts.push(...o.conflicts);
+      merged.rejected += o.rejected;
+    }
+    return merged;
+  }
+
   const conflicts: Array<{ event_id: string; reason: string }> = [];
   let accepted = 0;
   let duplicates = 0;
   let rejected = 0;
+  const ingestReceivedAt = new Date().toISOString();
 
   await withRunWriteLock(result.runId, async () => {
     const store = getRunStore();
     let existing = await store.getRun(result.runId);
     if (!existing) {
-      const started_at = result.events[0]?.timestamp ?? new Date().toISOString();
+      const firstObserved = result.events.find((e) => e.timestamp && e.metadata?.["timestamp_provenance"] === "source");
+      const started_at = firstObserved?.timestamp || ingestReceivedAt;
       const runRecord = runRecordSchema.parse({
         run_id: result.runId,
         workflow_id: result.workflowId,
@@ -38,7 +83,9 @@ export async function persistNormalizedResult(
         project_name: projectName,
         status: result.completeness === "complete" ? "completed" : "running",
         started_at,
-        completed_at: result.completeness === "complete" ? (result.events.at(-1)?.timestamp ?? started_at) : undefined,
+        completed_at: result.completeness === "complete"
+          ? (result.events.filter((e) => e.timestamp).at(-1)?.timestamp || started_at)
+          : undefined,
         model_calls_count: 0,
         tool_calls_count: 0,
         evals_passed: 0,
@@ -82,11 +129,31 @@ export async function persistNormalizedResult(
 
     const saved = await store.getRun(result.runId);
     if (saved) {
+      const priorStatus = saved.runRecord.status;
+      const alreadyTerminal = TERMINAL_RUN.has(priorStatus);
+      if (result.completeness === "complete" && !alreadyTerminal) {
+        await store.completeRun(result.runId, {
+          status: "completed",
+          completed_at: saved.traceEvents.filter((e) => e.timestamp).at(-1)?.timestamp || ingestReceivedAt,
+          summary: result.summary,
+        });
+      }
+
       await mutateCanonicalRun(result.runId, (current) => {
-        const artifact = refreshCanonicalFromLegacy(current, saved);
-        const priorMeta = (artifact.provenance.metadata ?? {}) as Record<string, unknown>;
+        const refreshed = refreshCanonicalFromLegacy(current, saved);
+        const priorMeta = (refreshed.provenance.metadata ?? {}) as Record<string, unknown>;
         const priorConflicts = Array.isArray(priorMeta["conflicts"]) ? priorMeta["conflicts"] : [];
-        artifact.provenance = {
+        const priorCompleteness = priorMeta["execution_completeness"];
+        const completionLocked = priorCompleteness === "complete" || alreadyTerminal;
+        const nextCompleteness = completionLocked ? "complete" : result.completeness;
+        const completionWarnings = [...result.warnings];
+        if (completionLocked && result.completeness === "partial") {
+          completionWarnings.push("late_arriving_spans_on_completed_run");
+        }
+        if (completionLocked && result.completeness === "complete" && priorCompleteness === "complete") {
+          completionWarnings.push("repeated_completion_hint");
+        }
+        refreshed.provenance = {
           capture_method: result.imported ? "imported_fixture" : "http_api",
           adapter_version: result.adapterVersion,
           captured_by: result.adapterId,
@@ -96,17 +163,26 @@ export async function persistNormalizedResult(
             ...result.provenance,
             source_trace_id: result.source.traceId,
             unsupported_fields: result.unsupportedFields,
-            normalization_warnings: result.warnings,
+            normalization_warnings: completionWarnings,
             conflicts: [...priorConflicts, ...conflicts],
-            execution_completeness: result.completeness,
+            execution_completeness: nextCompleteness,
+            completion_state: nextCompleteness === "complete"
+              ? (result.completeness === "complete" || priorCompleteness === "complete" ? "explicit_complete" : "complete")
+              : "partial_observation",
+            ingest_received_at: ingestReceivedAt,
             imported: result.imported,
             replay_from_telemetry: false,
           },
         };
-        if (result.completeness === "partial") {
-          artifact.execution = { ...artifact.execution, status: "running" };
+        if (nextCompleteness === "complete") {
+          refreshed.execution = {
+            ...refreshed.execution,
+            status: refreshed.execution.status === "failed" ? "failed" : "completed",
+          };
+        } else if (!completionLocked) {
+          refreshed.execution = { ...refreshed.execution, status: "running" };
         }
-        return { artifact, value: undefined };
+        return { artifact: refreshed, value: undefined };
       });
     }
   });

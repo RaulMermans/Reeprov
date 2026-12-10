@@ -11,11 +11,13 @@ const reads = new Set([
   "/api/dashboard/pulse", "/api/evals/definitions", "/api/evals/suites",
   "/api/evals/datasets", "/api/evals/runs", "/api/baselines", "/api/regressions/reports",
   "/api/capabilities/snapshots", "/api/policy-drift", "/api/releases",
+  "/api/investigations",
 ]);
 const runs = new Set(["demo_run_success_001", "demo_run_failure_002"]);
+const investigations = new Set(["demo_investigation_incident_triage"]);
 const queryKeys = new Set(["_rsc", "limit", "projectId", "workflowId", "status", "id", "version",
   "baseline", "candidate", "comparisonId", "project_id", "agent_id", "baseline_id", "runId", "q", "method",
-  "wizard", "demo", "step"]);
+  "wizard", "demo", "step", "tab"]);
 const safeId = /^[a-zA-Z0-9_-]{1,160}$/;
 
 /** Default-deny exact route boundary. No credentials or arbitrary proxy targets. */
@@ -41,6 +43,9 @@ export function classifyDemoRequest(method, target) {
   const runPage = /^\/dashboard\/runs\/([a-zA-Z0-9_-]+)$/.exec(path);
   const runRead = /^\/api\/runs\/([a-zA-Z0-9_-]+)(?:\/canonical)?$/.exec(path);
   const compareRead = /^\/api\/runs\/compare\/([a-zA-Z0-9_-]{1,160})$/.exec(path);
+  const invPage = /^\/dashboard\/investigations\/([a-zA-Z0-9_-]+)$/.exec(path);
+  const invRead = /^\/api\/investigations\/([a-zA-Z0-9_-]+)$/.exec(path);
   if ((runPage && runs.has(runPage[1])) || (runRead && runs.has(runRead[1])) || compareRead) return { status: 200, target: sanitizedTarget };
+  if ((invPage && investigations.has(invPage[1])) || (invRead && investigations.has(invRead[1]))) return { status: 200, target: sanitizedTarget };
   return { status: 404 };
 }

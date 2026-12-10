@@ -121,13 +121,13 @@ export default function DashboardPage() {
           <section className="os-panel">
             <h2 className="os-h2">Needs investigation</h2>
             {investigations.length === 0 ? (
-              <EmptyState title="No failed or degraded runs in the current window" body="Investigations in this sprint are candidates from recorded executions, not a separate case tracker." />
+              <EmptyState title="No failed or degraded runs in the current window" body="Open an execution and create a persistent investigation. Successful but suspicious runs can be investigated too." />
             ) : (
               <ul>
                 {investigations.slice(0, 8).map((run) => (
                   <li key={run.run_id} style={{ marginBottom: 8 }}>
                     <Link className="os-link" href={`/dashboard/runs/${run.run_id}`}>
-                      {run.project_name} · {run.status}
+                      Investigate {run.project_name} · {run.status}
                     </Link>
                     <div className="os-muted">{run.summary}</div>
                   </li>
@@ -135,7 +135,7 @@ export default function DashboardPage() {
               </ul>
             )}
             <Link className="os-link" href="/dashboard/investigations">
-              Open investigations
+              Resume investigations
             </Link>
           </section>
 

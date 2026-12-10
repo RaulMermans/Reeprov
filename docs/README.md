@@ -13,6 +13,8 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 15](sprints/S15-universal-agent-connectivity.md)
 - [Sprint 15.1 qualification](sprints/S15.1-connectivity-qualification.md)
 - [Sprint 16 universal ingestion](sprints/S16-universal-ingestion.md)
+- [Sprint 17 persistent investigations](sprints/S17-investigation-workspace.md)
+- [Investigation architecture](architecture/investigations.md)
 - [OpenTelemetry](integrations/opentelemetry.md)
 - [Cloud Run qualification](testing/S15.1-cloud-run.md)
 - [Browser testing](testing/browser-testing.md)

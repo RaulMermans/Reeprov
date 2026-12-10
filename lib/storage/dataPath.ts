@@ -77,6 +77,7 @@ export function getStorageSubdirectories(baseDir = getReeprovHome()) {
     blobs: path.join(baseDir, "blobs"),
     backups: path.join(baseDir, "backups"),
     integrations: path.join(baseDir, "integrations"),
+    investigations: path.join(baseDir, "investigations"),
   };
 }
 

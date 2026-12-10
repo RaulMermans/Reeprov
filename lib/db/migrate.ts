@@ -833,4 +833,18 @@ async function runMigrations(): Promise<void> {
   `);
   await sql.unsafe(`CREATE INDEX IF NOT EXISTS ap_release_evidence_project_idx ON ap_release_evidence(project_id)`);
   await sql.unsafe(`CREATE INDEX IF NOT EXISTS ap_release_evidence_agent_idx ON ap_release_evidence(agent_id)`);
+
+  await sql.unsafe(`
+    CREATE TABLE IF NOT EXISTS ap_investigations (
+      investigation_id    TEXT PRIMARY KEY,
+      project_id          TEXT NOT NULL,
+      baseline_run_id     TEXT NOT NULL,
+      status              TEXT NOT NULL,
+      version             INTEGER NOT NULL,
+      updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      investigation_data  JSONB NOT NULL
+    )
+  `);
+  await sql.unsafe(`CREATE INDEX IF NOT EXISTS ap_investigations_project_idx ON ap_investigations(project_id)`);
+  await sql.unsafe(`CREATE INDEX IF NOT EXISTS ap_investigations_baseline_idx ON ap_investigations(baseline_run_id)`);
 }

@@ -14,8 +14,8 @@ import { ApiError, apiErrorResponse } from "@/lib/api/errors";
 import { requireIngestAuth } from "@/lib/db/getStores";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
 import { decodeOtlpRequest } from "@/lib/ingest/otlp/decode";
-import { mapSpansToNormalization } from "@/lib/ingest/otlp/mapSpans";
-import { persistNormalizedResult } from "@/lib/ingest/persist";
+import { mapSpansToBatch } from "@/lib/ingest/otlp/mapSpans";
+import { persistNormalizedBatch } from "@/lib/ingest/persist";
 import { ProjectStore } from "@/lib/projects/projectStore";
 
 function projectFromRequest(
@@ -66,16 +66,20 @@ export async function POST(request: Request) {
       || request.headers.get("x-reeprov-complete") === "true";
     const project = await ProjectStore.getProject(projectId);
     const projectName = project?.name ?? projectId;
-    const normalized = mapSpansToNormalization(decoded.batch.spans, {
+    const batch = mapSpansToBatch(decoded.batch.spans, {
       projectId,
       projectName,
       completeHint,
     });
-    const outcome = await persistNormalizedResult(normalized, projectId, projectName);
-    const rejectedSpans = outcome.rejected + outcome.conflicts.length;
-    const response = rejectedSpans > 0
-      ? { partialSuccess: { rejectedSpans, errorMessage: outcome.conflicts[0]?.reason ?? "partial_rejection" } }
-      : {};
+    const outcomes = await persistNormalizedBatch(batch.traces, projectId, projectName);
+    const rejectedSpans = outcomes.reduce((n, o) => n + o.rejected + o.conflicts.length, 0)
+      + batch.rejectedGroups.length;
+    const response = {
+      executions: outcomes.map((o) => ({ runId: o.runId, completeness: o.completeness })),
+      ...(rejectedSpans > 0
+        ? { partialSuccess: { rejectedSpans, errorMessage: outcomes.flatMap((o) => o.conflicts)[0]?.reason ?? "partial_rejection" } }
+        : {}),
+    };
     return NextResponse.json(response, { status: 200 });
   } catch (error) {
     return apiErrorResponse(error);

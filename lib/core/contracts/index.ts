@@ -15,6 +15,7 @@ export * from "./execution";
 export * from "./handoff";
 export * from "./experiment";
 export * from "./identity";
+export * from "./investigation";
 export * from "./lineage";
 export * from "./memory";
 export * from "./memoryIntelligence";

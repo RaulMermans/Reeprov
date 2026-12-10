@@ -478,6 +478,9 @@ export class DemoProjectManager {
       // Non-fatal
     }
 
+    const { seedDemoInvestigation } = await import("@/lib/core/investigation/demoSeed");
+    await seedDemoInvestigation(failureRunId, successRunId, comparison.comparison_id);
+
     return {
       project: (await ProjectStore.getProject(DEMO_PROJECT_ID))!,
       successRunId,

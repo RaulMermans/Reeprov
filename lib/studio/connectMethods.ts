@@ -143,10 +143,10 @@ reeprov.complete_run(run_id=run_id, summary="Completed")`,
     transport: "otlp",
     supportedLanguages: ["any"],
     supportedEnvironments: ["local", "remote"],
-    availability: "verified_generic_sdk",
-    support: "verified",
+    availability: "experimental",
+    support: "supported_with_prerequisites",
     summary:
-      "OTLP/HTTP traces at /v1/traces (JSON and protobuf). Auth via x-reeprov-key or Authorization Bearer. Telemetry is observation, not replay.",
+      "Reeprov implements an OTLP/HTTP traces receiver at /v1/traces (JSON and protobuf). That does not qualify official OpenTelemetry exporters or vendor collectors. Telemetry is observation, not replay.",
     prerequisites: ["OpenTelemetry SDK exporter", "Project-scoped ingest key", "Do not put keys in exporter URLs"],
     documentationReference: "docs/integrations/opentelemetry.md",
     exampleReference: "examples/connect/otlp-agent",
@@ -166,7 +166,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "verified_native_adapter",
     support: "verified",
     summary:
-      "Python callback adapter around a real LangGraph StateGraph. Checkpoint ids are metadata only and are not restorable in Reeprov.",
+      "Python callback adapter around a real LangGraph StateGraph. This is not LangGraph Studio qualification. Checkpoint ids are metadata only and are not restorable in Reeprov.",
     prerequisites: ["langgraph", "reeprov-client from this repository", "Project ingest key"],
     documentationReference: "docs/integrations/langgraph.md",
     exampleReference: "examples/connect/langgraph-agent",
@@ -182,7 +182,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "verified_native_adapter",
     support: "verified",
     summary:
-      "TracingProcessor integration for the OpenAI Agents SDK. Uses a deterministic mock model in the example so CI needs no paid credentials.",
+      "TracingProcessor interface compatibility (on_trace_start / on_span_* / on_trace_end). This does not prove a full OpenAI Agents Runner execution. The in-repo example uses a deterministic mock model.",
     prerequisites: ["openai-agents", "reeprov-client", "Project ingest key"],
     documentationReference: "docs/integrations/openai-agents.md",
     exampleReference: "examples/connect/openai-agents-sdk",
@@ -198,7 +198,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "verified_manual_rest",
     support: "verified",
     summary:
-      "Same authenticated REST ingest contract as the SDKs. n8n HTTP Request nodes can POST start/events/complete. Hosted n8n is unverified.",
+      "Same authenticated REST ingest contract as the SDKs. An n8n template is not proof of an executed n8n workflow. Hosted n8n remains unverified.",
     prerequisites: ["Any HTTP client", "Project ingest key"],
     documentationReference: "docs/integrations/webhook.md",
     exampleReference: "examples/connect/webhook-agent",
@@ -263,7 +263,7 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "LangGraph",
     languages: ["python", "typescript"],
     availability: "verified_native_adapter",
-    notes: "Python ReeprovLangGraphHandler on a real StateGraph. Checkpoint metadata is not restoration.",
+    notes: "Python ReeprovLangGraphHandler on a real StateGraph. Not LangGraph Studio. Checkpoint metadata is not restoration.",
   },
   {
     id: "crewai",
@@ -277,7 +277,7 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "OpenAI Agents SDK",
     languages: ["python", "typescript"],
     availability: "verified_native_adapter",
-    notes: "Python TracingProcessor. TypeScript Agents SDK is compatible in principle, unverified.",
+    notes: "Python TracingProcessor interface only. Full Runner execution and TypeScript Agents SDK are unverified.",
   },
   {
     id: "claude-agent-sdk",
@@ -291,14 +291,14 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "n8n",
     languages: ["any"],
     availability: "compatible_unverified",
-    notes: "HTTP Request node can POST the REST ingest contract. Hosted n8n is unverified.",
+    notes: "A template is not an executed n8n workflow. HTTP Request can POST REST ingest; hosted n8n is unverified.",
   },
   {
     id: "otlp-runtime",
     name: "OpenTelemetry exporters",
     languages: ["any"],
-    availability: "verified_generic_sdk",
-    notes: "OTLP/HTTP JSON and protobuf to /v1/traces. gRPC/metrics/logs unsupported.",
+    availability: "compatible_unverified",
+    notes: "Receiver implemented for OTLP/HTTP JSON and protobuf. Official exporter qualification is not claimed. gRPC/metrics/logs unsupported.",
   },
 ];
 

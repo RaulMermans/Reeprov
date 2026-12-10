@@ -47,9 +47,9 @@ export const OS_NAV: OsNavItem[] = [
     href: "/dashboard/investigations",
     match: "prefix",
     public: true,
-    availability: "partial",
+    availability: "available",
     group: "primary",
-    description: "Failed and degraded executions (links to existing run views)",
+    description: "Persistent investigation cases over canonical executions",
   },
   {
     id: "executions",
@@ -196,6 +196,9 @@ export function breadcrumbsFor(pathname: string): Array<{ label: string; href: s
   if (parts[0] === "dashboard" && parts[1] === "runs" && parts[2] && parts[2] !== "compare") {
     crumbs.push({ label: parts[2], href: pathname });
   }
+  if (parts[0] === "dashboard" && parts[1] === "investigations" && parts[2]) {
+    crumbs.push({ label: parts[2], href: pathname });
+  }
   return crumbs;
 }
 
@@ -220,6 +223,12 @@ export function commandDestinations(readOnlyDemo: boolean): Array<{
     label: "Connect Agent",
     href: CONNECT_HREF,
     keywords: "connect agent sdk python typescript rest ingest onboard",
+  });
+  items.push({
+    id: "create-investigation",
+    label: "Create investigation",
+    href: "/dashboard/investigations",
+    keywords: "create investigation case resume search persistent",
   });
   return items;
 }
