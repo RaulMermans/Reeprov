@@ -1,0 +1,23 @@
+{
+  "name": "Reeprov webhook ingest (unverified in hosted n8n)",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.REEPROV_URL}}/api/runs/start",
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "x-reeprov-key", "value": "={{$env.REEPROV_INGEST_KEY}}" }
+          ]
+        },
+        "body": "={{JSON.stringify({project_id:$env.REEPROV_PROJECT_ID,project_name:'n8n',workflow_id:'main',summary:'n8n run'})}}"
+      },
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4
+    }
+  ],
+  "connections": {},
+  "meta": { "verification": "template_unverified" }
+}

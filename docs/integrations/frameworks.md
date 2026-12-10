@@ -14,8 +14,10 @@ Generic SDKs and REST can instrument those runtimes **manually**. That is not a 
 | --- | --- |
 | Custom Python / TypeScript | Verified generic SDK |
 | HTTP-capable runtimes | Verified manual REST |
-| LangGraph, CrewAI, OpenAI Agents, Claude Agent SDK, n8n, LlamaIndex, AutoGen, PydanticAI | Compatible in principle, unverified |
-| OTLP | Planned |
+| LangGraph (Python) | Verified native adapter |
+| OpenAI Agents SDK (Python) | Verified native adapter |
+| CrewAI, Claude Agent SDK, n8n, LlamaIndex, AutoGen, PydanticAI | Compatible in principle, unverified |
+| OTLP | Verified OTLP/HTTP traces |
 
 ---
 

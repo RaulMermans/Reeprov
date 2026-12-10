@@ -360,7 +360,11 @@ One Connect Agent flow, integration method registry, Python/TypeScript/REST exam
 
 Prove Python, TypeScript, and REST ingest against a running Studio; repair browser CI; correct checkpoint/regression capability claims; race-safe first-run polling. Details: `docs/sprints/S15.1-connectivity-qualification.md`.
 
-Next: Sprint 16 ingestion interoperability and OTLP; 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification. Only after the Sprint 16 entry gate in that report.
+## Sprint 16 — Universal Ingestion & Framework Interoperability
+
+OTLP/HTTP traces, LangGraph and OpenAI Agents adapters, JSON artifact import, webhook-compatible REST. Details: `docs/sprints/S16-universal-ingestion.md`.
+
+Next: Sprint 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification.
 
 ## Sprint P1 — Runtime & Evidence Readiness
 

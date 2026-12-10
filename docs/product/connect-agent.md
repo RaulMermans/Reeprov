@@ -17,7 +17,8 @@ See `lib/studio/connectMethods.ts` and [integration capability matrix](integrati
 - TypeScript: `npm install @reeprov/client`
 - Python: `pip install ./packages/client-python` (not on PyPI)
 - REST: `POST /api/runs/start` with `x-reeprov-key`
-- OTLP, webhooks, native LangGraph/CrewAI/n8n adapters: planned
+- OTLP/HTTP traces, webhook REST, LangGraph and OpenAI Agents Python adapters: implemented in Sprint 16
+- CrewAI / Claude Agent SDK / hosted n8n: compatible in principle, unverified
 
 ## Credentials
 

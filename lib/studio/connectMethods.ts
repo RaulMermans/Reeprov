@@ -138,41 +138,73 @@ reeprov.complete_run(run_id=run_id, summary="Completed")`,
   -d '{"project_id":"my-agent","workflow_id":"main","summary":"First captured run"}'`,
   }),
   sdkMethod({
-    id: "framework-generic",
-    displayName: "LangGraph, CrewAI, OpenAI Agents, Claude Agent SDK, n8n",
-    transport: "sdk",
-    supportedLanguages: ["python", "typescript", "any"],
-    supportedEnvironments: ["local", "remote"],
-    availability: "compatible_unverified",
-    support: "planned",
-    summary:
-      "No first-party framework adapters in this repository. Those runtimes can still emit evidence today through the TypeScript, Python, or REST clients. Dedicated adapters are deferred to later sprints.",
-    prerequisites: ["Use a verified generic SDK or REST path", "Manual instrumentation of start/complete and boundaries"],
-    documentationReference: "docs/integrations/frameworks.md",
-  }),
-  sdkMethod({
     id: "otlp",
     displayName: "OpenTelemetry / OTLP",
     transport: "otlp",
     supportedLanguages: ["any"],
     supportedEnvironments: ["local", "remote"],
-    availability: "planned",
-    support: "planned",
-    summary: "No OTLP receiver is implemented. Do not configure an OTLP exporter toward this Studio yet.",
-    prerequisites: ["Sprint 16 receiver"],
-    documentationReference: "docs/product/integration-capability-matrix.md",
+    availability: "verified_generic_sdk",
+    support: "verified",
+    summary:
+      "OTLP/HTTP traces at /v1/traces (JSON and protobuf). Auth via x-reeprov-key or Authorization Bearer. Telemetry is observation, not replay.",
+    prerequisites: ["OpenTelemetry SDK exporter", "Project-scoped ingest key", "Do not put keys in exporter URLs"],
+    documentationReference: "docs/integrations/opentelemetry.md",
+    exampleReference: "examples/connect/otlp-agent",
+    verificationReference: "tests/s16/otlp.ingest.test.ts",
+    install: "Configure OTEL_EXPORTER_OTLP_TRACES_ENDPOINT to $REEPROV_URL/v1/traces",
+    env: ["REEPROV_URL", "REEPROV_INGEST_KEY", "REEPROV_PROJECT_ID", "OTEL_EXPORTER_OTLP_HEADERS"],
+    example: `export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="$REEPROV_URL/v1/traces"
+export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/json"
+export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-project-id=$REEPROV_PROJECT_ID"`,
+  }),
+  sdkMethod({
+    id: "langgraph",
+    displayName: "LangGraph adapter",
+    transport: "sdk",
+    supportedLanguages: ["python"],
+    supportedEnvironments: ["local", "remote"],
+    availability: "verified_native_adapter",
+    support: "verified",
+    summary:
+      "Python callback adapter around a real LangGraph StateGraph. Checkpoint ids are metadata only and are not restorable in Reeprov.",
+    prerequisites: ["langgraph", "reeprov-client from this repository", "Project ingest key"],
+    documentationReference: "docs/integrations/langgraph.md",
+    exampleReference: "examples/connect/langgraph-agent",
+    verificationReference: "tests/s16/adapters.test.ts",
+    install: "pip install langgraph && pip install ./packages/client-python",
+  }),
+  sdkMethod({
+    id: "openai-agents",
+    displayName: "OpenAI Agents SDK adapter",
+    transport: "sdk",
+    supportedLanguages: ["python"],
+    supportedEnvironments: ["local", "remote"],
+    availability: "verified_native_adapter",
+    support: "verified",
+    summary:
+      "TracingProcessor integration for the OpenAI Agents SDK. Uses a deterministic mock model in the example so CI needs no paid credentials.",
+    prerequisites: ["openai-agents", "reeprov-client", "Project ingest key"],
+    documentationReference: "docs/integrations/openai-agents.md",
+    exampleReference: "examples/connect/openai-agents-sdk",
+    verificationReference: "tests/s16/adapters.test.ts",
+    install: "pip install openai-agents && pip install ./packages/client-python",
   }),
   sdkMethod({
     id: "webhook",
-    displayName: "Webhooks",
+    displayName: "Webhook / low-code HTTP",
     transport: "http",
     supportedLanguages: ["any"],
-    supportedEnvironments: ["remote"],
-    availability: "planned",
-    support: "planned",
-    summary: "No generic webhook ingest path is implemented.",
-    prerequisites: ["Not implemented"],
-    documentationReference: "docs/product/integration-capability-matrix.md",
+    supportedEnvironments: ["remote", "http-capable"],
+    availability: "verified_manual_rest",
+    support: "verified",
+    summary:
+      "Same authenticated REST ingest contract as the SDKs. n8n HTTP Request nodes can POST start/events/complete. Hosted n8n is unverified.",
+    prerequisites: ["Any HTTP client", "Project ingest key"],
+    documentationReference: "docs/integrations/webhook.md",
+    exampleReference: "examples/connect/webhook-agent",
+    verificationReference: "tests/s16/webhook.ingest.test.ts",
+    install: "No SDK required. POST /api/runs/start then events then complete.",
+    env: ["REEPROV_URL", "REEPROV_INGEST_KEY"],
   }),
   sdkMethod({
     id: "offline-import",
@@ -183,9 +215,24 @@ reeprov.complete_run(run_id=run_id, summary="Completed")`,
     availability: "experimental",
     support: "experimental",
     summary:
-      "Fixture import exists for Studio/demo seeding. It is not a universal offline importer for arbitrary agent logs.",
-    prerequisites: ["Studio/demo fixture format only"],
-    documentationReference: "docs/product/integration-capability-matrix.md",
+      "POST /api/ingest/import with JSON: canonical RunArtifact, OTLP traces, LangGraph export, or Reeprov events. Never executes code. Public demo rejects uploads.",
+    prerequisites: ["Project ingest key", "JSON artifact under 2 MB"],
+    documentationReference: "docs/integrations/artifact-import.md",
+    exampleReference: "examples/connect/artifact-import",
+    verificationReference: "tests/s16/import.test.ts",
+  }),
+  sdkMethod({
+    id: "framework-generic",
+    displayName: "CrewAI, Claude Agent SDK, n8n, other frameworks",
+    transport: "sdk",
+    supportedLanguages: ["python", "typescript", "any"],
+    supportedEnvironments: ["local", "remote"],
+    availability: "compatible_unverified",
+    support: "planned",
+    summary:
+      "No native adapter. Use the generic SDK, REST, webhook, or OTLP if the runtime already exports traces.",
+    prerequisites: ["Use a verified generic SDK, REST, or OTLP path"],
+    documentationReference: "docs/integrations/frameworks.md",
   }),
 ];
 
@@ -215,8 +262,8 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     id: "langgraph",
     name: "LangGraph",
     languages: ["python", "typescript"],
-    availability: "compatible_unverified",
-    notes: "No native adapter. Manual SDK or REST instrumentation only.",
+    availability: "verified_native_adapter",
+    notes: "Python ReeprovLangGraphHandler on a real StateGraph. Checkpoint metadata is not restoration.",
   },
   {
     id: "crewai",
@@ -229,8 +276,8 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     id: "openai-agents",
     name: "OpenAI Agents SDK",
     languages: ["python", "typescript"],
-    availability: "compatible_unverified",
-    notes: "No native adapter. Manual SDK or REST instrumentation only.",
+    availability: "verified_native_adapter",
+    notes: "Python TracingProcessor. TypeScript Agents SDK is compatible in principle, unverified.",
   },
   {
     id: "claude-agent-sdk",
@@ -244,14 +291,14 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "n8n",
     languages: ["any"],
     availability: "compatible_unverified",
-    notes: "HTTP nodes can POST ingest events. Unverified in this repository.",
+    notes: "HTTP Request node can POST the REST ingest contract. Hosted n8n is unverified.",
   },
   {
     id: "otlp-runtime",
     name: "OpenTelemetry exporters",
     languages: ["any"],
-    availability: "planned",
-    notes: "No OTLP receiver. Sprint 16.",
+    availability: "verified_generic_sdk",
+    notes: "OTLP/HTTP JSON and protobuf to /v1/traces. gRPC/metrics/logs unsupported.",
   },
 ];
 
@@ -286,5 +333,10 @@ export function availabilityLabel(availability: IntegrationAvailability): string
 }
 
 export function methodSelectableForOnboarding(method: IntegrationMethod): boolean {
-  return method.availability === "verified_generic_sdk" || method.availability === "verified_manual_rest";
+  return (
+    method.availability === "verified_generic_sdk"
+    || method.availability === "verified_manual_rest"
+    || method.availability === "verified_native_adapter"
+    || method.availability === "experimental"
+  );
 }

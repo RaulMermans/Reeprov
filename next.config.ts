@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return [{ source: "/v1/traces", destination: "/api/v1/traces" }];
+  },
   turbopack: {
     root: process.cwd(),
   },

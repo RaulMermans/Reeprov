@@ -58,7 +58,27 @@ const DIAGNOSTICS: Record<string, ConnectionDiagnostic> = {
   unsupported_method: {
     code: "unsupported_method",
     title: "This integration method is not implemented",
-    recovery: "Use TypeScript SDK, Python SDK, or REST. OTLP and framework adapters are planned.",
+    recovery: "Use TypeScript SDK, Python SDK, REST, OTLP/HTTP, the LangGraph or OpenAI Agents adapters, webhook REST, or JSON artifact import.",
+  },
+  otlp_endpoint: {
+    code: "otlp_endpoint",
+    title: "OTLP endpoint rejected the export",
+    recovery: "Set OTEL_EXPORTER_OTLP_TRACES_ENDPOINT to {origin}/v1/traces (or /api/v1/traces). Do not put the ingest key in the URL.",
+  },
+  unsupported_encoding: {
+    code: "unsupported_encoding",
+    title: "Unsupported OTLP encoding",
+    recovery: "Use OTLP/HTTP JSON (application/json) or protobuf (application/x-protobuf). gRPC is not implemented.",
+  },
+  partial_trace: {
+    code: "partial_trace",
+    title: "Partial trace received",
+    recovery: "The run is stored as partial until reeprov.execution.complete or x-reeprov-complete is sent. Missing parents are warnings, not invented edges.",
+  },
+  conflicting_duplicate: {
+    code: "conflicting_duplicate",
+    title: "Conflicting span identity",
+    recovery: "The same span id arrived with different timestamps or names. Reeprov kept the original event and recorded a conflict.",
   },
   demo_readonly: {
     code: "demo_readonly",

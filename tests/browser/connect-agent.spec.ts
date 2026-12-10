@@ -33,8 +33,8 @@ test.describe("Connect Agent acceptance", () => {
     await expect(page.getByTestId("integration-method-list")).toContainText("REST");
     await expect(page.getByTestId("integration-method-list")).toContainText("OpenTelemetry");
     await expect(page.getByTestId("integration-method-framework-generic")).toContainText("Compatible in principle, unverified");
-    await expect(page.getByTestId("integration-method-otlp")).toContainText("Planned");
-    await expect(page.getByTestId("integration-method-otlp")).toContainText("not a live onboarding path");
+    await expect(page.getByTestId("integration-method-otlp")).toContainText("Verified generic SDK");
+    await expect(page.getByTestId("integration-method-framework-generic")).toContainText("not a live onboarding path");
 
     await page.getByPlaceholder("e.g. Customer Support Agent").fill("Browser qualify REST");
     await page.getByRole("button", { name: "REST / any language" }).click();

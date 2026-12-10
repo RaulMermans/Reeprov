@@ -141,7 +141,9 @@ To run a private Docker instance, configure distinct <code>REEPROV_ACCESS_KEY</c
 
 Open **Connect Agent** in Studio (`/dashboard/connect`) or copy the snippets below. Create a project and copy the project-scoped ingest key. **Do not commit credentials.** Public demo never issues keys.
 
-Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI.
+OpenTelemetry exporters can POST traces to `/v1/traces` with `x-reeprov-key` (see `docs/integrations/opentelemetry.md`). Telemetry is not replay.
+
+Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [OTLP](examples/connect/otlp-agent), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI.
 
 ~~~bash
 npm install @reeprov/client
