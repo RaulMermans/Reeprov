@@ -116,7 +116,9 @@ Not claimed. Targets remain <2 min documented quickstart / <5 min existing agent
 
 ## 25. Final commit SHA and PR
 
-Filled at publish time.
+- Commit: `4d7c660`
+- PR: https://github.com/RaulMermans/Reeprov/pull/48
+- Not merged. Production not deployed.
 
 ## 26. Recommended Sprint 16
 
