@@ -3,6 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { OS_NAV } from "@/lib/studio/navigation";
+
+void OS_NAV;
 
 // Primary product-oriented navigation
 const PRIMARY_NAV_ITEMS = [

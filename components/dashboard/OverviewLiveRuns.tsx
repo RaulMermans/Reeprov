@@ -10,7 +10,7 @@ import { useDashboardAuth } from "@/lib/auth/dashboardAuthContext";
 import type { RunSummary } from "@/lib/runs/runTypes";
 
 export function OverviewLiveRuns() {
-  const { onUnauthorized } = useDashboardAuth();
+  const { onUnauthorized, readOnlyDemo } = useDashboardAuth();
   const router = useRouter();
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +92,8 @@ export function OverviewLiveRuns() {
           <p className="mt-2 text-xs text-red-600">{demoError}</p>
         ) : null}
         <div className="mt-4 flex flex-wrap gap-2">
+          {!readOnlyDemo ? (
+            <>
           <Link
             href="/dashboard/integrations"
             className="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-teal-800"
@@ -106,6 +108,10 @@ export function OverviewLiveRuns() {
           >
             {creatingDemo ? "Creating…" : "Create demo run"}
           </button>
+            </>
+          ) : (
+            <Link href="/dashboard/connect" className="os-link">Connect Agent (preview)</Link>
+          )}
         </div>
       </Card>
     );

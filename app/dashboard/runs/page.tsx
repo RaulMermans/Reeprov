@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { mergeAuthHeaders } from "@/lib/auth/internalKey";
@@ -43,8 +43,20 @@ function formatDateTime(iso?: string): string {
 }
 
 export default function RunsPage() {
-  const { onUnauthorized } = useDashboardAuth();
+  return (
+    <Suspense fallback={<div className="os-panel">Loading executions…</div>}>
+      <RunsPageContent />
+    </Suspense>
+  );
+}
+
+function RunsPageContent() {
+  const { onUnauthorized, readOnlyDemo } = useDashboardAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const projectFilter = searchParams.get("projectId") ?? "";
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +69,22 @@ export default function RunsPage() {
     void loadRuns();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const visibleRuns = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return runs.filter((run) => {
+      if (projectFilter && run.project_id !== projectFilter) return false;
+      if (statusFilter !== "all" && run.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        run.run_id.toLowerCase().includes(q) ||
+        run.project_name.toLowerCase().includes(q) ||
+        run.project_id.toLowerCase().includes(q) ||
+        run.summary.toLowerCase().includes(q) ||
+        run.workflow_id.toLowerCase().includes(q)
+      );
+    });
+  }, [projectFilter, query, runs, statusFilter]);
 
   async function loadRuns() {
     setLoading(true);
@@ -140,14 +168,14 @@ export default function RunsPage() {
       <section className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Runtime Proof Runs</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Executions</h1>
             <span className="rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-xs font-medium text-teal-700">
               Live traces
             </span>
           </div>
           <p className="mt-2 max-w-2xl text-sm text-slate-500">
-            Real trace ingestion runs from connected AI projects. Each run is recorded from
-            external trace events, validated against proof contracts, and fully inspectable here.
+            Proof Runs from connected agents: recorded executions, not inferred dashboards.
+            Recorded, replayed, and forked runs are distinguished on the execution canvas.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -166,6 +194,28 @@ export default function RunsPage() {
         </div>
       </section>
 
+      <div className="flex flex-wrap gap-2">
+        <input
+          className="os-filter"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search run id, agent, summary"
+          aria-label="Search executions"
+        />
+        <select
+          className="os-filter"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+          aria-label="Filter by status"
+        >
+          <option value="all">All statuses</option>
+          <option value="completed">completed</option>
+          <option value="failed">failed</option>
+          <option value="degraded">degraded</option>
+          <option value="running">running</option>
+        </select>
+      </div>
+
       {loading ? (
         <Card className="p-8 text-center text-sm text-slate-500">Loading runs…</Card>
       ) : error ? (
@@ -175,6 +225,7 @@ export default function RunsPage() {
             Start the dev server and emit traces using the Reeprov client, or create a demo run below.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
+            {!readOnlyDemo ? (
             <button
               className="rounded-md bg-teal-700 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               disabled={creatingDemo}
@@ -183,6 +234,8 @@ export default function RunsPage() {
             >
               {creatingDemo ? "Creating…" : "Create demo run"}
             </button>
+            ) : null}
+            {!readOnlyDemo ? (
             <button
               className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={importingFixture}
@@ -191,11 +244,12 @@ export default function RunsPage() {
             >
               {importingFixture ? "Importing…" : "Import fixture (demo data)"}
             </button>
+            ) : null}
           </div>
         </Card>
-      ) : runs.length === 0 ? (
+      ) : visibleRuns.length === 0 ? (
         <Card className="p-8">
-          <p className="text-sm font-medium text-slate-700">No live proof runs yet.</p>
+          <p className="text-sm font-medium text-slate-700">{runs.length === 0 ? "No live proof runs yet." : "No matching executions."}</p>
           <p className="mt-2 text-sm text-slate-500">
             Runtime runs appear here after a connected project emits Reeprov trace events.
             Create a demo run to explore the runtime proof layer now — no external project needed.
@@ -207,12 +261,16 @@ export default function RunsPage() {
             <p className="mt-2 text-xs text-red-600">{fixtureError}</p>
           ) : null}
           <div className="mt-4 flex flex-wrap gap-3">
+            {!readOnlyDemo ? (
             <Link
               href="/dashboard/integrations"
               className="rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800"
             >
               Add integration
             </Link>
+            ) : null}
+            {!readOnlyDemo ? (
+              <>
             <button
               className="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={creatingDemo}
@@ -235,6 +293,10 @@ export default function RunsPage() {
             >
               Open Repository Scanner
             </Link>
+              </>
+            ) : (
+              <Link href="/dashboard/connect" className="os-link">Connect Agent (preview)</Link>
+            )}
           </div>
           <p className="mt-3 text-xs text-slate-400">
             The fixture import is demo/test data for a non-BlogAgent inferred-mode workflow — it does not affect production behavior.
@@ -263,7 +325,7 @@ export default function RunsPage() {
       ) : (
         <>
           <div className="grid gap-3">
-            {runs.map((run) => (
+            {visibleRuns.map((run) => (
               <Link
                 key={run.run_id}
                 href={`/dashboard/runs/${run.run_id}`}
@@ -328,6 +390,8 @@ export default function RunsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {!readOnlyDemo ? (
+              <>
             <button
               className="rounded-md border border-teal-200 bg-teal-50 px-3 py-1.5 text-sm font-medium text-teal-700 transition hover:border-teal-300 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={creatingDemo}
@@ -344,6 +408,8 @@ export default function RunsPage() {
             >
               {importingFixture ? "Importing…" : "+ Import fixture (demo data)"}
             </button>
+              </>
+            ) : null}
             {demoError ? <span className="text-xs text-red-600">{demoError}</span> : null}
             {fixtureError ? <span className="text-xs text-red-600">{fixtureError}</span> : null}
           </div>

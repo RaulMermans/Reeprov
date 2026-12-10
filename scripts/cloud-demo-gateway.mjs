@@ -1,8 +1,9 @@
 import { URL } from "node:url";
 
 const pages = new Set([
-  "/dashboard", "/dashboard/projects", "/dashboard/runs", "/dashboard/runs/compare",
-  "/dashboard/evals", "/dashboard/regressions",
+  "/dashboard", "/dashboard/projects", "/dashboard/agents", "/dashboard/runs", "/dashboard/runs/compare",
+  "/dashboard/evals", "/dashboard/regressions", "/dashboard/connect", "/dashboard/replay",
+  "/dashboard/investigations",
 ]);
 const reads = new Set([
   "/api/health", "/api/auth/session", "/api/projects", "/api/projects/demo-support-agent",
@@ -13,7 +14,7 @@ const reads = new Set([
 ]);
 const runs = new Set(["demo_run_success_001", "demo_run_failure_002"]);
 const queryKeys = new Set(["_rsc", "limit", "projectId", "workflowId", "status", "id", "version",
-  "baseline", "candidate", "comparisonId", "project_id", "agent_id", "baseline_id", "runId"]);
+  "baseline", "candidate", "comparisonId", "project_id", "agent_id", "baseline_id", "runId", "q", "method"]);
 const safeId = /^[a-zA-Z0-9_-]{1,160}$/;
 
 /** Default-deny exact route boundary. No credentials or arbitrary proxy targets. */
