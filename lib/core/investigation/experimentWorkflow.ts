@@ -29,6 +29,21 @@ import { saveInvestigation } from "./persistence";
 import { deriveVerificationRecord } from "./verification";
 
 const HOST_MODES = new Set<ExperimentMode>(["strict_host_replay", "partial_host_replay", "controlled_checkpoint_fork"]);
+const CONTROLLED_MODES = HOST_MODES;
+
+function mutationIdentity(mutations: ExperimentMutation[]) {
+  return hashPayload(mutations.map((m) => ({
+    mutation_id: m.mutation_id,
+    mutation_type: m.mutation_type,
+    target_identifier: m.target_identifier,
+    mutated_value: m.mutated_value,
+  })));
+}
+
+function candidateAdapterId(candidate: Awaited<ReturnType<typeof getCanonicalRun>>): string | undefined {
+  const fork = candidate?.provenance?.metadata?.["fork"] as { adapter?: { adapter_id?: string } } | undefined;
+  return fork?.adapter?.adapter_id ?? candidate?.lineage?.checkpoint_reference?.resume_adapter?.adapter_id;
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -212,7 +227,9 @@ export async function createExperiment(
     projectId: inv.projectId,
     baselineRunId: inv.baselineRunId,
     mode: spec.mode,
+    executionMode: spec.mode,
     adapterId: spec.runtimeAdapterId,
+    checkpointId: spec.checkpointId,
     manifestVersion: EXPERIMENT_MANIFEST_VERSION,
     specFingerprint: fingerprint,
     nonce: randomUUID(),
@@ -285,25 +302,66 @@ export async function associateCandidate(
   await assertProjectRun(inv.projectId, candidateRunId);
   const candidate = await getCanonicalRun(candidateRunId);
   if (!candidate) throw new InvestigationError("unknown_run", "Candidate execution not found.", 404);
-  if (exp.hostCorrelation) {
-    if (extras?.correlationNonce && extras.correlationNonce !== exp.hostCorrelation.nonce) {
-      throw new InvestigationError("correlation_mismatch", "Host correlation nonce does not match this experiment.");
-    }
-  }
   if (exp.candidateRunId && exp.candidateRunId !== candidateRunId) {
     throw new InvestigationError("conflicting_candidate", "A different candidate is already associated with this experiment.");
   }
   if (exp.candidateRunId === candidateRunId) return inv;
-  if (exp.mode === "controlled_checkpoint_fork") {
-    if (candidate.lineage?.parent_run_id !== inv.baselineRunId) {
-      throw new InvestigationError("incompatible_evidence", "Candidate is not a child of the investigation baseline.");
+
+  const controlled = CONTROLLED_MODES.has(exp.mode);
+  if (controlled) {
+    if (!exp.hostCorrelation) {
+      throw new InvestigationError("missing_correlation", "Controlled host experiments require association evidence (correlation nonce).");
+    }
+    if (!extras?.correlationNonce) {
+      throw new InvestigationError("missing_correlation", "Host correlation nonce is required for this experiment.");
+    }
+    if (extras.correlationNonce !== exp.hostCorrelation.nonce) {
+      throw new InvestigationError("correlation_mismatch", "Host correlation nonce does not match this experiment.");
+    }
+    if (exp.hostCorrelation.consumedByRunId && exp.hostCorrelation.consumedByRunId !== candidateRunId) {
+      throw new InvestigationError("nonce_reused", "This correlation nonce has already been consumed by another candidate.");
+    }
+    if (candidate.identity.project_id !== inv.projectId || exp.hostCorrelation.projectId !== inv.projectId) {
+      throw new InvestigationError("cross_project", "Candidate belongs to another project.", 403);
+    }
+    if (candidate.lineage?.experiment_id && candidate.lineage.experiment_id !== exp.id) {
+      throw new InvestigationError("unrelated_experiment", "Candidate is bound to a different experiment.");
+    }
+    const lineageBaseline = candidate.lineage?.baseline_run_id ?? candidate.lineage?.parent_run_id;
+    if (lineageBaseline && lineageBaseline !== inv.baselineRunId) {
+      throw new InvestigationError("incorrect_baseline", "Candidate does not descend from the investigation baseline.");
+    }
+    if (exp.mode === "controlled_checkpoint_fork") {
+      if (candidate.lineage?.parent_run_id !== inv.baselineRunId) {
+        throw new InvestigationError("incompatible_evidence", "Candidate is not a child of the investigation baseline.");
+      }
+      const expectedCheckpoint = exp.specification.checkpointId;
+      const actualCheckpoint = candidate.lineage?.fork_checkpoint_id;
+      if (expectedCheckpoint && actualCheckpoint !== expectedCheckpoint) {
+        throw new InvestigationError("incorrect_checkpoint", "Candidate checkpoint does not match the experiment specification.");
+      }
+      const specified = mutationIdentity(exp.specification.mutations);
+      const observed = mutationIdentity(candidate.lineage?.mutations ?? []);
+      if (exp.specification.mutations.length > 0 && specified !== observed) {
+        throw new InvestigationError("incorrect_mutation", "Candidate mutations do not match the experiment specification.");
+      }
+    }
+    const expectedAdapter = exp.specification.runtimeAdapterId ?? exp.hostCorrelation.adapterId;
+    const actualAdapter = candidateAdapterId(candidate);
+    if (expectedAdapter && actualAdapter && actualAdapter !== expectedAdapter) {
+      throw new InvestigationError("incorrect_adapter", "Candidate runtime adapter does not match the experiment specification.");
     }
   }
+
   const nextExp: InvestigationExperiment = {
     ...bumpExperiment(exp, "evidence_received"),
     candidateRunId,
     forkRunId: exp.mode === "controlled_checkpoint_fork" ? candidateRunId : exp.forkRunId,
     replayId: extras?.replayId ?? exp.replayId,
+    candidateProvenance: controlled ? "controlled" : "descriptive",
+    hostCorrelation: exp.hostCorrelation
+      ? { ...exp.hostCorrelation, consumedByRunId: candidateRunId, candidateRunId }
+      : exp.hostCorrelation,
     executionRefs: [...new Set([...exp.executionRefs, candidateRunId])],
   };
   return replaceExperiment(inv, nextExp, expectedVersion);
@@ -391,15 +449,27 @@ export async function verifyExperiment(
   experimentId: string,
 ): Promise<{ investigation: Investigation; verification: Awaited<ReturnType<typeof deriveVerificationRecord>> }> {
   const inv = await readInvestigation(investigationId);
-  const verification = await deriveVerificationRecord({ investigation: inv, experimentId, claimType: "verified_improvement" });
   const exp = inv.workflowExperiments.find((e) => e.id === experimentId);
   if (!exp) throw new InvestigationError("not_found", "Experiment not found.", 404);
+  if (exp.status === "cancelled" || exp.status === "failed" || exp.status === "unsupported" || exp.status === "blocked") {
+    throw new InvestigationError("illegal_transition", `Cannot verify an experiment in status ${exp.status}.`);
+  }
+  if (!exp.candidateRunId) {
+    throw new InvestigationError("insufficient_evidence", "Candidate association is required before verification.");
+  }
+  if (!exp.comparisonRef) {
+    throw new InvestigationError("insufficient_evidence", "Comparison is required before verification.");
+  }
+  if (exp.evaluationRefs.length < 2) {
+    throw new InvestigationError("insufficient_evidence", "Paired evaluations are required before verification.");
+  }
+  if (!canTransitionExperiment(exp.status, "verification_complete")) {
+    throw new InvestigationError("illegal_transition", `Cannot change experiment status from ${exp.status} to verification_complete.`);
+  }
+  const verification = await deriveVerificationRecord({ investigation: inv, experimentId, claimType: "verified_improvement" });
   const nextExp: InvestigationExperiment = {
-    ...(canTransitionExperiment(exp.status, "verification_complete")
-      ? bumpExperiment(exp, "verification_complete")
-      : { ...exp, updatedAt: nowIso(), version: exp.version + 1 }),
+    ...bumpExperiment(exp, "verification_complete"),
     verificationRef: verification.id,
-    status: "verification_complete",
   };
   const nextInv: Investigation = {
     ...inv,

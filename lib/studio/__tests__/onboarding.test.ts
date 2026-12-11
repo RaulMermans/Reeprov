@@ -74,7 +74,7 @@ describe("registry truthfulness", () => {
     expect(methodSelectableForOnboarding(CONNECT_METHODS.find((m) => m.id === "otlp")!)).toBe(true);
     expect(CONNECT_METHODS.find((m) => m.id === "otlp")?.availability).not.toBe("verified_generic_sdk");
     expect(methodSelectableForOnboarding(CONNECT_METHODS.find((m) => m.id === "langgraph")!)).toBe(true);
-    expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "langgraph")?.availability).toBe("verified_native_adapter");
+    expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "langgraph")?.availability).toBe("experimental");
     expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "crewai")?.availability).toBe("compatible_unverified");
     expect(availabilityLabel("verified_generic_sdk")).toContain("generic SDK");
   });

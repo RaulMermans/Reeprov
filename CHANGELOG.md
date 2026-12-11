@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Sprint 19 public-beta qualification branch: mandatory host experiment correlation, verification fingerprints and scope limitations, official Node OTLP/HTTP exporter example and test.
+
+### Fixed
+- Demo investigation comparison now uses the failure run as baseline so seed references resolve.
+
+### Added
 - Sprint P2 research testbed (`research/swarmguard-testbed/`): reusable multi-agent harness, two experimental domains, honest live/offline/mocked LLM modes, fault injection, and detector vs evaluator isolation. SwarmGuard is not implemented.
 - `CaptureSession.recordArtifact` so experimental runs can persist canonical artifact references.
 - Independently sealed evaluation packs (`REEPROV_P3_SEALED_EVALUATION_PATH`) for operator-held cases after in-tree held-out labels were published in PR #27.

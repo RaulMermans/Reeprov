@@ -1,10 +1,16 @@
 # OpenTelemetry / OTLP
 
-Reeprov implements an **OTLP/HTTP traces receiver**. That is not official OpenTelemetry exporter qualification.
+Reeprov implements an **OTLP/HTTP traces receiver**.
 
-Supported protocol: **OTLP/HTTP** traces, proto **1.5.0**, encodings **JSON** and **protobuf**, compression **gzip** and **deflate**. Multi-trace batches persist each trace as its own canonical execution.
+Supported protocol: **OTLP/HTTP** traces, proto **1.5.0**, encodings **JSON** and **protobuf**, compression **gzip** and **deflate**. Authentication: `x-reeprov-key` or `Authorization: Bearer`. Maximum compressed payload: 4 MB (uncompressed 8 MB, 1000 spans/request). Multi-trace batches persist each trace as its own canonical execution.
 
-Not supported: OTLP/gRPC, metrics, logs.
+Official Node exporter qualification: `examples/connect/otel-node` using `@opentelemetry/exporter-trace-otlp-http` (HTTP JSON). Official Python exporter example: `examples/connect/otel-python` (`opentelemetry-exporter-otlp-proto-http`).
+
+Supported semantic conventions: GenAI `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.usage.*`. Unsupported attributes are recorded as warnings, not dropped as the whole trace.
+
+A batch does not complete a run unless `x-reeprov-complete: 1` or `reeprov.execution.complete=true`. Otherwise the run stays **partial**.
+
+Not supported: OTLP/gRPC, metrics, logs, vendor collectors as a product surface.
 
 ## Endpoint
 

@@ -10,12 +10,14 @@ import { mergeAuthHeaders } from "@/lib/auth/internalKey";
 import type { Project } from "@/lib/projects/projectTypes";
 import type { RunSummary } from "@/lib/runs/runTypes";
 import type { RunComparison } from "@/lib/core/contracts/comparison";
+import type { Investigation } from "@/lib/core/contracts/investigation";
 
 export default function DashboardPage() {
   const { onUnauthorized } = useDashboardAuth();
   const [projects, setProjects] = useState<Project[]>([]);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [comparisons, setComparisons] = useState<RunComparison[]>([]);
+  const [cases, setCases] = useState<Investigation[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -24,10 +26,11 @@ export default function DashboardPage() {
     async function load() {
       try {
         const headers = mergeAuthHeaders();
-        const [projectsRes, runsRes, compareRes] = await Promise.all([
+        const [projectsRes, runsRes, compareRes, invRes] = await Promise.all([
           fetch("/api/projects", { headers }),
           fetch("/api/runs?limit=40", { headers }),
           fetch("/api/runs/compare", { headers }),
+          fetch("/api/investigations", { headers }),
         ]);
         if (projectsRes.status === 401 || runsRes.status === 401) {
           onUnauthorized("Access key expired or invalid. Please unlock again.");
@@ -40,10 +43,12 @@ export default function DashboardPage() {
         const projectData = (await projectsRes.json()) as { projects?: Project[] };
         const runData = (await runsRes.json()) as { runs?: RunSummary[] };
         const compareData = compareRes.ok ? ((await compareRes.json()) as { comparisons?: RunComparison[] }) : { comparisons: [] };
+        const invData = invRes.ok ? ((await invRes.json()) as { investigations?: Investigation[] }) : { investigations: [] };
         if (cancelled) return;
         setProjects(projectData.projects ?? []);
         setRuns(runData.runs ?? []);
         setComparisons(compareData.comparisons ?? []);
+        setCases(invData.investigations ?? []);
       } catch {
         if (!cancelled) setError("Could not connect to Reeprov.");
       } finally {
@@ -56,9 +61,12 @@ export default function DashboardPage() {
     };
   }, [onUnauthorized]);
 
-  const investigations = runs.filter((run) => run.status === "failed" || run.status === "degraded" || run.evals_failed > 0);
+  const failedRuns = runs.filter((run) => run.status === "failed" || run.status === "degraded" || run.evals_failed > 0);
   const replayable = runs.filter((run) => run.model_calls_count > 0 || run.tool_calls_count > 0);
-  const verified = comparisons.filter((item) => item.verdict === "IMPROVED" && (item.relationship === "PARENT_CHILD" || item.relationship === "SIBLING_FORKS"));
+  const activeCases = cases.filter((item) => item.status !== "resolved" && item.status !== "archived");
+  const awaitingHost = cases.flatMap((item) => item.workflowExperiments.filter((exp) => exp.status === "awaiting_host" || exp.status === "awaiting_evidence"));
+  const verifiedDecisions = cases.flatMap((item) => item.verificationRecords.filter((rec) => rec.decision === "VERIFIED_IMPROVEMENT"));
+  const emptyWorkspace = projects.length === 0 && runs.length === 0;
 
   return (
     <div>
@@ -66,9 +74,15 @@ export default function DashboardPage() {
         title="Overview"
         description="Connect an agent, inspect executions, reproduce failures, and verify behavioral fixes. This workspace shows recorded evidence — not live system health."
         actions={
-          <Link href="/dashboard/connect" className="os-connect-btn">
-            Connect Agent
-          </Link>
+          emptyWorkspace || failedRuns.length === 0 ? (
+            <Link href="/dashboard/connect" className="os-connect-btn">
+              Connect Agent
+            </Link>
+          ) : (
+            <Link href="/dashboard/investigations" className="os-connect-btn">
+              Investigate failures
+            </Link>
+          )
         }
       />
 
@@ -119,23 +133,37 @@ export default function DashboardPage() {
           </section>
 
           <section className="os-panel">
-            <h2 className="os-h2">Needs investigation</h2>
-            {investigations.length === 0 ? (
-              <EmptyState title="No failed or degraded runs in the current window" body="Open an execution and create a persistent investigation. Successful but suspicious runs can be investigated too." />
+            <h2 className="os-h2">Investigations</h2>
+            {activeCases.length === 0 && failedRuns.length === 0 ? (
+              <EmptyState title="No active investigations" body="Open an execution and create a persistent investigation. Failed runs are a starting point, not the only valid cases." />
             ) : (
               <ul>
-                {investigations.slice(0, 8).map((run) => (
+                {activeCases.slice(0, 6).map((item) => (
+                  <li key={item.id} style={{ marginBottom: 8 }}>
+                    <Link className="os-link" href={`/dashboard/investigations/${item.id}`}>
+                      {item.title}
+                    </Link>
+                    <div className="os-muted">{item.status} · baseline {item.baselineRunId}</div>
+                  </li>
+                ))}
+                {failedRuns.slice(0, 4).map((run) => (
                   <li key={run.run_id} style={{ marginBottom: 8 }}>
                     <Link className="os-link" href={`/dashboard/runs/${run.run_id}`}>
-                      Investigate {run.project_name} · {run.status}
+                      Failed execution {run.project_name} · {run.status}
                     </Link>
                     <div className="os-muted">{run.summary}</div>
                   </li>
                 ))}
               </ul>
             )}
+            {awaitingHost.length > 0 ? (
+              <p className="os-muted">{awaitingHost.length} experiment{awaitingHost.length === 1 ? "" : "s"} waiting for host evidence.</p>
+            ) : null}
+            {verifiedDecisions.length > 0 ? (
+              <p className="os-muted">{verifiedDecisions.length} scoped verified improvement{verifiedDecisions.length === 1 ? "" : "s"} (not universal agent correctness).</p>
+            ) : null}
             <Link className="os-link" href="/dashboard/investigations">
-              Resume investigations
+              Open investigations
             </Link>
           </section>
 
@@ -179,19 +207,19 @@ export default function DashboardPage() {
 
           <section className="os-panel">
             <h2 className="os-h2">Verified improvements</h2>
-            {verified.length === 0 ? (
+            {verifiedDecisions.length === 0 && comparisons.filter((item) => item.verdict === "IMPROVED").length === 0 ? (
               <EmptyState
                 title="No evidence-backed improvement claims in store"
                 body="A successful run is not a verified improvement. Claims require a saved comparison with a parent/child or fork relationship and an IMPROVED verdict. The stricter IMPROVEMENT_VERIFIED gate still lives on the compare workflow."
               />
             ) : (
               <ul>
-                {verified.slice(0, 6).map((item) => (
-                  <li key={item.comparison_id}>
-                    <Link className="os-link" href={`/dashboard/runs/compare?comparisonId=${encodeURIComponent(item.comparison_id)}`}>
-                      {item.baseline_run_id} → {item.candidate_run_id}
+                {verifiedDecisions.slice(0, 6).map((item) => (
+                  <li key={item.id}>
+                    <Link className="os-link" href={`/dashboard/investigations/${item.investigationId}`}>
+                      {item.baselineRunId} → {item.candidateRunId ?? "candidate"}
                     </Link>
-                    <span className="os-muted"> · {item.verdict}</span>
+                    <span className="os-muted"> · {item.decision}</span>
                   </li>
                 ))}
               </ul>

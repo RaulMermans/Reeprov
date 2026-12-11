@@ -3,8 +3,11 @@ import { experimentMutationSchema } from "./lineage";
 
 export const INVESTIGATION_EXPERIMENT_SCHEMA_VERSION = 1;
 export const EXPERIMENT_MANIFEST_VERSION = 1;
-export const VERIFICATION_ENGINE_VERSION = "s18.verification.1";
+export const VERIFICATION_ENGINE_VERSION = "s19.verification.1";
 export const VERIFICATION_POLICY_VERSION = "improvement-claim-v1";
+/** Scope of a verified improvement. Never implies universal agent correctness. */
+export const VERIFICATION_SCOPE_LIMITATIONS =
+  "Verification is scoped to the evaluated executions, mutation, assertions and policy. It is not universal agent correctness, causal proof beyond the experiment design, production safety from simulated tools, statistical significance, or general model superiority.";
 
 export const experimentModeSchema = z.enum([
   "recorded_offline_replay",
@@ -70,9 +73,13 @@ export const hostCorrelationSchema = z.object({
   baselineRunId: z.string(),
   mode: experimentModeSchema,
   adapterId: z.string().optional(),
+  checkpointId: z.string().optional(),
+  candidateRunId: z.string().optional(),
+  executionMode: experimentModeSchema.optional(),
   manifestVersion: z.number().int(),
   specFingerprint: z.string(),
   nonce: z.string(),
+  consumedByRunId: z.string().optional(),
 });
 export type HostCorrelation = z.infer<typeof hostCorrelationSchema>;
 
@@ -97,7 +104,10 @@ export const investigationExperimentSchema = z.object({
   verificationRef: z.string().optional(),
   hostCorrelation: hostCorrelationSchema.optional(),
   hostCommand: z.string().optional(),
+  /** controlled = host correlation + identity checks; descriptive = independently linked evidence. */
+  candidateProvenance: z.enum(["controlled", "descriptive"]).optional(),
   failure: z.string().optional(),
+  legacy: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   version: z.number().int().nonnegative().default(1),

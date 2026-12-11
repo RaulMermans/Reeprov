@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
+import { hashPayload } from "@/lib/core/capture/hashing";
 import { getRunComparison } from "@/lib/core/comparison/persistence";
 import { assessImprovementClaim } from "@/lib/core/comparison/improvementClaim";
 import { getEvaluationRun } from "@/lib/core/evals/persistence";
@@ -8,6 +9,7 @@ import type { Investigation, ResolutionKind } from "../contracts/investigation";
 import {
   VERIFICATION_ENGINE_VERSION,
   VERIFICATION_POLICY_VERSION,
+  VERIFICATION_SCOPE_LIMITATIONS,
   type VerificationDecision,
   type VerificationRecord,
 } from "../contracts/investigationExperiment";
@@ -17,13 +19,15 @@ import { InvestigationError } from "./errors";
 function mapFailedToDecision(failed: string[]): VerificationDecision {
   if (failed.some((f) => f.startsWith("REGRESSION:"))) return "REGRESSION_DETECTED";
   if (failed.some((f) => f.startsWith("LIVE_SIDE_EFFECTS"))) return "UNSAFE_EXPERIMENT";
-  if (failed.some((f) => f.startsWith("SUITE_MISMATCH") || f.startsWith("EVALUATION_TARGET_MISMATCH") || f.startsWith("NOT_A_RESUMED_FORK"))) {
+  if (failed.some((f) => f.startsWith("SUITE_MISMATCH") || f.startsWith("EVALUATION_TARGET_MISMATCH") || f.startsWith("NOT_A_RESUMED_FORK") || f.startsWith("UNKNOWN_EXPERIMENT") || f.startsWith("EXPERIMENT_NOT_ACTIVE"))) {
     return "INCOMPATIBLE_EVIDENCE";
   }
   if (failed.some((f) => f.startsWith("REPLAY_FIDELITY_UNKNOWN") || f.startsWith("EVALUATION_INCOMPLETE"))) {
     return "INSUFFICIENT_EVIDENCE";
   }
-  if (failed.some((f) => f.startsWith("REPLAY_FIDELITY"))) return "INCONCLUSIVE";
+  if (failed.some((f) => f.startsWith("REPLAY_FIDELITY") || f.startsWith("DESCRIPTIVE_") || f.startsWith("NOT_A_CONTROLLED"))) {
+    return "INCONCLUSIVE";
+  }
   return "NO_IMPROVEMENT";
 }
 
@@ -37,8 +41,14 @@ export async function deriveVerificationRecord(input: {
   claimType?: string;
 }): Promise<VerificationRecord> {
   const inv = input.investigation;
+  if (input.experimentId && !inv.workflowExperiments.some((e) => e.id === input.experimentId)) {
+    return record(inv, "INCOMPATIBLE_EVIDENCE", input.claimType, undefined, input.experimentId, [], ["UNKNOWN_EXPERIMENT"]);
+  }
   const experiment = inv.workflowExperiments.find((e) => e.id === input.experimentId)
-    ?? inv.workflowExperiments.at(-1);
+    ?? (input.experimentId ? undefined : inv.workflowExperiments.at(-1));
+  if (experiment?.status === "cancelled" || experiment?.status === "failed") {
+    return record(inv, "INCOMPATIBLE_EVIDENCE", input.claimType, experiment.candidateRunId, experiment.id, [], ["EXPERIMENT_NOT_ACTIVE"]);
+  }
   const comparisonId = input.comparisonId ?? experiment?.comparisonRef ?? inv.comparisonRefs[0];
   const replayId = input.replayId ?? experiment?.replayId;
   const candidateRunId = experiment?.candidateRunId ?? inv.experiments.find((e) => e.candidateRunId)?.candidateRunId;
@@ -100,17 +110,87 @@ export async function deriveVerificationRecord(input: {
     candidateEvaluation,
     baselineReplay: replay ?? undefined,
   });
-  const decision: VerificationDecision = claim.verdict === "IMPROVEMENT_VERIFIED"
+  const failed = [...claim.failed_conditions];
+  if (experiment && experiment.candidateProvenance === "descriptive") {
+    failed.push("DESCRIPTIVE_CANDIDATE_NOT_CONTROLLED");
+  }
+  if (experiment && (experiment.mode === "independently_captured_candidate" || experiment.mode === "imported_candidate")) {
+    failed.push("NOT_A_CONTROLLED_EXPERIMENT");
+  }
+  const decision: VerificationDecision = claim.verdict === "IMPROVEMENT_VERIFIED" && failed.length === 0
     ? "VERIFIED_IMPROVEMENT"
-    : mapFailedToDecision(claim.failed_conditions);
+    : mapFailedToDecision(failed.length ? failed : claim.failed_conditions);
   const evidenceRefs = [
     { kind: "execution", id: baseline.identity.run_id, fingerprint: fingerprintCanonical(baseline) },
     { kind: "execution", id: candidate.identity.run_id, fingerprint: fingerprintCanonical(candidate) },
-    { kind: "comparison", id: comparison.comparison_id },
-    { kind: "evaluation_result", id: baselineEvaluation.evaluation_run_id },
-    { kind: "evaluation_result", id: candidateEvaluation.evaluation_run_id },
+    {
+      kind: "comparison",
+      id: comparison.comparison_id,
+      fingerprint: hashPayload({
+        comparison_id: comparison.comparison_id,
+        baseline_run_id: comparison.baseline_run_id,
+        candidate_run_id: comparison.candidate_run_id,
+        first_meaningful_divergence: comparison.first_meaningful_divergence,
+        verdict: comparison.verdict,
+      }),
+    },
+    {
+      kind: "evaluation_result",
+      id: baselineEvaluation.evaluation_run_id,
+      fingerprint: hashPayload({
+        evaluation_run_id: baselineEvaluation.evaluation_run_id,
+        suite_id: baselineEvaluation.suite_id,
+        suite_version: baselineEvaluation.suite_version,
+        target_run_ids: baselineEvaluation.target_run_ids,
+        summary: baselineEvaluation.summary,
+      }),
+    },
+    {
+      kind: "evaluation_result",
+      id: candidateEvaluation.evaluation_run_id,
+      fingerprint: hashPayload({
+        evaluation_run_id: candidateEvaluation.evaluation_run_id,
+        suite_id: candidateEvaluation.suite_id,
+        suite_version: candidateEvaluation.suite_version,
+        target_run_ids: candidateEvaluation.target_run_ids,
+        summary: candidateEvaluation.summary,
+      }),
+    },
+    {
+      kind: "evaluation_suite",
+      id: `${baselineEvaluation.suite_id}@${baselineEvaluation.suite_version}`,
+      fingerprint: hashPayload({ suite_id: baselineEvaluation.suite_id, suite_version: baselineEvaluation.suite_version }),
+    },
   ];
-  if (replay) evidenceRefs.push({ kind: "replay_result", id: replay.replay_id });
+  if (experiment) {
+    evidenceRefs.push({ kind: "experiment_spec", id: experiment.id, fingerprint: experiment.specFingerprint });
+    if (experiment.specification.checkpointId) {
+      evidenceRefs.push({ kind: "checkpoint", id: experiment.specification.checkpointId, fingerprint: experiment.specFingerprint });
+    }
+  }
+  if (replay) {
+    evidenceRefs.push({
+      kind: "replay_result",
+      id: replay.replay_id,
+      fingerprint: hashPayload({
+        replay_id: replay.replay_id,
+        source_run_id: replay.source_run_id,
+        verification: replay.verification,
+        status: replay.status,
+      }),
+    });
+  }
+  if (experiment?.forkRunId) {
+    evidenceRefs.push({ kind: "fork_result", id: experiment.forkRunId, fingerprint: fingerprintCanonical(candidate) });
+  }
+  for (const regressionId of experiment?.regressionRefs ?? inv.regressionRefs) {
+    evidenceRefs.push({ kind: "regression", id: regressionId, fingerprint: regressionId });
+  }
+  evidenceRefs.push({
+    kind: "verification_policy",
+    id: VERIFICATION_POLICY_VERSION,
+    fingerprint: hashPayload({ engine: VERIFICATION_ENGINE_VERSION, policy: VERIFICATION_POLICY_VERSION }),
+  });
   return {
     id: `ver_${randomUUID().slice(0, 12)}`,
     schemaVersion: 1,
@@ -123,8 +203,9 @@ export async function deriveVerificationRecord(input: {
     baselineRunId: inv.baselineRunId,
     candidateRunId,
     evidenceRefs,
-    passedRequirements: claim.verdict === "IMPROVEMENT_VERIFIED" ? ["improvement_claim_v1"] : [],
-    failedRequirements: claim.failed_conditions,
+    passedRequirements: decision === "VERIFIED_IMPROVEMENT" ? ["improvement_claim_v1"] : [],
+    failedRequirements: failed.length ? failed : claim.failed_conditions,
+    uncertainty: VERIFICATION_SCOPE_LIMITATIONS,
     decidedAt: new Date().toISOString(),
   };
 }
@@ -177,6 +258,9 @@ export async function auditStoredResolution(inv: Investigation): Promise<{
     return { classification: "requires_revalidation", current };
   }
   const last = inv.verificationRecords.filter((r) => r.claimType !== "revalidation").at(-1);
+  if (inv.resolution.verificationStatus === "verified" && (!last || last.engineVersion !== VERIFICATION_ENGINE_VERSION || last.evidenceRefs.some((r) => !r.fingerprint))) {
+    return { classification: "requires_revalidation", current: current ? { ...current, uncertainty: "legacy_record_lacks_verification_provenance" } : current };
+  }
   if (last && last.decision === "VERIFIED_IMPROVEMENT") {
     const stale = current.decision !== "VERIFIED_IMPROVEMENT"
       || current.evidenceRefs.some((ref, i) => last.evidenceRefs[i] && last.evidenceRefs[i]?.fingerprint && last.evidenceRefs[i]?.fingerprint !== ref.fingerprint);

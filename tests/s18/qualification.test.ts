@@ -91,12 +91,13 @@ describe("S18 incident-triage qualification", () => {
       mode: "controlled_checkpoint_fork",
       checkpointId: "after_evidence",
       mutations: POLICY_V2,
-      runtimeAdapterId: "incident-triage",
+      runtimeAdapterId: "example.incident-triage",
       evaluationSuiteId: suite.suite_id,
       evaluationSuiteVersion: suite.version,
     });
-    let     current = await associateCandidate(created.investigation.id, created.investigation.version, created.experiment.id, fork.child_artifact!.identity.run_id, {
+    let current = await associateCandidate(created.investigation.id, created.investigation.version, created.experiment.id, fork.child_artifact!.identity.run_id, {
       replayId: replay.replay_id,
+      correlationNonce: created.experiment.hostCorrelation?.nonce,
     });
     const expId = created.experiment.id;
     current = await compareExperiment(current.id, current.version, expId);

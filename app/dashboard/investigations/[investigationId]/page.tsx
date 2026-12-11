@@ -326,7 +326,12 @@ function ExperimentWorkspace({
                   { mutation_id: "mut_policy_v2_version", mutation_type: "state_patch", target_identifier: "/config/triage_policy/version", description: "Policy v2", mutated_value: "v2" },
                 ],
               })}>Create host-fork experiment</button>
-              <AttachForm label="Associate candidate run id" action={(value) => void patch("associate_candidate", { experimentId: exp?.id, candidateRunId: value })} />
+              {exp?.hostCorrelation ? <p className="os-mono os-muted">Host correlation nonce {exp.hostCorrelation.nonce}</p> : null}
+              <AttachForm label="Associate candidate run id" action={(value) => void patch("associate_candidate", {
+                experimentId: exp?.id,
+                candidateRunId: value,
+                correlationNonce: exp?.hostCorrelation?.nonce,
+              })} />
             </div>
           ) : null}
           {!readOnlyDemo && traceOnly ? (
@@ -387,7 +392,10 @@ function ExperimentWorkspace({
           <p>Regressions: {investigation.regressionRefs.join(", ") || "none"}</p>
           <p data-testid="verification-audit">Audit: {verificationAudit?.classification ?? "n/a"}</p>
           {lastVerification ? (
-            <p data-testid="verification-decision">{lastVerification.decision} ({lastVerification.id})</p>
+            <>
+              <p data-testid="verification-decision">{lastVerification.decision} ({lastVerification.id})</p>
+              {lastVerification.uncertainty ? <p className="os-muted">{lastVerification.uncertainty}</p> : null}
+            </>
           ) : null}
           {investigation.resolution ? (
             <p data-testid="resolution-kind">

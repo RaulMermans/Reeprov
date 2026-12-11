@@ -9,10 +9,10 @@ Source: `lib/studio/connectMethods.ts` and `lib/studio/capabilityProfile.ts`.
 | `@reeprov/client` (TypeScript) | Verified generic SDK | `npm install @reeprov/client` |
 | `reeprov-client` (Python) | Verified generic SDK, prerequisites | `pip install ./packages/client-python`. Host replay is TypeScript-only. |
 | HTTP `/api/runs/start`, `/api/traces/events`, `/api/traces/boundaries`, `/api/runs/complete` | Verified manual REST | Same contracts as the SDKs |
-| LangGraph | Verified native adapter (Python StateGraph) | Not LangGraph Studio. Checkpoint metadata is not restoration |
-| OpenAI Agents SDK | Verified TracingProcessor interface (Python) | Full Runner execution unverified |
+| LangGraph | Experimental | Adapter exists; default CI does not install langgraph. Not Studio. Checkpoints not restorable |
+| OpenAI Agents SDK | Experimental | TracingProcessor contract; full Runner not qualified in default CI |
 | CrewAI / Claude Agent SDK / hosted n8n | Compatible in principle, unverified | Use generic SDKs, REST, webhook, or OTLP |
-| OTLP | Experimental receiver | OTLP/HTTP JSON and protobuf. Not official exporter qualification |
+| OTLP | Official Node OTLP/HTTP JSON exporter exercised | Python official exporter is an example. gRPC/metrics/logs unsupported |
 | Webhooks | Verified manual REST | Same ingest contract; an n8n template is not an executed workflow |
 | Offline artifact import | Experimental | JSON OTLP / Reeprov / adapter exports. No anonymous public uploads |
 
@@ -25,9 +25,9 @@ Public demo never issues ingest keys.
 | Custom Python | Verified generic SDK |
 | Custom TypeScript | Verified generic SDK |
 | HTTP-capable runtime | Verified manual REST |
-| LangGraph, OpenAI Agents SDK (Python) | Native adapter / processor interface (not Studio / not full Runner) |
+| LangGraph, OpenAI Agents SDK (Python) | Experimental native adapter / processor (not Studio / not full Runner in CI) |
 | CrewAI, Claude Agent SDK, n8n | Compatible, unverified |
-| OTLP exporters | Receiver implemented; exporter qualification unverified |
+| OTLP exporters | Node official OTLP/HTTP JSON qualified; Python example; no gRPC |
 
 Native adapter means first-party instrumentation in this repository. Manual SDK use is not a native adapter.
 
