@@ -393,7 +393,8 @@ export class DemoProjectManager {
     });
 
     // 4. Comparison between Success & Failure
-    const comparison = await compareRuns(successRun, failureRun);
+    // Investigation baseline is the failed execution; candidate is the success alternative.
+    const comparison = await compareRuns(failureRun, successRun);
     await saveRunComparison(comparison);
 
     // 5. Eval Suite & Baseline

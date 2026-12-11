@@ -1,0 +1,35 @@
+# Sprint 19 initial release inventory
+
+Canonical starting SHA: `d6b481f5279e25adcf9d229373513f098c8d5042` (`origin/main`, PR #53).
+Branch / worktree: `sprint/19-public-beta` at `/home/raul-mermans/Desktop/Reeprov-sprint-19`.
+
+Classification is from tests and acceptance docs, not source presence alone.
+
+| Capability | Class | Notes |
+|---|---|---|
+| TypeScript SDK capture | Implemented and qualified | S13 + three-agent HTTP |
+| Python SDK capture | Implemented and qualified | Source/wheel, not PyPI |
+| REST ingestion | Implemented and qualified | Three-agent HTTP agent |
+| Project-scoped credentials | Implemented and qualified | Lifecycle tests |
+| Connect Agent wizard | Implemented and qualified | Browser tests; demo mode educational |
+| Strict host replay / fork (TS incident-triage) | Implemented and qualified | S13 + S18 qualification |
+| Compare / eval / regression gates | Implemented and qualified | S13 proofs |
+| OS shell | Implemented and qualified | S14 |
+| Investigations | Implemented but partially qualified | S17; public demo fixture only |
+| Experiment verification | Implemented but partially qualified | S18; correlation optional until 19A |
+| File-backed store | Implemented and qualified | Default tests |
+| PostgreSQL stores | Implemented but partially qualified | Selector tests; no live concurrency proof |
+| OTLP/HTTP receiver | Experimental | Constructed payloads, not official exporters |
+| Official OTEL SDK export | Unverified | Documented env only |
+| Artifact import | Experimental | Unit tests |
+| Webhook REST path | Implemented but partially qualified | Unit tests; n8n template unverified |
+| LangGraph adapter | Experimental | Optional runtime if package installed |
+| OpenAI Agents SDK | Experimental | Runner unverified in CI |
+| OTLP/gRPC, metrics, logs | Unsupported | Documented |
+| Python host replay | Unsupported | Documented |
+| Public hosted demo | Broken | Comparison baseline vs investigation mismatch |
+| Scanner / ZIP audit | Implemented but partially qualified | Secondary surface |
+| LLM auditors | Unsupported | Flag off |
+| `pulse` branding | Obsolete | Compat shims |
+
+Research (`research/h3-final-paper`), stash `pre-sprint-14 preserve…`, `/tmp/reeprov-sprint14-preserve`, and existing worktrees were not modified.
