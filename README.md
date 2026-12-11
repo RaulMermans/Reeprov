@@ -20,6 +20,8 @@
 
   [**Live demo**](https://reeprov-474583663492.europe-southwest1.run.app/dashboard) &nbsp;·&nbsp; [**Get started**](#quick-start) &nbsp;·&nbsp; [**Workflow**](#the-debugging-loop) &nbsp;·&nbsp; [**SDKs**](#instrument-your-agent) &nbsp;·&nbsp; [**Docs**](docs/README.md)
 
+  <img src="docs/sprints/s19-screenshots/01-overview.png" alt="Reeprov Studio overview" width="100%" />
+
 </div>
 
 ---

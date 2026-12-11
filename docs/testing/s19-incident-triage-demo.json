@@ -1,0 +1,18 @@
+{
+  "generatedAt": "2026-12-11T10:34:36.376Z",
+  "source": "tests/s18/qualification.test.ts",
+  "fixture": false,
+  "investigationId": "inv_87d9e805-f9e",
+  "experimentId": "ex_6e2486e4-c",
+  "baselineRunId": "s13-triage-db5a40ab-b933-490f-a2cb-0dfebd9c1ad4",
+  "candidateRunId": "fork_s13-triage-db5a40ab-b933-490f-a2cb-0dfebd9c1ad4_mxiumx7s",
+  "replayId": "replay_host_1796985276323_ae1w2g",
+  "comparisonId": "cmp_4df70db0b16146cc",
+  "evaluationRefs": [
+    "evrun_incident-triage-domain_s13-triage-db5a40ab-b933-490f-a2cb-0dfebd9c1ad4_1796985276357",
+    "evrun_incident-triage-domain_fork_s13-triage-db5a40ab-b933-490f-a2cb-0dfebd9c1ad4_mxiumx7s_1796985276364"
+  ],
+  "verificationId": "ver_4a535fd4-b80",
+  "decision": "VERIFIED_IMPROVEMENT",
+  "note": "Sanitized identifiers from the incident-triage host harness. Scores are whatever the current harness produced."
+}

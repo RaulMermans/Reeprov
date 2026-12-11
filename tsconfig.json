@@ -53,6 +53,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "tests/browser/**",
+    "tests/**",
     "examples/connect/**"
   ]
 }

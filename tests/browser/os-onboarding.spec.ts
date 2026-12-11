@@ -28,14 +28,14 @@ test.describe("Reeprov OS onboarding", () => {
     await page.getByRole("button", { name: "Search" }).click();
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
     await page.getByLabel("Filter commands").fill("connect");
-    await page.getByRole("button", { name: /Connect Agent/ }).click();
+    await page.getByRole("dialog", { name: "Command palette" }).getByRole("button", { name: /Connect Agent/ }).click();
     await expect(page).toHaveURL(/\/dashboard\/connect/);
     await expect(page.getByTestId("connect-agent-wizard")).toBeVisible();
     await page.screenshot({ path: join(shotDir, "connect-wizard.png") });
 
     await expect(page.getByTestId("integration-method-list")).toContainText("OpenTelemetry");
     await expect(page.getByTestId("integration-method-framework-generic")).toContainText("Compatible in principle, unverified");
-    await expect(page.getByTestId("integration-method-otlp")).toContainText("Verified generic SDK");
+    await expect(page.getByTestId("integration-method-otlp")).toContainText("Experimental");
     await expect(page.getByTestId("integration-method-python")).toContainText("Verified generic SDK");
     await expect(page.getByTestId("integration-method-typescript")).toContainText("Verified generic SDK");
     await expect(page.getByTestId("integration-method-rest")).toContainText("Verified manual REST");

@@ -166,11 +166,11 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "experimental",
     support: "experimental",
     summary:
-      "Python callback adapter around a real LangGraph StateGraph. Default CI does not install langgraph. This is not LangGraph Studio. Checkpoint ids are metadata only and are not restorable in Reeprov.",
+      "Python callback adapter around a real LangGraph StateGraph. Local HTTP qualification is tests/s19/framework.http.test.ts when langgraph is installed. Default GitHub CI does not install langgraph. This is not LangGraph Studio. Checkpoint ids are metadata only and are not restorable in Reeprov.",
     prerequisites: ["langgraph", "reeprov-client from this repository", "Project ingest key"],
     documentationReference: "docs/integrations/langgraph.md",
     exampleReference: "examples/connect/langgraph-agent",
-    verificationReference: "tests/s16/adapters.test.ts",
+    verificationReference: "tests/s19/framework.http.test.ts",
     install: "pip install langgraph && pip install ./packages/client-python",
   }),
   sdkMethod({
@@ -182,11 +182,11 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "experimental",
     support: "experimental",
     summary:
-      "TracingProcessor interface compatibility. Full OpenAI Agents Runner execution is not qualified in default CI. The in-repo example uses a deterministic mock model when the SDK is installed.",
+      "TracingProcessor plus a local Runner qualification with ScriptedModel in tests/s19/framework.http.test.ts when openai-agents is installed. Default GitHub CI does not install that package. Paid OpenAI APIs are not required.",
     prerequisites: ["openai-agents", "reeprov-client", "Project ingest key"],
     documentationReference: "docs/integrations/openai-agents.md",
     exampleReference: "examples/connect/openai-agents-sdk",
-    verificationReference: "tests/s16/adapters.test.ts",
+    verificationReference: "tests/s19/framework.http.test.ts",
     install: "pip install openai-agents && pip install ./packages/client-python",
   }),
   sdkMethod({
@@ -298,7 +298,7 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "OpenTelemetry exporters",
     languages: ["any"],
     availability: "compatible_unverified",
-    notes: "Receiver implemented for OTLP/HTTP JSON and protobuf. Official exporter qualification is not claimed. gRPC/metrics/logs unsupported.",
+    notes: "OTLP/HTTP JSON and protobuf. Official Node exporter is tests/s19/otlp.official-exporter.test.ts. Official Python exporter is tests/s19/framework.http.test.ts when installed. gRPC/metrics/logs unsupported.",
   },
 ];
 

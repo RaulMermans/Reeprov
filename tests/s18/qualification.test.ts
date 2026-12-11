@@ -1,7 +1,7 @@
 /**
  * Sprint 18 real incident-triage experiment: host replay, host fork, compare, eval, verify, persist.
  */
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,7 +112,10 @@ describe("S18 incident-triage qualification", () => {
     });
     expect(resolved.resolution?.verificationStatus).toBe("verified");
     // eslint-disable-next-line no-console
-    console.info(JSON.stringify({
+    const demoEvidence = {
+      generatedAt: new Date().toISOString(),
+      source: "tests/s18/qualification.test.ts",
+      fixture: false,
       investigationId: resolved.id,
       experimentId: expId,
       baselineRunId: live.run_id,
@@ -122,7 +125,11 @@ describe("S18 incident-triage qualification", () => {
       evaluationRefs: resolved.workflowExperiments.at(-1)?.evaluationRefs,
       verificationId: resolved.verificationRecords.at(-1)?.id,
       decision: resolved.verificationRecords.at(-1)?.decision,
-    }));
+      note: "Sanitized identifiers from the incident-triage host harness. Scores are whatever the current harness produced.",
+    };
+    console.info(JSON.stringify(demoEvidence));
+    await mkdir("docs/testing", { recursive: true });
+    await writeFile("docs/testing/s19-incident-triage-demo.json", `${JSON.stringify(demoEvidence, null, 2)}\n`);
 
     const probe = spawnSync(process.execPath, ["--import", "tsx", "-e", `
       import { getInvestigation } from "./lib/core/investigation/persistence.ts";
