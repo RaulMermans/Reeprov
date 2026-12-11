@@ -9,13 +9,22 @@ import {
   attachRegression,
   changeStatus,
   InvestigationError,
-  readInvestigation,
+  investigationWorkspace,
   recordResolution,
   removeEvidence,
-  resolveEvidence,
   updateHypothesis,
   updateMetadata,
 } from "@/lib/core/investigation/service";
+import {
+  associateCandidate,
+  cancelExperiment,
+  compareExperiment,
+  createExperiment,
+  evaluateExperiment,
+  runOfflineReplay,
+  verifyExperiment,
+} from "@/lib/core/investigation/experimentWorkflow";
+import type { ExperimentMode } from "@/lib/core/contracts/investigationExperiment";
 import type { EvidenceKind, ExperimentKind, InvestigationStatus, ResolutionKind } from "@/lib/core/contracts/investigation";
 
 export async function GET(
@@ -25,9 +34,7 @@ export async function GET(
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_READ" });
     const { investigationId } = await context.params;
-    const investigation = await readInvestigation(investigationId);
-    const evidence = await resolveEvidence(investigation);
-    return NextResponse.json({ investigation, evidence });
+    return NextResponse.json(await investigationWorkspace(investigationId));
   } catch (error) {
     return jsonError(error);
   }
@@ -68,8 +75,14 @@ export async function PATCH(
       reportId?: string;
       summary?: string;
       remainingUncertainty?: string;
-      verificationStatus?: "unverified" | "evidence_supported" | "verified" | "not_applicable";
       resolutionKind?: ResolutionKind;
+      mode?: ExperimentMode;
+      experimentId?: string;
+      mutations?: unknown[];
+      runtimeAdapterId?: string;
+      evaluationSuiteId?: string;
+      evaluationSuiteVersion?: number;
+      correlationNonce?: string;
     };
     if (typeof body.expectedVersion !== "number") {
       return NextResponse.json({ error: "expectedVersion is required." }, { status: 400 });
@@ -130,9 +143,41 @@ export async function PATCH(
         kind: body.resolutionKind ?? "manual",
         summary: body.summary ?? "",
         remainingUncertainty: body.remainingUncertainty,
-        verificationStatus: body.verificationStatus,
         hypothesisId: body.hypothesisId,
+        experimentId: body.experimentId,
       }, actor);
+    } else if (action === "create_experiment") {
+      const created = await createExperiment(investigationId, v, {
+        mode: body.mode ?? "independently_captured_candidate",
+        hypothesisId: body.hypothesisId,
+        checkpointId: body.checkpointId,
+        mutations: body.mutations as never,
+        runtimeAdapterId: body.runtimeAdapterId,
+        evaluationSuiteId: body.evaluationSuiteId,
+        evaluationSuiteVersion: body.evaluationSuiteVersion,
+        actor,
+      });
+      return NextResponse.json({
+        investigation: created.investigation,
+        experiment: created.experiment,
+        manifest: created.manifest,
+      });
+    } else if (action === "associate_candidate") {
+      investigation = await associateCandidate(investigationId, v, body.experimentId ?? "", body.candidateRunId ?? "", {
+        replayId: body.replayId,
+        correlationNonce: body.correlationNonce,
+      });
+    } else if (action === "offline_replay") {
+      investigation = await runOfflineReplay(investigationId, v, body.experimentId ?? "");
+    } else if (action === "compare_experiment") {
+      investigation = await compareExperiment(investigationId, v, body.experimentId ?? "");
+    } else if (action === "evaluate_experiment") {
+      investigation = await evaluateExperiment(investigationId, v, body.experimentId ?? "", body.evaluationSuiteId, body.evaluationSuiteVersion);
+    } else if (action === "verify_experiment") {
+      const verified = await verifyExperiment(investigationId, v, body.experimentId ?? "");
+      return NextResponse.json({ investigation: verified.investigation, verification: verified.verification });
+    } else if (action === "cancel_experiment") {
+      investigation = await cancelExperiment(investigationId, v, body.experimentId ?? "");
     } else {
       return NextResponse.json({ error: `Unknown action ${action}` }, { status: 400 });
     }

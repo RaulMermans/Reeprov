@@ -230,6 +230,12 @@ export function commandDestinations(readOnlyDemo: boolean): Array<{
     href: "/dashboard/investigations",
     keywords: "create investigation case resume search persistent",
   });
+  items.push({
+    id: "create-experiment",
+    label: "Create experiment",
+    href: "/dashboard/investigations",
+    keywords: "create experiment replay fork compare evaluate verify investigation",
+  });
   return items;
 }
 

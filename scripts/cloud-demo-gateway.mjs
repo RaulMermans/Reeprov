@@ -45,7 +45,9 @@ export function classifyDemoRequest(method, target) {
   const compareRead = /^\/api\/runs\/compare\/([a-zA-Z0-9_-]{1,160})$/.exec(path);
   const invPage = /^\/dashboard\/investigations\/([a-zA-Z0-9_-]+)$/.exec(path);
   const invRead = /^\/api\/investigations\/([a-zA-Z0-9_-]+)$/.exec(path);
+  const invExpRead = /^\/api\/investigations\/([a-zA-Z0-9_-]+)\/experiments(?:\/[a-zA-Z0-9_-]+)?$/.exec(path);
   if ((runPage && runs.has(runPage[1])) || (runRead && runs.has(runRead[1])) || compareRead) return { status: 200, target: sanitizedTarget };
   if ((invPage && investigations.has(invPage[1])) || (invRead && investigations.has(invRead[1]))) return { status: 200, target: sanitizedTarget };
+  if (invExpRead && investigations.has(invExpRead[1])) return { status: 200, target: sanitizedTarget };
   return { status: 404 };
 }

@@ -135,28 +135,55 @@ export async function saveInvestigation(investigation: Investigation, expectedVe
       }
     }
     const next = { ...parsed, updatedAt: new Date().toISOString() };
-    await ensureDir();
-    await writeFileAtomic(investigationFilePath(next.id), JSON.stringify(next, null, 2));
     if (hasDatabaseUrl()) {
       try {
         await ensureSchema();
         const sql = getDb();
-        await sql`
-          INSERT INTO ap_investigations (
-            investigation_id, project_id, baseline_run_id, status, version, updated_at, investigation_data
-          ) VALUES (
-            ${next.id}, ${next.projectId}, ${next.baselineRunId}, ${next.status}, ${next.version}, ${next.updatedAt}, ${JSON.stringify(next)}
-          )
-          ON CONFLICT (investigation_id) DO UPDATE SET
-            status = EXCLUDED.status,
-            version = EXCLUDED.version,
-            updated_at = EXCLUDED.updated_at,
-            investigation_data = EXCLUDED.investigation_data
-        `;
-      } catch {
-        // file is authoritative
+        if (expectedVersion !== undefined) {
+          const updated = await sql`
+            UPDATE ap_investigations
+            SET status = ${next.status},
+                version = ${next.version},
+                updated_at = ${next.updatedAt},
+                investigation_data = ${JSON.stringify(next)}
+            WHERE investigation_id = ${next.id}
+              AND version = ${expectedVersion}
+            RETURNING investigation_id
+          `;
+          if (updated.length === 0) {
+            const existing = await sql`SELECT version FROM ap_investigations WHERE investigation_id = ${next.id}`;
+            if (existing.length > 0) {
+              throw new InvestigationConcurrencyError(Number(existing[0]?.["version"] ?? -1));
+            }
+            await sql`
+              INSERT INTO ap_investigations (
+                investigation_id, project_id, baseline_run_id, status, version, updated_at, investigation_data
+              ) VALUES (
+                ${next.id}, ${next.projectId}, ${next.baselineRunId}, ${next.status}, ${next.version}, ${next.updatedAt}, ${JSON.stringify(next)}
+              )
+            `;
+          }
+        } else {
+          await sql`
+            INSERT INTO ap_investigations (
+              investigation_id, project_id, baseline_run_id, status, version, updated_at, investigation_data
+            ) VALUES (
+              ${next.id}, ${next.projectId}, ${next.baselineRunId}, ${next.status}, ${next.version}, ${next.updatedAt}, ${JSON.stringify(next)}
+            )
+            ON CONFLICT (investigation_id) DO UPDATE SET
+              status = EXCLUDED.status,
+              version = EXCLUDED.version,
+              updated_at = EXCLUDED.updated_at,
+              investigation_data = EXCLUDED.investigation_data
+          `;
+        }
+      } catch (error) {
+        if (error instanceof InvestigationConcurrencyError) throw error;
+        // file remains authoritative when the database is unavailable
       }
     }
+    await ensureDir();
+    await writeFileAtomic(investigationFilePath(next.id), JSON.stringify(next, null, 2));
     return next;
   });
 }

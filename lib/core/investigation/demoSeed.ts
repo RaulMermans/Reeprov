@@ -36,5 +36,6 @@ export async function seedDemoInvestigation(failureRunId: string, successRunId: 
     summary: "Fixture closed as a labeled demonstration. No verified improvement is claimed.",
     remainingUncertainty: "Public demo data is synthetic. Replay and evaluation claims follow the existing demo artifacts only.",
   }, "demo");
+  // verificationStatus remains unverified; demo visitors cannot mutate experiments.
   await saveInvestigation({ ...inv, fixture: true, status: "resolved" });
 }

@@ -28,6 +28,7 @@
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "test:qualify": "node scripts/qualify-three-agents.mjs",
+    "test:s18": "vitest run tests/s18 tests/s17 tests/s13/externalReplayFork.test.ts",
     "measure:onboarding": "node scripts/measure-onboarding.mjs",
     "db:migrate": "node --experimental-strip-types scripts/db-migrate.ts",
     "seed:traces": "node --experimental-strip-types scripts/seed-trace-run.ts",

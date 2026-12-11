@@ -368,7 +368,11 @@ OTLP/HTTP traces, LangGraph and OpenAI Agents adapters, JSON artifact import, we
 
 Cases, hypotheses, evidence references, and activity over canonical executions. Details: `docs/sprints/S17-investigation-workspace.md`.
 
-Next: Sprint 18 integrated experimentation; 19 public beta qualification.
+## Sprint 18 — Integrated Experimentation & Verification
+
+Investigation-scoped experiments over existing replay, host-fork, comparison, evaluation, and regression engines. Authoritative verification is server-derived. Details: `docs/sprints/S18-experimentation-verification.md`.
+
+Next: Sprint 19 product qualification and public beta.
 
 ## Sprint P1 — Runtime & Evidence Readiness
 

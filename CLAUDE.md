@@ -6,7 +6,7 @@ Reeprov is local-first debugging and reproducibility infrastructure for AI agent
 
 ## Current Phase
 
-Stabilization + Production QA, Sprint 17 persistent investigations over canonical executions, plus Sprint P3 research infrastructure under `research/swarmguard-testbed/`. SwarmGuard detection is not implemented. Real product LLM auditor calls remain feature-flagged and disabled by default. See `docs/ROADMAP.md`. Telemetry is not replay. Investigations reference evidence; they do not copy payloads.
+Stabilization + Production QA, Sprint 18 integrated experimentation over persistent investigations, plus Sprint P3 research infrastructure under `research/swarmguard-testbed/`. SwarmGuard detection is not implemented. Real product LLM auditor calls remain feature-flagged and disabled by default. See `docs/ROADMAP.md`. Telemetry is not replay. Investigations reference evidence; they do not copy payloads. Verification status is server-derived.
 
 ## Architecture
 
