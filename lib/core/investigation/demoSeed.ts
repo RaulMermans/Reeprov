@@ -10,8 +10,8 @@ export async function seedDemoInvestigation(failureRunId: string, successRunId: 
   let inv = await createInvestigation({
     projectId: DEMO_PROJECT_ID,
     baselineRunId: failureRunId,
-    title: "Incorrect low-severity classification on a high-impact incident",
-    description: "Fixture walkthrough: the demo support agent classified a high-impact incident as low severity. Synthetic investigation record for public inspection.",
+    title: "The incident that should have been escalated",
+    description: "Fixture walkthrough of one story: a high-impact incident was classified too low and was not escalated. Inspect the baseline, the linked alternative, comparison and resolution. This seed is illustrative, not a newly executed host-replay proof.",
     actor: "demo",
     fixture: true,
   });

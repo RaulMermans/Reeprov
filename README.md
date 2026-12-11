@@ -18,7 +18,7 @@
     <a href="https://www.npmjs.com/package/@reeprov/client"><img alt="TypeScript SDK on npm" src="https://img.shields.io/npm/v/@reeprov/client?label=TypeScript%20SDK&color=557f90"></a>
   </p>
 
-  [**Get started**](#quick-start) &nbsp;·&nbsp; [**Workflow**](#the-debugging-loop) &nbsp;·&nbsp; [**SDKs**](#instrument-your-agent) &nbsp;·&nbsp; [**Evidence**](#verified-behavior) &nbsp;·&nbsp; [**Docs**](docs/README.md)
+  [**Live demo**](https://reeprov-474583663492.europe-southwest1.run.app/dashboard) &nbsp;·&nbsp; [**Get started**](#quick-start) &nbsp;·&nbsp; [**Workflow**](#the-debugging-loop) &nbsp;·&nbsp; [**SDKs**](#instrument-your-agent) &nbsp;·&nbsp; [**Docs**](docs/README.md)
 
 </div>
 
@@ -144,9 +144,11 @@ Open **Connect Agent** in Studio (`/dashboard/connect`) or copy the snippets bel
 
 OpenTelemetry exporters can POST traces to `/v1/traces` with `x-reeprov-key` (see `docs/integrations/opentelemetry.md`). Telemetry is not replay.
 
-Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [OTLP](examples/connect/otlp-agent), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI.
+Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [official Node OTLP exporter](examples/connect/otel-node), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI. LangGraph and OpenAI Agents adapters are experimental.
 
 ~~~bash
+# Prefer the in-repo package until a public npm release is authorized:
+#   npm install ./packages/client-typescript
 npm install @reeprov/client
 ~~~
 
