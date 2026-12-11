@@ -18,16 +18,16 @@ Classification is from tests and acceptance docs, not source presence alone.
 | Investigations | Implemented but partially qualified | S17; public demo fixture only |
 | Experiment verification | Implemented but partially qualified | S18; correlation optional until 19A |
 | File-backed store | Implemented and qualified | Default tests |
-| PostgreSQL stores | Implemented but partially qualified | Selector tests; no live concurrency proof |
-| OTLP/HTTP receiver | Experimental | Constructed payloads, not official exporters |
-| Official OTEL SDK export | Unverified | Documented env only |
+| PostgreSQL stores | Implemented and locally qualified | `tests/s19/postgres.test.ts` against Docker Postgres `127.0.0.1:55432`; not GitHub CI |
+| OTLP/HTTP receiver | Experimental | JSON/protobuf; observation not replay |
+| Official OTEL SDK export | Implemented but partially qualified | Node official exporter in CI tests; Python official exporter local HTTP |
 | Artifact import | Experimental | Unit tests |
 | Webhook REST path | Implemented but partially qualified | Unit tests; n8n template unverified |
-| LangGraph adapter | Experimental | Optional runtime if package installed |
-| OpenAI Agents SDK | Experimental | Runner unverified in CI |
+| LangGraph adapter | Experimental | Local HTTP StateGraph capture when langgraph is installed |
+| OpenAI Agents SDK | Experimental | Local Runner + ScriptedModel when openai-agents is installed |
 | OTLP/gRPC, metrics, logs | Unsupported | Documented |
 | Python host replay | Unsupported | Documented |
-| Public hosted demo | Broken | Comparison baseline vs investigation mismatch |
+| Public hosted demo | Implemented but partially qualified | Seed comparison fixed; Cloud Run not rebuilt this pass |
 | Scanner / ZIP audit | Implemented but partially qualified | Secondary surface |
 | LLM auditors | Unsupported | Flag off |
 | `pulse` branding | Obsolete | Compat shims |

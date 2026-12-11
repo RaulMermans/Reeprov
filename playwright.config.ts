@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: "tests/browser",
   timeout: 60_000,
   fullyParallel: false,
+  workers: 1,
   retries: 0,
   reporter: process.env["CI"]
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
@@ -22,14 +23,17 @@ export default defineConfig({
   webServer: process.env["PLAYWRIGHT_BASE_URL"]
     ? undefined
     : {
-        command: "npx next start --hostname 127.0.0.1 --port 3015",
+        command:
+          "mkdir -p .next/standalone/.next && cp -R .next/static .next/standalone/.next/static && HOSTNAME=127.0.0.1 PORT=3015 node .next/standalone/server.js",
         url: "http://127.0.0.1:3015/api/health",
-        reuseExistingServer: !process.env["CI"],
+        reuseExistingServer: false,
         timeout: 120_000,
         env: {
           ...process.env,
           PORT: "3015",
+          HOSTNAME: "127.0.0.1",
           REEPROV_STORE_DIR: playwrightStore,
+          AGENTPULSE_STORE_DIR: playwrightStore,
         },
       },
 });

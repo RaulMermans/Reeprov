@@ -6,12 +6,18 @@ import os
 from datetime import datetime, timezone
 from typing import Any
 
+try:
+    from langchain_core.callbacks import BaseCallbackHandler
+except ImportError:  # pragma: no cover
+    class BaseCallbackHandler:  # type: ignore[no-redef]
+        pass
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class ReeprovLangGraphHandler:
+class ReeprovLangGraphHandler(BaseCallbackHandler):
     """Records node/tool events from LangChain callback events fired by LangGraph."""
 
     def __init__(self, client: Any, *, graph_name: str = "langgraph") -> None:

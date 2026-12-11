@@ -9,8 +9,8 @@ Source: `lib/studio/connectMethods.ts` and `lib/studio/capabilityProfile.ts`.
 | `@reeprov/client` (TypeScript) | Verified generic SDK | `npm install @reeprov/client` |
 | `reeprov-client` (Python) | Verified generic SDK, prerequisites | `pip install ./packages/client-python`. Host replay is TypeScript-only. |
 | HTTP `/api/runs/start`, `/api/traces/events`, `/api/traces/boundaries`, `/api/runs/complete` | Verified manual REST | Same contracts as the SDKs |
-| LangGraph | Experimental | Adapter exists; default CI does not install langgraph. Not Studio. Checkpoints not restorable |
-| OpenAI Agents SDK | Experimental | TracingProcessor contract; full Runner not qualified in default CI |
+| LangGraph | Experimental | Local HTTP StateGraph capture (`tests/s19/framework.http.test.ts`). Default GitHub CI does not install langgraph. Not Studio. Checkpoints not restorable |
+| OpenAI Agents SDK | Experimental | Local Runner + ScriptedModel (`tests/s19/framework.http.test.ts`). Default GitHub CI does not install openai-agents |
 | CrewAI / Claude Agent SDK / hosted n8n | Compatible in principle, unverified | Use generic SDKs, REST, webhook, or OTLP |
 | OTLP | Official Node OTLP/HTTP JSON exporter exercised | Python official exporter is an example. gRPC/metrics/logs unsupported |
 | Webhooks | Verified manual REST | Same ingest contract; an n8n template is not an executed workflow |
@@ -25,7 +25,7 @@ Public demo never issues ingest keys.
 | Custom Python | Verified generic SDK |
 | Custom TypeScript | Verified generic SDK |
 | HTTP-capable runtime | Verified manual REST |
-| LangGraph, OpenAI Agents SDK (Python) | Experimental native adapter / processor (not Studio / not full Runner in CI) |
+| LangGraph, OpenAI Agents SDK (Python) | Experimental native adapter; local HTTP when packages installed |
 | CrewAI, Claude Agent SDK, n8n | Compatible, unverified |
 | OTLP exporters | Node official OTLP/HTTP JSON qualified; Python example; no gRPC |
 

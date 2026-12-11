@@ -32,7 +32,15 @@ class SpanData:
 
 def run_with_sdk() -> dict:
     from agents import Agent, Runner, function_tool, set_tracing_disabled, add_trace_processor
-    from agents.models.fake import FakeModel
+    try:
+        from agents.models.fake import FakeModel as ModelDouble
+        model = ModelDouble()
+    except ImportError:
+        from agents.testing import ScriptedModel, assistant_message, function_call
+        model = ScriptedModel([
+            [function_call("lookup_account", {"account": "acct-1"}, call_id="call_lookup")],
+            [assistant_message("account is active")],
+        ])
 
     processor = ReeprovTracingProcessor(client_from_env(), agent_name="Triage")
     add_trace_processor(processor)
@@ -46,7 +54,7 @@ def run_with_sdk() -> dict:
         name="Triage",
         instructions="Classify the ticket then call lookup_account.",
         tools=[lookup_account],
-        model=FakeModel(),
+        model=model,
     )
     result = Runner.run_sync(agent, "reset password for acct-1")
     return {"ok": True, "run_id": processor.run_id, "output": str(result), "export": processor.export_payload()}
