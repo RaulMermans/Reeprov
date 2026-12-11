@@ -1,6 +1,8 @@
 # OpenTelemetry / OTLP
 
-Supported protocol: **OTLP/HTTP** traces, proto **1.5.0**, encodings **JSON** and **protobuf**, compression **gzip** and **deflate**.
+Reeprov implements an **OTLP/HTTP traces receiver**. That is not official OpenTelemetry exporter qualification.
+
+Supported protocol: **OTLP/HTTP** traces, proto **1.5.0**, encodings **JSON** and **protobuf**, compression **gzip** and **deflate**. Multi-trace batches persist each trace as its own canonical execution.
 
 Not supported: OTLP/gRPC, metrics, logs.
 

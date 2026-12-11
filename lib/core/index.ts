@@ -14,3 +14,4 @@ export * from "./regression";
 export * from "./capability";
 export * from "./policyDrift";
 export * from "./releases";
+export * from "./investigation";

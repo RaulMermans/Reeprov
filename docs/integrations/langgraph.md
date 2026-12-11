@@ -1,6 +1,6 @@
 # LangGraph
 
-Verified Python adapter: `examples/connect/langgraph-agent/`.
+Verified Python **StateGraph callback adapter**: `examples/connect/langgraph-agent/`. This is not LangGraph Studio qualification.
 
 Install `langgraph` and `pip install ./packages/client-python`. Run `python examples/connect/langgraph-agent/run.py`.
 

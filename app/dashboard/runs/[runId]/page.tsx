@@ -22,6 +22,7 @@ import { ContextIntelligenceStudio } from "@/components/proof-layer/ContextIntel
 import { MemoryIntelligenceStudio } from "@/components/proof-layer/MemoryIntelligenceStudio";
 import { RunDetailTabs, type RunDetailTab } from "@/components/proof-layer/RunDetailTabs";
 import { RunSummaryView } from "@/components/runs/RunSummaryView";
+import { CreateInvestigationControl } from "@/components/investigations/CreateInvestigationControl";
 import { formatCurrency, formatDuration, formatDateTime, formatPercent } from "@/components/proof-layer/format";
 import {
   groupTraceEventsIntoStages,
@@ -614,6 +615,11 @@ export default function RunDetailPage() {
         evalResults={evalResults}
         artifact={canonicalArtifact}
       />
+
+      <Card className="p-4" data-testid="create-investigation">
+        <h2 className="text-sm font-semibold text-slate-900">Investigation</h2>
+        <CreateInvestigationControl projectId={run.project_id} runId={run.run_id} runStatus={run.status} />
+      </Card>
 
       <RunDetailTabs tabs={tabs} />
     </main>

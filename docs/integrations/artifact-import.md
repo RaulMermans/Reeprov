@@ -2,7 +2,7 @@
 
 `POST /api/ingest/import` with `Content-Type: application/json` (max 2 MB).
 
-Accepted: OTLP JSON traces, Reeprov events arrays, LangGraph/OpenAI adapter JSON, canonical `RunArtifact` JSON.
+Accepted: OTLP JSON traces (every valid trace group), Reeprov events arrays, LangGraph/OpenAI adapter JSON, canonical `RunArtifact` JSON (trajectory start/end events preserved; imported under `{run_id}_imported`).
 
 Rejected: zip/executables, unknown schemas, silent overwrite of an existing run id.
 

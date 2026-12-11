@@ -60,7 +60,13 @@ function metadataPreview(event: TraceEvent): string | null {
     .join(", ");
 }
 
-export function TraceTimeline({ traceEvents }: { traceEvents: TraceEvent[] }) {
+export function TraceTimeline({
+  traceEvents,
+  onSelectEvent,
+}: {
+  traceEvents: TraceEvent[];
+  onSelectEvent?: (eventId: string) => void;
+}) {
   const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
   const orderedEvents = [...traceEvents].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
@@ -108,7 +114,11 @@ export function TraceTimeline({ traceEvents }: { traceEvents: TraceEvent[] }) {
       ) : (
         <div className="grid gap-3">
           {filteredEvents.map((event) => (
-            <Card key={event.event_id} className="p-4">
+            <Card
+              key={event.event_id}
+              className="p-4"
+              onClick={onSelectEvent ? () => onSelectEvent(event.event_id) : undefined}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">

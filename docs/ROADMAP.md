@@ -364,7 +364,11 @@ Prove Python, TypeScript, and REST ingest against a running Studio; repair brows
 
 OTLP/HTTP traces, LangGraph and OpenAI Agents adapters, JSON artifact import, webhook-compatible REST. Details: `docs/sprints/S16-universal-ingestion.md`.
 
-Next: Sprint 17 persistent investigations; 18 integrated experimentation; 19 public beta qualification.
+## Sprint 17 — Persistent Investigation Workspace
+
+Cases, hypotheses, evidence references, and activity over canonical executions. Details: `docs/sprints/S17-investigation-workspace.md`.
+
+Next: Sprint 18 integrated experimentation; 19 public beta qualification.
 
 ## Sprint P1 — Runtime & Evidence Readiness
 

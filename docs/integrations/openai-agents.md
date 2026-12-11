@@ -1,6 +1,6 @@
 # OpenAI Agents SDK
 
-Verified Python TracingProcessor: `examples/connect/openai-agents-sdk/`.
+Python **TracingProcessor** interface compatibility: `examples/connect/openai-agents-sdk/`. This does not prove a full OpenAI Agents Runner execution.
 
 Target: `openai-agents` public tracing processor (`on_trace_start`, `on_span_start`, `on_span_end`, `on_trace_end`).
 

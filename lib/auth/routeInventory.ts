@@ -850,6 +850,42 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     sensitivePayload: false,
     description: "Promote candidate workflow to registry.",
   },
+  {
+    pathPattern: "/api/investigations",
+    methods: ["GET"],
+    capability: "DASHBOARD_READ",
+    isWrite: false,
+    projectScope: "optional",
+    sensitivePayload: false,
+    description: "List persistent investigations.",
+  },
+  {
+    pathPattern: "/api/investigations",
+    methods: ["POST"],
+    capability: "DASHBOARD_WRITE",
+    isWrite: true,
+    projectScope: "required",
+    sensitivePayload: false,
+    description: "Create a persistent investigation from a canonical execution.",
+  },
+  {
+    pathPattern: "/api/investigations/[investigationId]",
+    methods: ["GET"],
+    capability: "DASHBOARD_READ",
+    isWrite: false,
+    projectScope: "optional",
+    sensitivePayload: false,
+    description: "Read an investigation and resolved evidence references.",
+  },
+  {
+    pathPattern: "/api/investigations/[investigationId]",
+    methods: ["PATCH"],
+    capability: "DASHBOARD_WRITE",
+    isWrite: true,
+    projectScope: "required",
+    sensitivePayload: false,
+    description: "Mutate investigation metadata, hypotheses, evidence, status, or resolution. Ingest keys cannot call this.",
+  },
 ];
 
 /**

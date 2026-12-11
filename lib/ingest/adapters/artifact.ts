@@ -7,6 +7,12 @@ import type { IngestionContext, NormalizationResult, ValidationResult } from "..
 import type { TraceEvent } from "@/lib/proof-layer/schemas";
 import { traceEventSchema } from "@/lib/proof-layer/schemas";
 
+function stepEventTypes(stepType: string, failed: boolean): { start: TraceEvent["event_type"]; end: TraceEvent["event_type"] } {
+  if (stepType === "model_call") return { start: "model_call_started", end: "model_call_completed" };
+  if (stepType === "tool_call") return { start: "tool_call_started", end: failed ? "tool_call_failed" : "tool_call_completed" };
+  return { start: "node_started", end: failed ? "node_failed" : "node_completed" };
+}
+
 export function detectArtifactFormat(payload: unknown): string {
   const body = payload as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return "unknown";
@@ -62,18 +68,57 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
   }
   if (format === "reeprov_run_artifact") {
     const artifact = runArtifactSchema.parse(payload);
-    const events: TraceEvent[] = artifact.trajectory.map((step, index) => ({
-      event_id: step.step_id || `import-step-${index}`,
-      run_id: artifact.identity.run_id,
-      workflow_id: artifact.identity.workflow_id ?? "imported",
-      node_id: step.name,
-      timestamp: step.started_at ?? artifact.execution.started_at,
-      event_type: step.step_type === "model_call" ? "model_call_completed"
-        : step.step_type === "tool_call" ? "tool_call_completed"
-        : "node_completed",
-      status: "completed",
-      metadata: { source_adapter: "artifact-import", imported: true, observed: "trajectory" },
-    }));
+    const events: TraceEvent[] = [];
+    for (const [index, step] of artifact.trajectory.entries()) {
+      const failed = step.status === "failed";
+      const types = stepEventTypes(step.step_type, failed);
+      const startId = step.step_id || `import-step-${index}`;
+      events.push({
+        event_id: `${startId}:start`,
+        run_id: artifact.identity.run_id,
+        workflow_id: artifact.identity.workflow_id ?? "imported",
+        node_id: step.node_id ?? step.name,
+        parent_event_id: step.parent_step_id ? `${step.parent_step_id}:start` : undefined,
+        timestamp: step.started_at,
+        event_type: types.start,
+        status: "started",
+        input_summary: step.input_summary,
+        metadata: {
+          source_adapter: "artifact-import",
+          imported: true,
+          observed: "trajectory",
+          original_step_id: step.step_id,
+          original_status: step.status,
+          timestamp_provenance: step.started_at ? "source" : "unknown",
+        },
+      });
+      events.push({
+        event_id: `${startId}:end`,
+        run_id: artifact.identity.run_id,
+        workflow_id: artifact.identity.workflow_id ?? "imported",
+        node_id: step.node_id ?? step.name,
+        parent_event_id: `${startId}:start`,
+        timestamp: step.completed_at ?? step.started_at,
+        event_type: types.end,
+        status: failed ? "failed" : step.status === "skipped" ? "skipped" : "completed",
+        duration_ms: step.duration_ms,
+        input_summary: step.input_summary,
+        output_summary: step.output_summary,
+        metadata: {
+          source_adapter: "artifact-import",
+          imported: true,
+          observed: "trajectory",
+          original_step_id: step.step_id,
+          original_status: step.status,
+          boundary_ids: step.boundary_ids,
+          timestamp_provenance: (step.completed_at ?? step.started_at) ? "source" : "unknown",
+        },
+      });
+    }
+    const warnings = ["imported_artifact_is_not_live_instrumentation"];
+    if (artifact.trajectory.length === 0) {
+      warnings.push("limited_import_no_trajectory");
+    }
     return {
       adapterId: "artifact-import",
       adapterVersion: "1.0.0",
@@ -82,15 +127,21 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
       workflowId: artifact.identity.workflow_id ?? "imported",
       summary: artifact.execution.summary || "Imported canonical artifact",
       events,
-      completeness: artifact.execution.status === "completed" ? "complete" : "partial",
+      completeness: artifact.execution.status === "completed" || artifact.execution.status === "failed"
+        ? "complete"
+        : "partial",
       imported: true,
-      warnings: ["imported_artifact_is_not_live_instrumentation"],
+      warnings,
       unsupportedFields: [],
-      source: { traceId: artifact.identity.run_id, spanIds: [] },
+      source: { traceId: artifact.identity.run_id, spanIds: artifact.trajectory.map((s) => s.step_id) },
       provenance: {
         source_adapter: "artifact-import",
         imported: true,
         original_run_id: artifact.identity.run_id,
+        original_status: artifact.execution.status,
+        original_identity: artifact.identity,
+        trajectory_steps: artifact.trajectory.length,
+        boundary_count: artifact.boundaries.length,
         replay_from_telemetry: false,
       },
     };

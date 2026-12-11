@@ -12,7 +12,7 @@ describe("ingestion adapter registry", () => {
     expect(INGESTION_ADAPTERS.map((a) => a.id)).toEqual(
       expect.arrayContaining(["otlp", "langgraph", "openai-agents", "webhook", "rest"]),
     );
-    expect(getIngestionAdapter("otlp")?.verification).toBe("verified");
+    expect(getIngestionAdapter("otlp")?.verification).toBe("compatible_unverified");
     expect(getIngestionAdapter("otlp")?.adapter.describeCapabilities().replayFromTelemetry).toBe(false);
   });
 });

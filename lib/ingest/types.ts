@@ -39,6 +39,14 @@ export interface NormalizationResult {
     spanIds: string[];
   };
   provenance: Record<string, unknown>;
+  /** Additional distinct executions from the same batch. Never merge these into `runId`. */
+  relatedTraces?: NormalizationResult[];
+}
+
+export interface NormalizationBatch {
+  traces: NormalizationResult[];
+  batchWarnings: string[];
+  rejectedGroups: Array<{ traceId: string; reason: string }>;
 }
 
 export interface IngestionAdapter {

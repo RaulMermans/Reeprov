@@ -13,17 +13,28 @@ export function detectOtlpEncoding(contentType: string | null): OtlpEncoding | "
   return "unsupported";
 }
 
-function decompress(body: Uint8Array, encoding: string | null): Uint8Array {
+function boundedDecompress(body: Uint8Array, encoding: string | null): Uint8Array {
   const enc = (encoding ?? "").toLowerCase();
   if (!enc || enc === "identity") return body;
-  let out: Uint8Array;
-  if (enc === "gzip") out = gunzipSync(body);
-  else if (enc === "deflate") out = inflateSync(body);
-  else throw new Error(`unsupported_content_encoding:${enc}`);
-  if (out.byteLength > INGEST_LIMITS.maxUncompressedBytes) {
-    throw new Error("uncompressed_payload_too_large");
+  const opts = { maxOutputLength: INGEST_LIMITS.maxUncompressedBytes };
+  try {
+    let out: Uint8Array;
+    if (enc === "gzip") out = gunzipSync(body, opts);
+    else if (enc === "deflate") out = inflateSync(body, opts);
+    else throw new Error(`unsupported_content_encoding:${enc}`);
+    if (out.byteLength > INGEST_LIMITS.maxUncompressedBytes) {
+      throw new Error("uncompressed_payload_too_large");
+    }
+    return out;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (message.startsWith("unsupported_content_encoding:")) throw error;
+    if (message === "uncompressed_payload_too_large") throw error;
+    if (/maxOutputLength|Z_BUF_ERROR|unexpected end of file/i.test(message) || (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") {
+      throw new Error("uncompressed_payload_too_large");
+    }
+    throw new Error("malformed_compressed_payload");
   }
-  return out;
 }
 
 export function decodeOtlpRequest(input: {
@@ -34,7 +45,7 @@ export function decodeOtlpRequest(input: {
   if (input.body.byteLength > INGEST_LIMITS.maxCompressedBytes) {
     throw new Error("payload_too_large");
   }
-  const raw = decompress(input.body, input.contentEncoding);
+  const raw = boundedDecompress(input.body, input.contentEncoding);
   const encoding = detectOtlpEncoding(input.contentType);
   if (encoding === "unsupported") throw new Error("unsupported_encoding");
   if (encoding === "json") {

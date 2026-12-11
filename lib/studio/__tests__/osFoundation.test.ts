@@ -81,7 +81,7 @@ describe("connect methods", () => {
     expect(CONNECT_METHODS.every((m) => m.publicLiveCredentials === false)).toBe(true);
     expect(supportLabel("planned")).toBe("Planned");
     expect(connectMethodById("python")?.availability).toBe("verified_generic_sdk");
-    expect(connectMethodById("otlp")?.availability).toBe("verified_generic_sdk");
+    expect(connectMethodById("otlp")?.availability).toBe("experimental");
   });
 });
 

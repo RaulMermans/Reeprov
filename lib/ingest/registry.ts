@@ -28,9 +28,10 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     schemaVersions: ["otlp-1.5.0"],
     frameworkVersions: ["OpenTelemetry SDK exporters OTLP/HTTP JSON and protobuf"],
     authentication: "project_ingest_key",
-    verification: "verified",
+    verification: "compatible_unverified",
     limitations: [
       "OTLP/gRPC, metrics, and logs are not implemented",
+      "Receiver implementation is not official exporter qualification",
       "A span batch does not complete a run unless reeprov.execution.complete is set",
       "Telemetry is not recorded replay",
     ],
@@ -48,6 +49,7 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     limitations: [
       "Checkpoint ids are metadata only; restoration is deferred",
       "Host replay is not granted from graph observation",
+      "LangGraph Studio end-to-end integration is not qualified",
     ],
     adapter: langgraphAdapter,
   },
@@ -60,7 +62,10 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     frameworkVersions: ["openai-agents Python tracing processor"],
     authentication: "project_ingest_key",
     verification: "verified",
-    limitations: ["Uses the public TracingProcessor interface; no custom orchestrator"],
+    limitations: [
+      "Uses the public TracingProcessor interface; no custom orchestrator",
+      "Processor interface compatibility does not prove full Runner execution",
+    ],
     adapter: openaiAgentsAdapter,
   },
   {
@@ -72,7 +77,7 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     frameworkVersions: ["any HTTP client, n8n HTTP Request node"],
     authentication: "project_ingest_key",
     verification: "verified",
-    limitations: ["Same contract as REST ingest; n8n template is unverified in a hosted n8n"],
+    limitations: ["Same contract as REST ingest; an n8n template is not an executed n8n workflow"],
     adapter: restPassthrough,
   },
   {
