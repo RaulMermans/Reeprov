@@ -18,6 +18,7 @@ test("rejects mutations, admin, scanner, arbitrary runs and traversal", () => {
   assert.equal(classify("POST", "/api/ingest/import").status, 405);
   assert.equal(classify("POST", "/api/investigations").status, 405);
   assert.equal(classify("PATCH", "/api/investigations/demo_investigation_incident_triage").status, 405);
+  assert.equal(classify("POST", "/api/investigations/demo_investigation_incident_triage/experiments").status, 405);
   assert.equal(classify("GET", "/api/investigations/private_case").status, 404);
   assert.equal(classify("GET", "/v1/traces").status, 404);
   assert.equal(classify("GET", "/api/ingest/import").status, 404);

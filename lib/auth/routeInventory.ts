@@ -884,7 +884,7 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     isWrite: true,
     projectScope: "required",
     sensitivePayload: false,
-    description: "Mutate investigation metadata, hypotheses, evidence, status, or resolution. Ingest keys cannot call this.",
+    description: "Mutate investigation metadata, hypotheses, evidence, experiments, verification, status, or resolution. Ingest keys cannot call this. Caller-supplied verification labels are ignored.",
   },
 ];
 

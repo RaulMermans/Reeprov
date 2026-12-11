@@ -22,21 +22,20 @@ import {
   type ResolutionKind,
   type ResolvedEvidence,
 } from "../contracts/investigation";
-import { fingerprintCanonical } from "./fingerprint";
+import { fingerprintCanonical, fingerprintsMatch } from "./fingerprint";
 import { getInvestigation, InvestigationConcurrencyError, listInvestigations, saveInvestigation } from "./persistence";
+import { InvestigationError } from "./errors";
+import {
+  assertBoundary,
+  assertComparisonForProject,
+  assertEvaluationForProject,
+  assertProjectRun,
+  assertRegressionForProject,
+  assertReplay,
+} from "./references";
+import { auditStoredResolution, requireVerifiedImprovement } from "./verification";
 
-export { InvestigationConcurrencyError, DEMO_INVESTIGATION_ID };
-
-export class InvestigationError extends Error {
-  constructor(
-    public readonly code: string,
-    message: string,
-    public readonly status = 400,
-  ) {
-    super(message);
-    this.name = "InvestigationError";
-  }
-}
+export { InvestigationConcurrencyError, DEMO_INVESTIGATION_ID, InvestigationError };
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -238,11 +237,7 @@ export async function updateHypothesis(
 
 async function assertProjectObject(projectId: string, runId?: string): Promise<void> {
   if (!runId) return;
-  const run = await getRunStore().getRun(runId);
-  const canonical = await getCanonicalRun(runId);
-  const owner = run?.runRecord.project_id ?? canonical?.identity.project_id;
-  if (!owner) throw new InvestigationError("unknown_run", "Referenced execution not found.", 404);
-  if (owner !== projectId) throw new InvestigationError("cross_project", "Cannot attach evidence from another project.", 403);
+  await assertProjectRun(projectId, runId);
 }
 
 export async function attachEvidence(
@@ -261,8 +256,11 @@ export async function attachEvidence(
   if (!current) throw new InvestigationError("not_found", "Investigation not found.", 404);
   if (current.version !== expectedVersion) throw new InvestigationConcurrencyError(current.version);
   await assertProjectObject(current.projectId, input.runId ?? (input.kind === "execution" ? input.sourceId : undefined));
-  let fingerprint: string | undefined;
   const runId = input.runId ?? (input.kind === "execution" ? input.sourceId : undefined);
+  if (input.boundaryId && runId && await getCanonicalRun(runId)) {
+    await assertBoundary(runId, input.boundaryId);
+  }
+  let fingerprint: string | undefined;
   if (runId) {
     const canonical = await getCanonicalRun(runId);
     if (canonical) fingerprint = fingerprintCanonical(canonical);
@@ -315,12 +313,18 @@ export async function attachExperiment(
   if (!current) throw new InvestigationError("not_found", "Investigation not found.", 404);
   if (current.version !== expectedVersion) throw new InvestigationConcurrencyError(current.version);
   if (input.candidateRunId) await assertProjectObject(current.projectId, input.candidateRunId);
+  if (input.parentRunId) await assertProjectObject(current.projectId, input.parentRunId);
   if (input.comparisonId) {
-    const comparison = await getRunComparison(input.comparisonId);
-    if (!comparison) throw new InvestigationError("unknown_comparison", "Comparison not found.", 404);
-    if (comparison.project_id && comparison.project_id !== current.projectId) {
-      throw new InvestigationError("cross_project", "Comparison belongs to another project.", 403);
-    }
+    await assertComparisonForProject(current.projectId, input.comparisonId, {
+      baselineRunId: current.baselineRunId,
+      candidateRunId: input.candidateRunId,
+    });
+  }
+  if (input.replayId) await assertReplay(input.replayId, current.baselineRunId);
+  if (input.checkpointId) {
+    const canonical = await getCanonicalRun(current.baselineRunId);
+    const found = canonical?.checkpoints.some((c) => c.checkpoint_id === input.checkpointId);
+    if (!found) throw new InvestigationError("missing_checkpoint", "Checkpoint is not present on the baseline execution.");
   }
   const exp = {
     id: `ex_${randomUUID().slice(0, 10)}`,
@@ -351,8 +355,9 @@ export async function attachEvaluation(
   evaluationRunId: string,
   actor?: string,
 ): Promise<Investigation> {
-  const evalRun = await getEvaluationRun(evaluationRunId);
-  if (!evalRun) throw new InvestigationError("unknown_eval", "Evaluation run not found.", 404);
+  const current = await getInvestigation(id);
+  if (!current) throw new InvestigationError("not_found", "Investigation not found.", 404);
+  await assertEvaluationForProject(current.projectId, evaluationRunId);
   return mutate(id, expectedVersion, actor, (inv) => ({
     ...bump(inv, activity(id, "evaluation_attached", actor, { evaluationRunId })),
     evaluationRefs: inv.evaluationRefs.includes(evaluationRunId)
@@ -367,8 +372,9 @@ export async function attachRegression(
   reportId: string,
   actor?: string,
 ): Promise<Investigation> {
-  const report = await getRegressionReport(reportId);
-  if (!report) throw new InvestigationError("unknown_regression", "Regression report not found.", 404);
+  const current = await getInvestigation(id);
+  if (!current) throw new InvestigationError("not_found", "Investigation not found.", 404);
+  await assertRegressionForProject(current.projectId, reportId);
   return mutate(id, expectedVersion, actor, (inv) => ({
     ...bump(inv, activity(id, "regression_attached", actor, { reportId })),
     regressionRefs: inv.regressionRefs.includes(reportId) ? inv.regressionRefs : [...inv.regressionRefs, reportId],
@@ -385,37 +391,39 @@ export async function recordResolution(
     experimentId?: string;
     evidenceIds?: string[];
     remainingUncertainty?: string;
-    verificationStatus?: InvestigationResolution["verificationStatus"];
   },
   actor?: string,
 ): Promise<Investigation> {
-  return mutate(id, expectedVersion, actor, (inv) => {
-    let verificationStatus = input.verificationStatus ?? "unverified";
-    if (input.kind === "verified_improvement") {
-      const hasProof = inv.comparisonRefs.length > 0 && inv.evaluationRefs.length > 0;
-      if (!hasProof || verificationStatus !== "verified") {
-        throw new InvestigationError(
-          "unverified_claim",
-          "Verified improvement requires attached comparison and evaluation evidence plus verificationStatus=verified.",
-        );
-      }
-    }
-    if (input.kind === "manual") verificationStatus = "unverified";
-    if (input.kind === "cannot_reproduce" || input.kind === "inconclusive") {
-      verificationStatus = input.verificationStatus ?? "not_applicable";
-    }
-    const resolution: InvestigationResolution = {
-      ...input,
+  const current = await getInvestigation(id);
+  if (!current) throw new InvestigationError("not_found", "Investigation not found.", 404);
+  if (current.version !== expectedVersion) throw new InvestigationConcurrencyError(current.version);
+  const derived = await requireVerifiedImprovement(current, input.kind, input.experimentId);
+  let verificationStatus: InvestigationResolution["verificationStatus"] = "unverified";
+  if (input.kind === "manual") verificationStatus = "unverified";
+  else if (input.kind === "cannot_reproduce" || input.kind === "inconclusive") verificationStatus = "not_applicable";
+  else if (input.kind === "verified_improvement") verificationStatus = "verified";
+  else if (input.kind === "evidence_supported") verificationStatus = "evidence_supported";
+  const resolution: InvestigationResolution = {
+    kind: input.kind,
+    summary: input.summary,
+    hypothesisId: input.hypothesisId,
+    experimentId: input.experimentId ?? derived?.experimentId,
+    remainingUncertainty: input.remainingUncertainty,
+    verificationStatus,
+    recordedAt: nowIso(),
+    evidenceIds: input.evidenceIds ?? derived?.evidenceRefs.map((r) => r.id) ?? [],
+  };
+  const next = {
+    ...bump(current, activity(id, "resolution_recorded", actor, undefined, {
+      kind: resolution.kind,
       verificationStatus,
-      recordedAt: nowIso(),
-      evidenceIds: input.evidenceIds ?? [],
-    };
-    return {
-      ...bump(inv, activity(id, "resolution_recorded", actor, undefined, { kind: resolution.kind, verificationStatus })),
-      resolution,
-      status: "resolved",
-    };
-  });
+      verificationId: derived?.id,
+    })),
+    resolution,
+    status: "resolved" as const,
+    verificationRecords: derived ? [...current.verificationRecords, derived] : current.verificationRecords,
+  };
+  return saveInvestigation(next, expectedVersion);
 }
 
 export async function resolveEvidence(inv: Investigation): Promise<ResolvedEvidence[]> {
@@ -431,13 +439,14 @@ export async function resolveEvidence(inv: Investigation): Promise<ResolvedEvide
       }
       const currentFingerprint = canonical ? fingerprintCanonical(canonical) : undefined;
       const completeness = canonical?.provenance.metadata?.["execution_completeness"];
-      if (ref.fingerprint && currentFingerprint && ref.fingerprint !== currentFingerprint) {
+      const redacted = Boolean(canonical?.provenance.redaction_verified || canonical?.provenance.metadata?.["redacted"]);
+      if (ref.fingerprint && currentFingerprint && !fingerprintsMatch(ref.fingerprint, currentFingerprint, canonical ?? undefined)) {
         out.push({ ...ref, availability: "changed", currentFingerprint });
         continue;
       }
       out.push({
         ...ref,
-        availability: completeness === "partial" ? "partial" : "available",
+        availability: redacted ? "redacted" : completeness === "partial" ? "partial" : "available",
         currentFingerprint,
       });
       continue;
@@ -471,4 +480,24 @@ export function suggestedTitle(runSummary: string | undefined, runId: string): s
   const summary = (runSummary ?? "").trim();
   if (summary) return `Investigate: ${summary.slice(0, 80)}`;
   return `Investigate execution ${runId}`;
+}
+
+export async function investigationWorkspace(id: string) {
+  const investigation = await readInvestigation(id);
+  const evidence = await resolveEvidence(investigation);
+  const verificationAudit = await auditStoredResolution(investigation);
+  const { assessReplayEligibility, assessCheckpoints } = await import("./experimentWorkflow");
+  let replayEligibility = null;
+  let checkpoints: Awaited<ReturnType<typeof assessCheckpoints>> = [];
+  try {
+    replayEligibility = await assessReplayEligibility(investigation.baselineRunId);
+  } catch {
+    replayEligibility = { verdict: "NOT_REPLAYABLE", note: "No canonical baseline artifact." };
+  }
+  try {
+    checkpoints = await assessCheckpoints(investigation.baselineRunId);
+  } catch {
+    checkpoints = [];
+  }
+  return { investigation, evidence, verificationAudit, replayEligibility, checkpoints };
 }

@@ -20,7 +20,7 @@ Transitions are explicit and non-linear. A trace-only case can open and resolve 
 
 ## Resolution vs verification
 
-A **manual** resolution is never labeled verified. `verified_improvement` requires attached comparison **and** evaluation evidence plus `verificationStatus=verified`.
+A **manual** resolution is never labeled verified. `verified_improvement` is allowed only when `deriveVerificationRecord` returns `VERIFIED_IMPROVEMENT` via `assessImprovementClaim`. Caller-supplied `verificationStatus` is ignored.
 
 ## Persistence
 

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { failureCategorySchema } from "./taxonomy";
+import {
+  investigationExperimentSchema,
+  verificationRecordSchema,
+} from "./investigationExperiment";
 
 export const INVESTIGATION_SCHEMA_VERSION = 1;
 export const DEMO_INVESTIGATION_ID = "demo_investigation_incident_triage";
@@ -162,6 +166,8 @@ export const investigationSchema = z.object({
   evaluationRefs: z.array(z.string()).default([]),
   regressionRefs: z.array(z.string()).default([]),
   comparisonRefs: z.array(z.string()).default([]),
+  workflowExperiments: z.array(investigationExperimentSchema).default([]),
+  verificationRecords: z.array(verificationRecordSchema).default([]),
   resolution: investigationResolutionSchema.optional(),
   activity: z.array(investigationActivitySchema).default([]),
   fixture: z.boolean().optional(),
