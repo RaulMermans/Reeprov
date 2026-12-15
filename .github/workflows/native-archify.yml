@@ -1,0 +1,108 @@
+name: Publish native Archify architecture
+on:
+  push:
+    branches:
+      - docs/native-archify
+    paths:
+      - '.github/workflows/native-archify.yml'
+permissions: {}
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout documentation candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate and verify native Archify outputs
+        run: bash scripts/generate_archify_docs.sh
+      - name: Record artifact checksums
+        run: |
+          cd docs/architecture/generated
+          sha256sum architecture-dark.svg architecture-light.svg architecture.html > SHA256SUMS
+      - name: Upload diagrams
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reeprov-archify
+          path: docs/architecture/generated/
+          if-no-files-found: error
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ci
+  publish:
+    needs: [render, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout current main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Retrieve verified output
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name reeprov-archify --dir /tmp/reeprov-archify
+          cd /tmp/reeprov-archify
+          sha256sum -c SHA256SUMS
+      - name: Stage documentation only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "911614a9510d4e2b0cd6f5591f60d2364f32b771"
+          mkdir -p docs/architecture/generated
+          cp /tmp/reeprov-archify/architecture-{dark,light}.svg /tmp/reeprov-archify/architecture.html docs/architecture/generated/
+          git fetch --no-tags origin d268c7ab910fe2b47370e4c24845f87f1db5a036
+          git show d268c7ab910fe2b47370e4c24845f87f1db5a036:docs/architecture/architecture.archify.json > docs/architecture/architecture.archify.json
+          git show d268c7ab910fe2b47370e4c24845f87f1db5a036:scripts/generate_archify_docs.sh > scripts/generate_archify_docs.sh
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("README.md")
+          s = p.read_text()
+          pattern = r"(## Architecture\n\n)~~~mermaid\n[\s\S]*?\n~~~"
+          replacement = """<picture>
+            <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/generated/architecture-dark.svg">
+            <source media="(prefers-color-scheme: light)" srcset="docs/architecture/generated/architecture-light.svg">
+            <img src="docs/architecture/generated/architecture-light.svg" alt="Reeprov architecture: capture, canonical evidence, compatible host replay and fork, evaluation, regression gates, and Studio." width="100%">
+          </picture>
+
+          *Generated with [Archify](https://github.com/tt-a1i/archify). [Open the interactive diagram locally](https://raw.githubusercontent.com/RaulMermans/Reeprov/main/docs/architecture/generated/architecture.html) (download HTML) · [Editable architecture definition](docs/architecture/architecture.archify.json).*"""
+          s, count = re.subn(pattern, lambda m: m.group(1) + replacement, s, count=1)
+          assert count == 1, "Expected Architecture Mermaid section not found"
+          p.write_text(s)
+          PY
+          git add README.md docs/architecture/architecture.archify.json docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html scripts/generate_archify_docs.sh
+          git diff --cached --stat
+      - name: Publish to main without force
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: publish verified native Archify architecture"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
