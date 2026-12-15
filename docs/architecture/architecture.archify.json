@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "REEPROV — Evidence and Verification Architecture",
+    "subtitle": "Capture what happened. Reproduce what matters. Verify what changed.",
+    "output": "docs/architecture/generated/architecture.html",
+    "quality_profile": "standard",
+    "visual_preset": "blueprint",
+    "repository": {
+      "url": "https://github.com/RaulMermans/Reeprov.git",
+      "revision": "911614a9510d4e2b0cd6f5591f60d2364f32b771"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "host",
+      "type": "external",
+      "label": "Your agent",
+      "sublabel": "Model · tools · retrieval",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 157,
+          "end_line": 191
+        }
+      ]
+    },
+    {
+      "id": "capture",
+      "type": "backend",
+      "label": "Capture SDK / REST",
+      "sublabel": "TypeScript · Python · HTTP",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 143,
+          "end_line": 149
+        },
+        {
+          "path": "packages/client-typescript/README.md",
+          "line": 23,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "ingest",
+      "type": "backend",
+      "label": "Evidence ingestion",
+      "sublabel": "Run and boundary contracts",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 76,
+          "end_line": 84
+        },
+        {
+          "path": "docs/architecture/boundary-model.md",
+          "line": 7,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Canonical evidence",
+      "sublabel": "Local files / operator Postgres",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 254,
+          "end_line": 267
+        },
+        {
+          "path": "docs/architecture/offline-replay-runtime.md",
+          "line": 63,
+          "end_line": 64
+        }
+      ]
+    },
+    {
+      "id": "runner",
+      "type": "backend",
+      "label": "Host replay & fork",
+      "sublabel": "Compatible TypeScript adapter",
+      "sources": [
+        {
+          "path": "packages/client-typescript/README.md",
+          "line": 102,
+          "end_line": 109
+        },
+        {
+          "path": "docs/architecture/offline-replay-runtime.md",
+          "line": 54,
+          "end_line": 64
+        },
+        {
+          "path": "docs/architecture/fork-runtime.md",
+          "line": 138,
+          "end_line": 150
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "type": "backend",
+      "label": "Compare & evaluate",
+      "sublabel": "First divergence · assertions",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 76,
+          "end_line": 84
+        },
+        {
+          "path": "README.md",
+          "line": 88,
+          "end_line": 116
+        }
+      ]
+    },
+    {
+      "id": "gate",
+      "type": "security",
+      "label": "Regression gates",
+      "sublabel": "Comparability · pass / fail",
+      "sources": [
+        {
+          "path": "docs/architecture/regression-gates.md",
+          "line": 5,
+          "end_line": 32
+        },
+        {
+          "path": "docs/architecture/regression-gates.md",
+          "line": 89,
+          "end_line": 109
+        }
+      ]
+    },
+    {
+      "id": "studio",
+      "type": "frontend",
+      "label": "Reeprov Studio / CLI",
+      "sublabel": "Investigations · release evidence",
+      "sources": [
+        {
+          "path": "README.md",
+          "line": 76,
+          "end_line": 86
+        },
+        {
+          "path": "README.md",
+          "line": 206,
+          "end_line": 214
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "host-to-capture",
+      "from": "host",
+      "to": "capture",
+      "label": "Record boundaries"
+    },
+    {
+      "id": "capture-to-ingest",
+      "from": "capture",
+      "to": "ingest",
+      "label": "Submit evidence"
+    },
+    {
+      "id": "ingest-to-store",
+      "from": "ingest",
+      "to": "store",
+      "label": "Persist canonical runs"
+    },
+    {
+      "id": "store-to-runner",
+      "from": "store",
+      "to": "runner",
+      "label": "Recorded boundaries / checkpoint"
+    },
+    {
+      "id": "runner-to-store",
+      "from": "runner",
+      "to": "store",
+      "label": "Derived run evidence"
+    },
+    {
+      "id": "store-to-compare",
+      "from": "store",
+      "to": "compare",
+      "label": "Baseline + candidate"
+    },
+    {
+      "id": "compare-to-gate",
+      "from": "compare",
+      "to": "gate",
+      "label": "Comparable evaluation"
+    },
+    {
+      "id": "gate-to-studio",
+      "from": "gate",
+      "to": "studio",
+      "label": "Release verdict"
+    },
+    {
+      "id": "store-to-studio",
+      "from": "store",
+      "to": "studio",
+      "label": "Inspect runs"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Your runtime",
+      "items": [
+        "The SDK captures model, tool and retrieval boundaries. Host replay and fork run on your machine, not inside the Reeprov server."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Evidence and verification",
+      "items": [
+        "Original runs are immutable. Forks restore verified checkpoints and create derived evidence. Comparability must pass before regression qualification."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Replay boundary",
+      "items": [
+        "Only compatible host adapters can re-execute logic. Strict offline guards known Node APIs; it is not an OS sandbox. Python SDK and OTLP capture alone do not enable replay."
+      ]
+    }
+  ]
+}
