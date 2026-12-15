@@ -68,15 +68,16 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name reeprov-archify --dir /tmp/reeprov-archify
           cd /tmp/reeprov-archify
           sha256sum -c SHA256SUMS
-      - name: Stage documentation only
+      - name: Stage documentation and verified test configuration fix
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "911614a9510d4e2b0cd6f5591f60d2364f32b771"
           mkdir -p docs/architecture/generated
           cp /tmp/reeprov-archify/architecture-{dark,light}.svg /tmp/reeprov-archify/architecture.html docs/architecture/generated/
-          git fetch --no-tags origin d268c7ab910fe2b47370e4c24845f87f1db5a036
-          git show d268c7ab910fe2b47370e4c24845f87f1db5a036:docs/architecture/architecture.archify.json > docs/architecture/architecture.archify.json
-          git show d268c7ab910fe2b47370e4c24845f87f1db5a036:scripts/generate_archify_docs.sh > scripts/generate_archify_docs.sh
+          git fetch --no-tags origin 16b32d90a823581fdfe0b0f04f5832689c84818e
+          git show 16b32d90a823581fdfe0b0f04f5832689c84818e:docs/architecture/architecture.archify.json > docs/architecture/architecture.archify.json
+          git show 16b32d90a823581fdfe0b0f04f5832689c84818e:scripts/generate_archify_docs.sh > scripts/generate_archify_docs.sh
+          git show 16b32d90a823581fdfe0b0f04f5832689c84818e:playwright.config.ts > playwright.config.ts
           python - <<'PY'
           from pathlib import Path
           import re
@@ -94,7 +95,7 @@ jobs:
           assert count == 1, "Expected Architecture Mermaid section not found"
           p.write_text(s)
           PY
-          git add README.md docs/architecture/architecture.archify.json docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html scripts/generate_archify_docs.sh
+          git add README.md docs/architecture/architecture.archify.json docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html scripts/generate_archify_docs.sh playwright.config.ts
           git diff --cached --stat
       - name: Publish to main without force
         env:
@@ -103,6 +104,6 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "docs: publish verified native Archify architecture"
+          git commit -m "docs: publish native Archify architecture and fix test env alias"
           gh auth setup-git
           git push origin HEAD:refs/heads/main
