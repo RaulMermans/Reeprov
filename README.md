@@ -217,27 +217,13 @@ npm run reeprov -- regression check <candidate-run-id> --baseline <baseline-id>
 
 ## Architecture
 
-~~~mermaid
-flowchart TB
-    subgraph Host["Your agent / your runtime"]
-        SDK["TypeScript SDK · Python SDK · REST"]
-        ADAPTER["Optional host replay adapter"]
-    end
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture/generated/architecture-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/architecture/generated/architecture-light.svg">
+  <img src="docs/architecture/generated/architecture-light.svg" alt="Reeprov architecture: capture, canonical evidence, host-side replay and fork, evaluation, regression gates, and Studio." width="100%">
+</picture>
 
-    subgraph App["Reeprov · local or private self-hosted"]
-        API["Run and boundary contracts"]
-        DB[("Evidence store")]
-        REPLAY["Replay & fork"]
-        CHECK["Compare · evaluate · regressions"]
-        STUDIO["Studio & CLI"]
-    end
-
-    SDK --> API --> DB
-    DB --> REPLAY --> CHECK
-    ADAPTER <--> REPLAY
-    DB --> STUDIO
-    CHECK --> STUDIO
-~~~
+*Generated with [Archify](https://github.com/tt-a1i/archify). [Download the interactive HTML](https://raw.githubusercontent.com/RaulMermans/Reeprov/main/docs/architecture/generated/architecture.html) to open locally · [Editable architecture definition](docs/architecture/architecture.archify.json).*
 
 Reeprov records canonical evidence; compatible host adapters own re-execution. **Observing a trace does not recreate an entire operating environment.**
 
