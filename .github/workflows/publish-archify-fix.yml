@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/reeprov-publish
-          git diff --cached --binary 548c0077f99f28f45973e005234fb56603e8003f -- README.md docs/dogfood/iris-s19.md docs/sprints/S15.1-F-browser-acceptance.md docs/sprints/S16-universal-ingestion.md docs/testing/S19-acceptance.md docs/testing/S19-release-inventory.md docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html .github/workflows/native-archify.yml eslint.config.mjs > /tmp/reeprov-publish/verified.patch
+          git diff --cached --binary 548c0077f99f28f45973e005234fb56603e8003f -- README.md docs/dogfood/iris-s19.md docs/sprints/S15.1-F-browser-acceptance.md docs/sprints/S16-universal-ingestion.md docs/testing/S19-acceptance.md docs/testing/S19-release-inventory.md docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html .github/workflows/native-archify.yml eslint.config.mjs examples/connect/http-agent/ingest.mjs > /tmp/reeprov-publish/verified.patch
           test -s /tmp/reeprov-publish/verified.patch
           git apply --stat /tmp/reeprov-publish/verified.patch
           (cd /tmp/reeprov-publish && sha256sum verified.patch > SHA256SUMS)
