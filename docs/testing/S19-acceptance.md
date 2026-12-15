@@ -3,7 +3,7 @@
 **Verdict:** `RELEASE_CANDIDATE_PARTIALLY_QUALIFIED`
 
 Canonical start: `d6b481f5279e25adcf9d229373513f098c8d5042`  
-Worktree: `/home/raul-mermans/Desktop/Reeprov-sprint-19`  
+Worktree: `~/Desktop/Reeprov-sprint-19`  
 Branch: `sprint/19-public-beta`  
 Research stash and `research/h3-final-paper` were not touched.
 
