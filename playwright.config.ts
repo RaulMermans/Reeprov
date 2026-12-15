@@ -33,7 +33,6 @@ export default defineConfig({
           PORT: "3015",
           HOSTNAME: "127.0.0.1",
           REEPROV_STORE_DIR: playwrightStore,
-          AGENTPULSE_STORE_DIR: playwrightStore,
         },
       },
 });
