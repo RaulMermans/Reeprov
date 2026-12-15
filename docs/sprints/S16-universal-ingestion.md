@@ -2,7 +2,7 @@
 
 **Branch:** `sprint/16-universal-ingestion`  
 **Canonical start:** `097003f082c75bee48b46ed41fdecd9fe65d1a36` (`origin/main`, PR #50)  
-**Worktree:** `/home/raul-mermans/Desktop/Reeprov-sprint-16`  
+**Worktree:** `~/Desktop/Reeprov-sprint-16`  
 **Research stash:** `stash@{0}` `pre-sprint-14 preserve…` **not modified**. `/tmp/reeprov-sprint14-preserve` present. Other worktrees left intact.
 
 ## Positioning
