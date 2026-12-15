@@ -22,7 +22,7 @@ const eslintConfig = [
     // Example agents are standalone Node programs.
     files: ["examples/**/*.mjs"],
     languageOptions: {
-      globals: { process: "readonly", console: "readonly", structuredClone: "readonly" },
+      globals: { process: "readonly", console: "readonly", structuredClone: "readonly", fetch: "readonly" },
     },
   },
 ];

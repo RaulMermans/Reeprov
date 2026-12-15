@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/* global fetch */
 /** Language-independent REST ingest. No native SDK. */
 
 const url = (process.env.REEPROV_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");

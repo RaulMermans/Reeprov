@@ -1,6 +1,6 @@
 # IRIS external integration — Sprint 19 assessment
 
-Inspected `/home/raul-mermans/Desktop/IRIS` without modifying it.
+Inspected `~/Desktop/IRIS` without modifying it.
 
 ## Finding
 

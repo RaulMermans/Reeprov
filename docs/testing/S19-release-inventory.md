@@ -1,7 +1,7 @@
 # Sprint 19 initial release inventory
 
 Canonical starting SHA: `d6b481f5279e25adcf9d229373513f098c8d5042` (`origin/main`, PR #53).
-Branch / worktree: `sprint/19-public-beta` at `/home/raul-mermans/Desktop/Reeprov-sprint-19`.
+Branch / worktree: `sprint/19-public-beta` at `~/Desktop/Reeprov-sprint-19`.
 
 Classification is from tests and acceptance docs, not source presence alone.
 

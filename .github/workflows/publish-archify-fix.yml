@@ -1,0 +1,83 @@
+name: Verify and publish Reeprov architecture
+on:
+  push:
+    branches:
+      - fix/archify-readme-ci
+    paths:
+      - '.github/workflows/publish-archify-fix.yml'
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Recover successful native Archify output
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/RaulMermans/Reeprov/actions/artifacts/16912105797/zip > /tmp/reeprov-archify.zip
+          echo '6677aac891ec482ce04004fc6641564683a620c84f6446558492281d03731a20  /tmp/reeprov-archify.zip' | sha256sum -c
+          mkdir -p /tmp/reeprov-archify docs/architecture/generated
+          unzip -q /tmp/reeprov-archify.zip architecture-dark.svg architecture-light.svg architecture.html SHA256SUMS -d /tmp/reeprov-archify
+          (cd /tmp/reeprov-archify && sha256sum -c SHA256SUMS)
+          cp /tmp/reeprov-archify/architecture-{dark,light}.svg /tmp/reeprov-archify/architecture.html docs/architecture/generated/
+          git add docs/architecture/generated/architecture-{dark,light}.svg docs/architecture/generated/architecture.html
+          grep -q 'docs/architecture/generated/architecture-dark.svg' README.md
+          grep -q 'docs/architecture/generated/architecture-light.svg' README.md
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run existing full CI against final candidate
+        run: npm run ci
+      - name: Package exact verified changes
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/reeprov-publish
+          git diff --cached --binary 548c0077f99f28f45973e005234fb56603e8003f -- README.md docs/dogfood/iris-s19.md docs/sprints/S15.1-F-browser-acceptance.md docs/sprints/S16-universal-ingestion.md docs/testing/S19-acceptance.md docs/testing/S19-release-inventory.md docs/architecture/generated/architecture-dark.svg docs/architecture/generated/architecture-light.svg docs/architecture/generated/architecture.html .github/workflows/native-archify.yml eslint.config.mjs examples/connect/http-agent/ingest.mjs > /tmp/reeprov-publish/verified.patch
+          test -s /tmp/reeprov-publish/verified.patch
+          git apply --stat /tmp/reeprov-publish/verified.patch
+          (cd /tmp/reeprov-publish && sha256sum verified.patch > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-reeprov-patch
+          path: /tmp/reeprov-publish/
+          if-no-files-found: error
+  publish:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Apply exact CI-verified patch to unchanged main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "548c0077f99f28f45973e005234fb56603e8003f"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-reeprov-patch --dir /tmp/reeprov-publish
+          (cd /tmp/reeprov-publish && sha256sum -c SHA256SUMS)
+          git apply --check --index /tmp/reeprov-publish/verified.patch
+          git apply --index /tmp/reeprov-publish/verified.patch
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: publish native Archify diagrams and fix private-path audit"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
