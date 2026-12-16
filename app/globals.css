@@ -137,9 +137,19 @@ a {
 }
 
 .os-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.14em;
+}
+
+.os-brand-icon {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .os-context {

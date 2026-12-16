@@ -171,8 +171,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#f7f8fb] px-4">
         <div className="mb-8 text-center">
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-950">Reeprov</span>
+          <div className="flex flex-col items-center justify-center gap-2">
+            <img src="/reeprov-logo.png" alt="Reeprov" className="h-9 w-auto" />
             <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700">
               {operatingMode === "self_hosted" ? "Private Self-Hosted" : "Protected"}
             </span>

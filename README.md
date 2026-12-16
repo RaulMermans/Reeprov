@@ -1,8 +1,6 @@
 <div align="center">
 
-  <img src="docs/assets/reeprov-hero.svg" alt="Reeprov — capture, replay, compare and verify agent executions; conceptual run comparison illustration" width="100%" />
-
-  <h1>REEPROV</h1>
+  <img src="docs/assets/reeprov-logo.png" alt="REEPROV" width="460" />
 
   **Any agent. One debugging workspace.**
 
@@ -301,6 +299,8 @@ The standard CI pipeline runs without requiring live calls to external model pro
 <div align="center">
 
 ---
+
+<img src="docs/assets/reeprov-icon.png" alt="Reeprov" width="32" />
 
 <sub>REEPROV &nbsp; / &nbsp; CAPTURE WHAT HAPPENED. REPRODUCE WHAT MATTERS. VERIFY WHAT CHANGED.</sub>
 

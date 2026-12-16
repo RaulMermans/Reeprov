@@ -30,7 +30,8 @@ export function OsTopBar({
           ☰
         </button>
         <Link href="/dashboard" className="os-brand">
-          REEPROV
+          <img src="/reeprov-icon.png" alt="" width={18} height={18} className="os-brand-icon" />
+          <span>REEPROV</span>
         </Link>
         <span className="os-context">{contextLabel}</span>
         <nav className="os-crumbs" aria-label="Breadcrumb">
