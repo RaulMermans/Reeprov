@@ -10,6 +10,8 @@ import { ProjectStore } from "@/lib/projects/projectStore";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
 import { detectArtifactFormat, normalizeArtifact, validateArtifact } from "@/lib/ingest/adapters/artifact";
 import { persistNormalizedResult } from "@/lib/ingest/persist";
+import { isMoodyBluesPayload } from "@/lib/integrations/moody-blues/contract";
+import { ingestProxyEvidence } from "@/lib/integrations/moody-blues/ingest";
 
 export async function POST(request: Request) {
   try {
@@ -36,6 +38,12 @@ export async function POST(request: Request) {
       payload = JSON.parse(raw) as unknown;
     } catch {
       throw invalidRequest("Malformed JSON.");
+    }
+
+    if (isMoodyBluesPayload(payload)) {
+      const owner = await ProjectStore.getProject(projectId);
+      const { status, receipt } = await ingestProxyEvidence(payload, projectId, owner?.name ?? projectId);
+      return NextResponse.json(receipt, { status });
     }
 
     const format = detectArtifactFormat(payload);

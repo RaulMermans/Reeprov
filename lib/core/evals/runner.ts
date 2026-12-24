@@ -23,7 +23,7 @@ import {
 } from "../contracts/evalDefinitions";
 import type { EvalResult } from "../contracts/evals";
 import type { RunComparison } from "../contracts/comparison";
-import { getEvaluatorAdapterForGraderType } from "./graders";
+import { getEvaluatorAdapterForGraderType, resolveEvaluatorAdapter } from "./graders";
 import { enrichRunArtifactWithEvals } from "./enrichment";
 import { saveEvaluationRun } from "./persistence";
 
@@ -57,8 +57,9 @@ export async function evaluateRun(
   let totalGraderCostUsd = 0;
 
   for (const def of suite.definitions) {
-    const adapter = getEvaluatorAdapterForGraderType(def.grader_type);
+    let adapter = getEvaluatorAdapterForGraderType(def.grader_type);
     try {
+      adapter = resolveEvaluatorAdapter(def);
       const evalRes = await adapter.evaluate({
         artifact,
         definition: def,

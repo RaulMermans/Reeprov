@@ -87,3 +87,11 @@ Provides a minimal, structured surface to record manual human reviews:
 - `decision`: `APPROVE`, `REJECT`, or `NEEDS_CHANGES`.
 - `score`: Human confidence or rating score.
 - `notes`: Justification and observations.
+
+---
+
+## 5. Ingested Verdict (`MoodyBluesProxyOracleAdapter`)
+
+Reads the verdict of an ingested [Moody Blues proxy evidence bundle](../integrations/moody-blues-mcp-proxy.md). It grades nothing itself. `INCONCLUSIVE`, an unreadable verdict and a run without one are `MISSING_EVIDENCE`, never a pass.
+
+A definition selects an adapter by id with `grader_config: { "evaluator_id": "moody_blues_proxy_oracle" }`. Without it, the default adapter of its `grader_type` runs. An unknown id is an `EVALUATOR_ERROR`.

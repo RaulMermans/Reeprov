@@ -8,9 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Moody Blues MCP proxy evidence: `POST /api/v1/traces` and `/api/ingest/import` accept `moody_blues.proxy_evidence.v1` bundles, the `moody_blues_proxy_oracle` evaluator reads their verdict, and the release gate enforces it (VIOLATION fails, INCONCLUSIVE needs review). `GET /api/integrations/{id}/blueprint?format=moody-blues-manifest` drafts a Moody Blues manifest. See `docs/integrations/moody-blues-mcp-proxy.md`.
+- An eval definition can name its evaluator with `grader_config.evaluator_id`.
 - Sprint 19 public-beta qualification branch: mandatory host experiment correlation, verification fingerprints and scope limitations, official Node OTLP/HTTP exporter example and test.
 
 ### Fixed
+- The run page counts failed tool calls as tool calls.
 - Demo investigation comparison now uses the failure run as baseline so seed references resolve.
 
 ### Added

@@ -48,7 +48,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Python Client SDK (`reeprov-client`)](../packages/client-python/README.md) — Official pure-stdlib Python SDK.
 - [REST Ingest API](../examples/integrations/rest/README.md) — Direct HTTP endpoints for custom runtimes.
 - [Framework Integration Strategy](integrations/frameworks.md) — Adapter status and community contracts.
-- [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md)
+- [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md) · [Moody Blues MCP proxy](integrations/moody-blues-mcp-proxy.md)
 
 ## 5. Architecture Specifications
 - [System Architecture](ARCHITECTURE.md) — Core component overview and data flows.
