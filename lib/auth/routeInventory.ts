@@ -121,7 +121,7 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     isWrite: true,
     projectScope: "required",
     sensitivePayload: true,
-    description: "OTLP/HTTP trace export. Project from scoped ingest key or x-reeprov-project-id; resource attributes are not trusted.",
+    description: "OTLP/HTTP trace export. Project from scoped ingest key or x-reeprov-project-id; resource attributes are not trusted. Also accepts Moody Blues proxy evidence bundles.",
   },
   {
     pathPattern: "/api/ingest/import",
@@ -130,7 +130,7 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     isWrite: true,
     projectScope: "required",
     sensitivePayload: true,
-    description: "Validated offline execution artifact import. JSON only; never executes imported content.",
+    description: "Validated offline execution artifact import. JSON only; never executes imported content. Also accepts Moody Blues proxy evidence bundles.",
   },
 
   // Projects Management
@@ -713,7 +713,7 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     isWrite: false,
     projectScope: "none",
     sensitivePayload: false,
-    description: "Generate integration blueprint for SDK.",
+    description: "Generate integration blueprint for SDK, or a draft Moody Blues manifest.",
   },
   {
     pathPattern: "/api/integrations/[integrationId]/test-event",

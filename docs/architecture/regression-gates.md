@@ -117,3 +117,7 @@ npx tsx scripts/pulse-cli.ts regression-check \
   --policy <policy_id> \
   --output ./regression-gate-result.json
 ```
+
+### 5. Ingested Moody Blues Verdicts
+
+A candidate made from a [proxy evidence bundle](../integrations/moody-blues-mcp-proxy.md) is held to its verdict, whether or not the suite asks for it: `VIOLATION` is `FAIL` (exit 1), `INCONCLUSIVE` is `INCONCLUSIVE` with "Review required" (exit 2), and `PASS` adds its warnings as notes.

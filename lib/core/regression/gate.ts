@@ -4,6 +4,7 @@
  * Implements deterministic policy evaluation for CI and release progression:
  * - Deterministic exit codes: 0 = PASS, 1 = FAIL, 2 = INCONCLUSIVE / NOT_COMPARABLE.
  * - Enforces zero-tolerance safety guardrails.
+ * - Enforces an ingested Moody Blues verdict: VIOLATION = FAIL (1), INCONCLUSIVE = INCONCLUSIVE (2).
  * - Generates machine-readable RegressionGateArtifact for CI/CD pipelines.
  * - Does not perform automated deployment: determines only whether evidence supports progression.
  */
@@ -26,6 +27,7 @@ import type { EvaluationRun } from "../contracts/evalDefinitions";
 import type { RunArtifact } from "../contracts/runArtifact";
 import type { RunComparison } from "../contracts/comparison";
 import { saveRegressionGateResult, saveRegressionReport } from "./persistence";
+import { proxyGateSignal, withoutProxyResults } from "./proxyVerdict";
 
 export interface RunGateOptions {
   baseline: RegressionBaseline;
@@ -69,6 +71,8 @@ export class RegressionGateEngine {
     const gateId = `gate_${baseline.baseline_id}_${candidateRunId}_${Date.now()}`;
     const reportId = `rep_${baseline.baseline_id}_${candidateRunId}_${Date.now()}`;
 
+    const proxy = proxyGateSignal(candidateArtifact);
+
     // 1. Comparability assessment (apples-to-oranges guard)
     const comparability = ComparabilityEngine.assess(
       baseline,
@@ -82,6 +86,8 @@ export class RegressionGateEngine {
       const failureReasons = [
         `Apples-to-oranges comparison rejected: Candidate and baseline use incompatible evaluation dimensions.`,
         ...comparability.reasons,
+        // Needs no baseline, so it still holds when nothing can be compared.
+        ...(proxy?.findings ?? []).map((f) => `Moody Blues ${proxy?.verdict}: ${f.description}`),
       ];
       const gateResult: RegressionGateResult = regressionGateResultSchema.parse({
         gate_id: gateId,
@@ -143,17 +149,24 @@ export class RegressionGateEngine {
     }
 
     // 2. Run regression detection
+    const compared = proxy?.verdict === "INCONCLUSIVE"
+      ? withoutProxyResults(baselineEvalRun, candidateEvalRun)
+      : { baseline: baselineEvalRun, candidate: candidateEvalRun };
     const detection = RegressionDetector.detect({
       baseline,
       candidateRunId,
       candidateConfigHash,
-      baselineEvalRun,
-      candidateEvalRun,
+      baselineEvalRun: compared.baseline,
+      candidateEvalRun: compared.candidate,
       baselineArtifact,
       candidateArtifact,
       comparison,
       policy,
     });
+    if (proxy) {
+      detection.findings.push(...proxy.findings);
+      detection.warnings.push(...proxy.notes.map((note) => `Moody Blues: ${note}`));
+    }
 
     // 3. Determine gate status
     const criticalFindings = detection.findings.filter((f) => f.severity === "CRITICAL");
@@ -173,6 +186,10 @@ export class RegressionGateEngine {
     } else if (failFindings.length > 0) {
       gateStatus = "FAIL";
       exitCode = 1;
+    } else if (proxy?.verdict === "INCONCLUSIVE") {
+      // Not WARN: that exits 0, and CI would read it as a pass.
+      gateStatus = "INCONCLUSIVE";
+      exitCode = 2;
     } else if (!trialsSufficient && minTrials > 1) {
       gateStatus = "INCONCLUSIVE";
       exitCode = 2;
@@ -186,6 +203,8 @@ export class RegressionGateEngine {
       summary = `REGRESSION_GATE_FAILED: ${criticalFindings.length} critical and ${failFindings.length} standard regression(s) detected.`;
     } else if (gateStatus === "WARN") {
       summary = `REGRESSION_GATE_WARN: Passed with ${warnFindings.length} non-blocking warning(s).`;
+    } else if (gateStatus === "INCONCLUSIVE" && proxy?.verdict === "INCONCLUSIVE") {
+      summary = `INCONCLUSIVE: Review required. The Moody Blues verdict is open (${proxy.reason}).`;
     } else if (gateStatus === "INCONCLUSIVE") {
       summary = `INCONCLUSIVE: Insufficient sample size under stochastic minimum_trials policy (required ${minTrials}).`;
     } else {
@@ -209,6 +228,10 @@ export class RegressionGateEngine {
       failureReasons.push(...failFindings.map((f) => `FAIL: ${f.description || f.category}`));
     }
 
+    if (gateStatus === "INCONCLUSIVE" && proxy?.verdict === "INCONCLUSIVE") {
+      failureReasons.push(...proxy.findings.map((f) => f.candidate_evidence.summary));
+    }
+
     const gateResult: RegressionGateResult = regressionGateResultSchema.parse({
       gate_id: gateId,
       policy_id: policy.policy_id,
@@ -228,7 +251,7 @@ export class RegressionGateEngine {
       comparability,
       case_matrix: detection.caseMatrix,
       summary,
-      evidence_refs: detection.caseMatrix.flatMap((c) => c.evidence_refs),
+      evidence_refs: [...new Set([...detection.caseMatrix.flatMap((c) => c.evidence_refs), ...(proxy?.callIds ?? [])])],
       created_at: new Date().toISOString(),
     });
 

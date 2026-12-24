@@ -287,7 +287,7 @@ export default function RunDetailPage() {
       (canonicalArtifact?.boundaries ?? []).filter((b) => b.boundary_type === "model_call").length,
     ),
     tool_calls_count: Math.max(
-      traceEvents.filter((e) => e.event_type === "tool_call_completed").length,
+      traceEvents.filter((e) => e.event_type === "tool_call_completed" || e.event_type === "tool_call_failed").length,
       (canonicalArtifact?.boundaries ?? []).filter((b) => b.boundary_type === "tool_call").length,
     ),
     evals_passed: evalResults.filter((result) => result.passed).length,

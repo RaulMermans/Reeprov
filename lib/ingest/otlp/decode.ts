@@ -37,6 +37,20 @@ function boundedDecompress(body: Uint8Array, encoding: string | null): Uint8Arra
   }
 }
 
+/** The JSON value of a body in a supported encoding, or undefined. Never throws. */
+export function peekJsonBody(input: {
+  body: Uint8Array;
+  contentType: string | null;
+  contentEncoding: string | null;
+}): unknown {
+  if (detectOtlpEncoding(input.contentType) !== "json") return undefined;
+  try {
+    return JSON.parse(new TextDecoder().decode(boundedDecompress(input.body, input.contentEncoding))) as unknown;
+  } catch {
+    return undefined; // the OTLP decoder reports it
+  }
+}
+
 export function decodeOtlpRequest(input: {
   body: Uint8Array;
   contentType: string | null;

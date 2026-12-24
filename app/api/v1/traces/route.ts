@@ -4,6 +4,7 @@
  * Standard exporter URL: {origin}/v1/traces (rewritten) or {origin}/api/v1/traces.
  * Supported: OTLP/HTTP JSON and protobuf, gzip/deflate.
  * Not supported: OTLP/gRPC, metrics, logs.
+ * Also accepts a JSON `moody_blues.proxy_evidence.v1` bundle: docs/integrations/moody-blues-mcp-proxy.md
  *
  * Auth: x-reeprov-key or Authorization: Bearer <ingest key>
  * Project: scoped ingest key, else x-reeprov-project-id. Resource attributes are not trusted.
@@ -13,9 +14,11 @@ import { NextResponse } from "next/server";
 import { ApiError, apiErrorResponse } from "@/lib/api/errors";
 import { requireIngestAuth } from "@/lib/db/getStores";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
-import { decodeOtlpRequest } from "@/lib/ingest/otlp/decode";
+import { decodeOtlpRequest, peekJsonBody } from "@/lib/ingest/otlp/decode";
 import { mapSpansToBatch } from "@/lib/ingest/otlp/mapSpans";
 import { persistNormalizedBatch } from "@/lib/ingest/persist";
+import { isMoodyBluesPayload } from "@/lib/integrations/moody-blues/contract";
+import { ingestProxyEvidence } from "@/lib/integrations/moody-blues/ingest";
 import { ProjectStore } from "@/lib/projects/projectStore";
 
 function projectFromRequest(
@@ -45,6 +48,17 @@ export async function POST(request: Request) {
     const body = new Uint8Array(await request.arrayBuffer());
     if (body.byteLength > INGEST_LIMITS.maxCompressedBytes) {
       return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
+    }
+
+    const json = peekJsonBody({
+      body,
+      contentType: request.headers.get("content-type"),
+      contentEncoding: request.headers.get("content-encoding"),
+    });
+    if (isMoodyBluesPayload(json)) {
+      const owner = await ProjectStore.getProject(projectId);
+      const { status, receipt } = await ingestProxyEvidence(json, projectId, owner?.name ?? projectId);
+      return NextResponse.json(receipt, { status });
     }
 
     let decoded;
