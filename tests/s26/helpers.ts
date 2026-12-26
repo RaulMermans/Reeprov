@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { _resetContentStore } from "@/lib/core/capture/contentStore";
 import { saveCanonicalRun } from "@/lib/core/capture/persistence";
 import { runArtifactSchema, type RunArtifact } from "@/lib/core/contracts/runArtifact";
 import { evalSuiteSchema, type EvalSuite } from "@/lib/core/contracts/evalDefinitions";
@@ -13,6 +14,8 @@ const AT = "2026-01-01T00:00:00.000Z";
 
 /** Points every store at a fresh directory and returns its cleanup. */
 export async function useTempStore(): Promise<{ dir: string; cleanup: () => Promise<void> }> {
+  // Other test files install an in-memory content store, and modules are shared.
+  _resetContentStore();
   const dir = await mkdtemp(join(tmpdir(), "s26-"));
   for (const key of ["REEPROV_STORE_DIR", "REEPROV_HOME", "AGENTPULSE_STORE_DIR", "AGENTPULSE_HOME"]) process.env[key] = dir;
   process.env["REEPROV_ACCESS_KEY"] = ACCESS_KEY;
