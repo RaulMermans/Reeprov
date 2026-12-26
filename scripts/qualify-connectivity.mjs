@@ -628,7 +628,7 @@ async function main() {
       await body();
     } catch (error) {
       failures.push(subject.id);
-      subject.checks.push({ check: "failed", result: "fail", detail: String(error.stack ?? error).slice(0, 4000) });
+      subject.checks.push({ check: "failed", result: "fail", detail: [error.stack ?? error, error.cause && `Cause: ${error.cause.code ?? ""} ${error.cause.stack ?? error.cause}`].filter(Boolean).join("\n").slice(0, 4000) });
     }
   };
   // Two at a time: installs and agents share the machine with the server.

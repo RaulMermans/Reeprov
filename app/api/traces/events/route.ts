@@ -32,7 +32,7 @@ import { PersistenceError, mustStore, storingRun, writableRun } from "@/lib/inge
 import { faultPoint } from "@/lib/storage/faultPoint";
 import { withoutNulls } from "@/lib/ingest/withoutNulls";
 import { traceEventSchema } from "@/lib/proof-layer/schemas";
-import type { TraceEvent } from "@/lib/proof-layer/schemas";
+import type { EvalResult, TraceEvent } from "@/lib/proof-layer/schemas";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { DEFAULT_CAPTURE_POLICY } from "@/lib/core/capture/policy";
 import { tryBuildEvalResultFromTraceEvent } from "@/lib/proof-layer/evalFromTrace";
@@ -190,7 +190,9 @@ async function storeEvents(
       const canonical = await getCanonicalRun(runId);
       const policy = capturePolicyForRun(canonical);
       const known = new Map(run.traceEvents.map((event) => [event.event_id, event]));
-      let changed = false;
+      const knownEvals = new Set(run.evalResults.map((e) => e.eval_id));
+      // Written once for the request: a write for each event would make a large batch quadratic.
+      const added: { events: TraceEvent[]; evalResults: EvalResult[] } = { events: [], evalResults: [] };
       for (const { index, parsed } of records) {
         const warnings: string[] = [];
         // Build eval evidence from the verdict-bearing metadata before content
@@ -206,14 +208,14 @@ async function storeEvents(
           continue;
         }
         if (!prior) {
-          mustStore(await store.appendTraceEvent(runId, event));
+          added.events.push(event);
           known.set(event.event_id, event);
-          changed = true;
         }
         // Also for a duplicate, which repairs an eval that an earlier release lost.
         if (evalResult) {
-          const { appended } = mustStore(await store.appendEvalResult(runId, evalResult));
-          changed ||= appended;
+          const appended = !knownEvals.has(evalResult.eval_id);
+          if (appended) added.evalResults.push(evalResult);
+          knownEvals.add(evalResult.eval_id);
           if (!prior && !appended) {
             warnings.push(`EVAL_ID_ALREADY_RECORDED: "${evalResult.eval_id}" already has a result in this run; the first result is kept.`);
           }
@@ -231,7 +233,8 @@ async function storeEvents(
         results.push({ index, event_id: event.event_id, status: prior ? "DUPLICATE" : "ACCEPTED", warnings: warnings.length > 0 ? warnings : undefined });
       }
 
-      if (changed) {
+      if (added.events.length + added.evalResults.length > 0) {
+        mustStore(await store.appendEvidence(runId, added));
         const saved = (await store.getRun(runId))!;
         await saveCanonicalRun(refreshCanonicalFromLegacy(canonical, saved));
       }

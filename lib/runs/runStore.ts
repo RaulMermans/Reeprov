@@ -91,6 +91,15 @@ export function terminalStatus(status: RunRecord["status"] | undefined): RunReco
   return status === "failed" || status === "degraded" ? status : "completed";
 }
 
+function addNew<T>(list: T[], items: T[], idOf: (item: T) => string): void {
+  const known = new Set(list.map(idOf));
+  for (const item of items) {
+    if (known.has(idOf(item))) continue;
+    known.add(idOf(item));
+    list.push(item);
+  }
+}
+
 // ── File-backed implementation ────────────────────────────────────────────────
 
 export const fileRunStore: RunStore = {
@@ -121,24 +130,21 @@ export const fileRunStore: RunStore = {
     });
   },
 
-  async appendTraceEvent(runId: string, event: TraceEvent): Promise<AppendResult> {
+  appendTraceEvent: (runId, event) => fileRunStore.appendEvidence(runId, { events: [event] }),
+
+  async appendEvidence(runId, { events, evalResults = [] }): Promise<AppendResult> {
     return lockedOr(runId, (warning) => ({ appended: false, run_id: runId, warning }), async () => {
       try {
         const saved = await readSavedRun(runId);
         if (!saved) {
           return { appended: false, run_id: runId, warning: `Run ${runId} not found.` };
         }
-
-        // Idempotency: skip duplicate event_ids.
-        const exists = saved.traceEvents.some((e) => e.event_id === event.event_id);
-        if (!exists) {
-          saved.traceEvents.push(event);
-        }
-
+        const before = saved.traceEvents.length + saved.evalResults.length;
+        addNew(saved.traceEvents, events, (e) => e.event_id);
+        addNew(saved.evalResults, evalResults, (e) => e.eval_id);
         saved.updatedAt = new Date().toISOString();
         await writeSavedRun(saved);
-
-        return { appended: !exists, run_id: runId };
+        return { appended: saved.traceEvents.length + saved.evalResults.length > before, run_id: runId };
       } catch (err) {
         const warning = err instanceof Error ? err.message : "Unknown persistence error";
         return { appended: false, run_id: runId, warning };
@@ -171,30 +177,7 @@ export const fileRunStore: RunStore = {
     });
   },
 
-  async appendEvalResult(runId: string, evalResult: EvalResult): Promise<AppendResult> {
-    return lockedOr(runId, (warning) => ({ appended: false, run_id: runId, warning }), async () => {
-      try {
-        const saved = await readSavedRun(runId);
-        if (!saved) {
-          return { appended: false, run_id: runId, warning: `Run ${runId} not found.` };
-        }
-
-        // Idempotency: skip duplicate eval_ids.
-        const exists = saved.evalResults.some((e) => e.eval_id === evalResult.eval_id);
-        if (!exists) {
-          saved.evalResults.push(evalResult);
-        }
-
-        saved.updatedAt = new Date().toISOString();
-        await writeSavedRun(saved);
-
-        return { appended: !exists, run_id: runId };
-      } catch (err) {
-        const warning = err instanceof Error ? err.message : "Unknown persistence error";
-        return { appended: false, run_id: runId, warning };
-      }
-    });
-  },
+  appendEvalResult: (runId, evalResult) => fileRunStore.appendEvidence(runId, { events: [], evalResults: [evalResult] }),
 
   async completeRun(runId: string, patch: Partial<RunRecord>): Promise<boolean> {
     return lockedOr(runId, () => false, async () => {

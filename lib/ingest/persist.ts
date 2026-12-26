@@ -104,6 +104,8 @@ export async function persistNormalizedResult(
     }
 
     const policy = capturePolicyForRun(await getCanonicalRun(result.runId));
+    const known = new Map((existing?.traceEvents ?? []).map((e) => [e.event_id, e]));
+    const added: TraceEvent[] = [];
     for (const raw of result.events) {
       const parsed = traceEventSchema.safeParse({ ...raw, run_id: result.runId });
       if (!parsed.success) {
@@ -111,19 +113,18 @@ export async function persistNormalizedResult(
         continue;
       }
       const event: TraceEvent = applyPolicyToTraceEvent(parsed.data, policy);
-      const appended = mustStore(await store.appendTraceEvent(result.runId, event));
-      if (appended.appended) {
+      const prior = known.get(event.event_id);
+      if (!prior) {
+        known.set(event.event_id, event);
+        added.push(event);
         accepted += 1;
-        continue;
-      }
-      existing = await store.getRun(result.runId);
-      const prior = existing?.traceEvents.find((e) => e.event_id === event.event_id);
-      if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
+      } else if (eventFingerprint(prior) !== eventFingerprint(event)) {
         conflicts.push({ event_id: event.event_id, reason: "conflicting_duplicate" });
       } else {
         duplicates += 1;
       }
     }
+    if (added.length > 0) mustStore(await store.appendEvidence(result.runId, { events: added }));
 
     let saved = await store.getRun(result.runId);
     if (saved) {

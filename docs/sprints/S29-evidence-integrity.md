@@ -44,6 +44,7 @@ Each has a regression test in `tests/s29` or a scenario in the campaigns.
 | Retrying a checkpoint after the run had ended was refused | Same |
 | Two servers created a project twice for its first event | Duplicate projects |
 | On PostgreSQL, a fractional duration failed, project lists were cut before filtering, and diagnostics without a project grew without limit | Different behaviour from files |
+| Storing a batch rewrote the run for each event; made worse during this sprint, then found by hosted CI | 1,000 spans blocked the server for nine seconds and idle connections were dropped; now 0.7 seconds in total |
 | Reports and workflows were written in several steps | Half a record after a crash |
 
 ## Architecture

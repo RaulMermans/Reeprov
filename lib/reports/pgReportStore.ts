@@ -119,7 +119,7 @@ export const pgReportStore: ReportStore = {
              generated_at, saved_at, finding_counts, detected_counts
       FROM ap_reports
       WHERE TRUE ${filters?.projectId ? sql`AND project_id = ${filters.projectId}` : sql``}
-      ORDER BY saved_at DESC
+      ORDER BY saved_at DESC, report_id DESC
       ${filters?.limit && filters.limit > 0 ? sql`LIMIT ${filters.limit}` : sql``}
     `;
     return rows.map((r) => rowToSummary(r as Record<string, unknown>));

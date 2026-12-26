@@ -1,12 +1,14 @@
 /** One contract, two stores: the same calls must answer the same on files and on PostgreSQL (debt D3). */
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as postEvents } from "@/app/api/traces/events/route";
+import { POST as postSpans } from "@/app/api/v1/traces/route";
 import { getDiagnosticStore, getIntegrationStore, getReportStore, getRunStore, getWorkflowStore } from "@/lib/db/getStores";
 import { MAX_DIAGNOSTICS_PER_PROJECT } from "@/lib/diagnostics/diagnosticTypes";
 import type { RunRecord } from "@/lib/proof-layer/schemas";
 import type { ScanReport } from "@/lib/scanner/types";
 import type { InProcessReeprov } from "../s13/inProcessReeprov";
-import { backends, startBackend, stopBackend, unavailable, unique } from "./helpers";
+import { backends, newProject, request, startBackend, stopBackend, unavailable, unique } from "./helpers";
 
 const AT = "2026-01-01T00:00:00.000Z";
 const template = JSON.parse(readFileSync("tests/fixtures/reports/report-with-version.json", "utf8")) as ScanReport;
@@ -48,6 +50,38 @@ describe.each(backends)("store contracts on %s", (_name, postgres) => {
     expect(await store.getRun(first.run_id)).toBeNull();
   });
 
+  // One write for each event made a request of 1,000 spans block the server for nine seconds.
+  only("a batch is stored in one write, however many events it has", async () => {
+    const project = await newProject();
+    const store = getRunStore();
+    const [batch, single] = [vi.spyOn(store, "appendEvidence"), vi.spyOn(store, "appendTraceEvent")];
+    try {
+      const spans = Array.from({ length: 60 }, (_, i) => ({
+        traceId: "ab".repeat(16), spanId: String(i + 1).padStart(16, "0"), name: `span-${i}`, kind: 1,
+        startTimeUnixNano: "1767225600000000000", endTimeUnixNano: "1767225600500000000", attributes: [], status: { code: 1 },
+      }));
+      const otlp = await postSpans(request("/api/v1/traces", project.ingestKey, { resourceSpans: [{ resource: { attributes: [] }, scopeSpans: [{ scope: { name: "x" }, spans }] }] }));
+      expect(otlp.status).toBe(200);
+      expect([batch.mock.calls.length, single.mock.calls.length]).toEqual([1, 0]);
+
+      const target = run(project.id);
+      await store.createRun(target);
+      batch.mockClear();
+      const events = Array.from({ length: 60 }, (_, i) => ({
+        event_id: `e${i}`, run_id: target.run_id, workflow_id: "w", event_type: "eval_completed", timestamp: AT, status: "completed",
+        metadata: { eval_id: `v${i % 30}`, eval_name: "check", passed: true },
+      }));
+      const answer = await (await postEvents(request("/api/traces/events", project.ingestKey, { events: [...events, events[0]] }))).json();
+      expect(answer).toMatchObject({ accepted: 60, duplicates: 1, rejected: 0 });
+      expect([batch.mock.calls.length, single.mock.calls.length]).toEqual([1, 0]);
+      const saved = (await store.getRun(target.run_id))!;
+      expect([saved.traceEvents.length, saved.evalResults.length]).toEqual([60, 30]);
+    } finally {
+      batch.mockRestore();
+      single.mockRestore();
+    }
+  });
+
   only("projects: filters, more than one page of them, and no second one from a race", async () => {
     const store = getIntegrationStore();
     const mine = unique("integration");
@@ -67,7 +101,11 @@ describe.each(backends)("store contracts on %s", (_name, postgres) => {
     const store = getReportStore();
     const projectId = unique("proj");
     const ids = Array.from({ length: 55 }, (_, i) => `rpt_${projectId}_${i}`);
-    for (const reportId of ids) expect(await store.saveReport({ ...template, reportId, scanId: reportId, projectId })).toMatchObject({ saved: true });
+    for (const reportId of ids) {
+      // Times have millisecond resolution: the last report has to be later than the others, not only after them.
+      if (reportId === ids.at(-1)) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(await store.saveReport({ ...template, reportId, scanId: reportId, projectId })).toMatchObject({ saved: true });
+    }
     const listed = (await store.listReports({ projectId })).map((r) => r.reportId);
     expect([...listed].sort()).toEqual([...ids].sort());
     expect(listed[0]).toBe(ids.at(-1));

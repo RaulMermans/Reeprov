@@ -345,6 +345,12 @@ export const pgRunStore: RunStore = {
   },
 
   appendTraceEvent: (runId, event) => append(runId, (sql) => insertEvent(sql, runId, event)),
+  appendEvidence: (runId, { events, evalResults = [] }) => append(runId, async (sql) => {
+    let appended = false;
+    for (const event of events) appended = (await insertEvent(sql, runId, event)) || appended;
+    for (const evalResult of evalResults) appended = (await insertEval(sql, runId, evalResult)) || appended;
+    return appended;
+  }),
   appendToolCallRecord: (runId, toolCall) => append(runId, (sql) => insertToolCall(sql, runId, toolCall)),
   appendEvalResult: (runId, evalResult) => append(runId, (sql) => insertEval(sql, runId, evalResult)),
 

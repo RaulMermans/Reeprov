@@ -76,6 +76,8 @@ export interface AppendResult {
 export interface RunStore {
   createRun(runRecord: RunRecord): Promise<SaveRunResult>;
   appendTraceEvent(runId: string, event: TraceEvent): Promise<AppendResult>;
+  /** Many at once, in one write. `appended` says whether any was new; ids that the run already has are skipped. */
+  appendEvidence(runId: string, evidence: { events: TraceEvent[]; evalResults?: EvalResult[] }): Promise<AppendResult>;
   appendToolCallRecord(runId: string, toolCall: ToolCallRecord): Promise<AppendResult>;
   appendEvalResult(runId: string, evalResult: EvalResult): Promise<AppendResult>;
   completeRun(runId: string, patch: Partial<RunRecord>): Promise<boolean>;
