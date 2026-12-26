@@ -6,7 +6,7 @@ Reeprov is local-first debugging and reproducibility infrastructure for AI agent
 
 ## Current Phase
 
-V1 foundation: Sprint 26 (architecture consolidation) is done and Sprint 27 is next. `docs/ROADMAP.md` is the only roadmap, `docs/capabilities.json` the only statement of maturity (then run `npm run docs:capabilities`), `docs/architecture/architecture-map.md` says who owns what. SwarmGuard detection is not implemented. Real product LLM auditor calls remain feature-flagged and disabled by default. Telemetry is not replay. Investigations reference evidence; they do not copy payloads. Verification status is server-derived. A Moody Blues verdict is asserted, never authoritative.
+V1 foundation: Sprint 27 (connectivity qualification) is done and Sprint 28 is next. `docs/ROADMAP.md` is the only roadmap, `docs/capabilities.json` the only statement of maturity (then run `npm run docs:capabilities`), `docs/architecture/architecture-map.md` says who owns what. SwarmGuard detection is not implemented. Real product LLM auditor calls remain feature-flagged and disabled by default. Telemetry is not replay. Investigations reference evidence; they do not copy payloads. Verification status is server-derived. A Moody Blues verdict is asserted, never authoritative.
 
 ## Architecture
 

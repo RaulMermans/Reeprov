@@ -8,4 +8,4 @@ There is no second ingest API. Low-code systems POST the existing REST contract:
 
 Authenticate with `x-reeprov-key`. Retry with the same `event_id` is idempotent. Conflicting payloads with the same id are not overwritten.
 
-`examples/connect/webhook-agent/n8n-workflow.json` is an **unverified** hosted-n8n template. The HTTP contract is verified by `examples/connect/webhook-agent/ingest.mjs`.
+`examples/connect/webhook-agent/n8n-workflow.json` is a template that was **never run in n8n**. The HTTP contract is what CI verifies, including ten simultaneous deliveries of the same event.

@@ -22,9 +22,11 @@
  * record and appends it to the run.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { getRunStore, recordIngestDiagnostic, requireIngestAuth, touchIntegrationForProject } from "@/lib/db/getStores";
+import { withoutNulls } from "@/lib/ingest/withoutNulls";
 import { traceEventSchema } from "@/lib/proof-layer/schemas";
 import type { TraceEvent } from "@/lib/proof-layer/schemas";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
@@ -53,19 +55,22 @@ interface EventResult {
 }
 
 /**
- * An optional field sent as null is absent. The Python SDK published as
- * 0.1.0b1 sends every unset field that way.
+ * Accepts events as the published SDKs send them: a failure arrives as
+ * `error_message`, which the event contract keeps in metadata.
  */
-function withoutNulls(raw: unknown): unknown {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
-  return Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== null));
+function fromSdk(raw: unknown): unknown {
+  const present = withoutNulls(raw);
+  if (typeof present !== "object" || present === null || Array.isArray(present)) return raw;
+  const { error_message, ...event } = present as Record<string, unknown>;
+  if (typeof error_message !== "string") return event;
+  return { ...event, metadata: { error_message, ...(event["metadata"] as object | undefined) } };
 }
 
 export async function POST(request: Request) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/traces/events");
 
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = await readJsonObject(request);
     const rawEvents = body["events"];
 
     if (!Array.isArray(rawEvents)) {
@@ -83,7 +88,7 @@ export async function POST(request: Request) {
       results.push({ index, event_id, status: "REJECTED", code, message });
 
     for (const [index, raw] of rawEvents.entries()) {
-      const parseResult = traceEventSchema.safeParse(withoutNulls(raw));
+      const parseResult = traceEventSchema.safeParse(fromSdk(raw));
       if (!parseResult.success) {
         const eventId =
           typeof raw === "object" && raw !== null && typeof (raw as Record<string, unknown>)["event_id"] === "string"

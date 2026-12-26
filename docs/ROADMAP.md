@@ -16,7 +16,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | Sprint | Theme | For V1.0 | Depends on |
 | --- | --- | --- | --- |
 | 26 | Architecture consolidation | Done | None |
-| 27 | Universal agent connectivity qualification | Mandatory | S26 |
+| 27 | [Universal agent connectivity qualification](sprints/S27-universal-connectivity.md) | Done | S26 |
 | 28 | Replay and checkpoint engineering | Mandatory | S27 |
 | 29 | Evidence integrity and verification | Mandatory | S28 |
 | 30 | Multi-agent execution intelligence | Optional | S27, S29 |
@@ -28,22 +28,11 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 
 Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
 
-## Sprint 27: Universal agent connectivity qualification
-
-Every method that onboarding offers works from a clean install.
-
-- **Deliverables:** Framework tests in hosted CI; compatibility test for the published 0.1.0 SDKs; D10, D15, D17, D18.
-- **Not included:** New adapters.
-- **Accepted when:** Each offered method captures a run from a clean install in hosted CI, or is no longer offered.
-- **Evidence required:** CI jobs per method; registry classes raised only by them.
-- **Hardware and providers:** Package registries at install time; scripted models.
-- **Release effect:** Decides which adapters V1 names.
-
 ## Sprint 28: Replay and checkpoint engineering
 
 Replay that holds for more than one agent.
 
-- **Deliverables:** A second and third TypeScript reference agent (branching, retries, streaming); Python host replay, or a decision that V1 has none; D8, D19.
+- **Deliverables:** A second and third TypeScript reference agent (branching, retries, streaming); one boundary format for REST clients, so that captured runs are replayable whichever way they arrived; Python host replay, or a decision that V1 has none; D8, D19, D24.
 - **Not included:** OS-level sandbox; process snapshots.
 - **Accepted when:** Each agent replays with matching state, and an injected change is found at the right step.
 - **Evidence required:** Replay reports of all agents; a divergence corpus.
@@ -54,7 +43,7 @@ Replay that holds for more than one agent.
 
 Evidence that is complete, attributable and deletable.
 
-- **Deliverables:** One transaction per run; runner results signed with a registered key; recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16.
+- **Deliverables:** One transaction per run; runner results signed with a registered key; recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16, D22.
 - **Not included:** Proof that an agent's own statement is true.
 - **Accepted when:** Killing the server at any write loses no acknowledged evidence; unsigned results are labelled.
 - **Evidence required:** Crash and two-server test results.
@@ -109,7 +98,7 @@ The contract holds with the real producer.
 
 A stranger succeeds without help.
 
-- **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; D13, D21.
+- **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; D13, D21, D23, D25.
 - **Not included:** Hosted service.
 - **Accepted when:** Three people outside the project connect an agent and gate a regression from the documentation alone.
 - **Evidence required:** Their notes; install tests from the registries.

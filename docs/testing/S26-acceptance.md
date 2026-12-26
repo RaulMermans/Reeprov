@@ -44,7 +44,7 @@ On the starting commit, the script stops at host replay: payloads above 4 KB do 
 
 ## Release qualification matrix
 
-For Sprint 35 to run on the release candidate. "Now" is the state after this sprint.
+For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 27.
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |
@@ -53,13 +53,13 @@ For Sprint 35 to run on the release candidate. "Now" is the state after this spr
 | Crash at any write | No acknowledged evidence lost | Not tested (S29) |
 | Two servers, one database | Tested, or documented as unsupported | Not tested (S29) |
 | Golden lifecycle | Both stores, hosted | Hosted pass |
-| Connection methods | Each offered method from a clean install | SDKs and REST only (S27) |
+| Connection methods | Each offered method from a clean install | Hosted pass: [Sprint 27](S27-acceptance.md) |
 | Replay | Three reference agents | One (S28) |
 | Moody Blues | A pinned release, three verdicts | Fixtures only (S33) |
 | Browser | Chromium, hosted | Hosted pass |
 | Container | Built from the Dockerfile unchanged, upgraded from 0.2 on an existing volume | Hosted build and start pass; no upgrade test |
 | Backup and restore | Both stores, on the release candidate | Hosted pass, not on a release candidate |
-| Registry packages | Installed from npm and PyPI | 0.1.0 betas, by hand |
-| Operating systems | Linux and macOS | Linux |
+| Registry packages | Installed from npm and PyPI | Hosted pass for the 0.1.0 betas. The current versions are not published |
+| Operating systems | Linux and macOS | Linux; macOS for connectivity only |
 | Security review | Independent of the author | Not done |
-| Debt | Nothing marked "Blocks V1" | Twelve entries |
+| Debt | Nothing marked "Blocks V1" | Eleven entries |

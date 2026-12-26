@@ -22,7 +22,6 @@ import { fileWorkflowStore } from "@/lib/workflows/workflowStore";
 import { pgWorkflowStore } from "@/lib/workflows/pgWorkflowStore";
 import { fileDiagnosticStore } from "@/lib/diagnostics/fileDiagnosticStore";
 import { pgDiagnosticStore } from "@/lib/diagnostics/pgDiagnosticStore";
-import { IngestKeyError } from "@/lib/auth/requireIngestKey";
 import { authorizeRequest, AccessControlError, extractProvidedKey } from "@/lib/auth/accessControl";
 import { ApiError } from "@/lib/api/errors";
 import { hashIngestKey } from "@/lib/integrations/ingestKey";
@@ -175,9 +174,9 @@ export async function requireIngestAuth(
       if (err.status === 403) {
         throw new ApiError(403, err.code, err.message, true);
       }
-      throw new IngestKeyError(err.message);
+      throw new ApiError(401, "unauthorized", err.message, true);
     }
-    throw new IngestKeyError();
+    throw new ApiError(401, "unauthorized", "Missing or invalid ingest key.", true);
   }
 }
 

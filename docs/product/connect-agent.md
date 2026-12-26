@@ -15,10 +15,13 @@ Canonical onboarding lives in `components/projects/ConnectAgentWizard.tsx` and `
 See `lib/studio/connectMethods.ts` and [capabilities](../CAPABILITIES.md#connect-and-capture).
 
 - TypeScript: `npm install @reeprov/client`
-- Python: `pip install ./packages/client-python` (PyPI has only the older 0.1.0b1)
+- Python: `pip install reeprov-client`
+- Both registries have 0.1.0: capture only. Checkpoints, replay and forks need the packages in this repository
 - REST: `POST /api/runs/start` with `x-reeprov-key`
-- OTLP/HTTP traces, webhook REST, LangGraph and OpenAI Agents Python adapters: implemented in Sprint 16
-- CrewAI / Claude Agent SDK / hosted n8n: compatible in principle, unverified
+- OTLP/HTTP traces, webhook REST, offline import, and Python adapters for LangGraph and OpenAI Agents
+- CrewAI, Claude Agent SDK, n8n: no adapter, not tested, not selectable
+
+A method can be selected only when `npm run test:connectivity` covers it. That script pastes the snippet shown here into an empty directory and reads the run back from a production server.
 
 ## Credentials
 

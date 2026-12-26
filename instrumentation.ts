@@ -1,8 +1,8 @@
 /**
  * Next.js Instrumentation Hook.
  *
- * Runs once on server boot. Provides defense-in-depth logging and operating mode
- * validation without blocking server startup.
+ * Runs once on server boot. Starts recording where requests really come from,
+ * which local access depends on, and logs the operating mode.
  */
 
 import { getOperatingMode, validateHostBinding } from "./lib/auth/operatingMode";
@@ -11,21 +11,27 @@ import { getReeprovEnv } from "./lib/config/env";
 export async function register(): Promise<void> {
   // Execute only during server runtime (nodejs)
   if (process.env.NEXT_RUNTIME === "nodejs" || !process.env.NEXT_RUNTIME) {
-    const mode = getOperatingMode();
-    const host =
-      getReeprovEnv("HOST")?.trim() ||
-      (mode === "self_hosted" ? "0.0.0.0" : "127.0.0.1");
-    const port = getReeprovEnv("PORT") || process.env.PORT || "3000";
+    const { watchSocketPeers } = await import("./lib/auth/watchSocketPeers");
+    watchSocketPeers();
 
-    const bindingCheck = validateHostBinding(host, mode);
+    const mode = getOperatingMode();
+    const host = getReeprovEnv("REEPROV_HOST")?.trim();
+    const port = getReeprovEnv("REEPROV_PORT") || process.env.PORT || "3000";
+
+    if (!host && mode === "personal_local") {
+      console.warn(
+        "[Reeprov Instrumentation] WARNING: started without the Reeprov launcher, so the bound address is not known. Only connections from this machine are accepted. Use `npm start`."
+      );
+    }
+    const bindingCheck = host ? validateHostBinding(host, mode) : { valid: true, reason: undefined };
     if (!bindingCheck.valid) {
       console.warn(
-        `[Reeprov Instrumentation] WARNING: Host binding violation: ${bindingCheck.reason}`
+        `[Reeprov Instrumentation] WARNING: Host binding violation: ${bindingCheck.reason}. All local access is refused.`
       );
     }
 
     if (mode === "self_hosted") {
-      const accessKey = getReeprovEnv("ACCESS_KEY")?.trim();
+      const accessKey = getReeprovEnv("REEPROV_ACCESS_KEY")?.trim();
       if (!accessKey) {
         console.warn(
           "[Reeprov Instrumentation] WARNING: PRIVATE_SELF_HOSTED mode requires REEPROV_ACCESS_KEY, but none was detected."
@@ -38,7 +44,7 @@ export async function register(): Promise<void> {
     }
 
     console.log(
-      `[Reeprov Instrumentation] Operating mode: ${mode}, bound interface: ${host}:${port}`
+      `[Reeprov Instrumentation] Operating mode: ${mode}, bound interface: ${host ?? "unknown"}:${port}`
     );
   }
 }

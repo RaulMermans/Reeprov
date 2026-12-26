@@ -15,6 +15,7 @@
  *   artifact_refs?    string[]
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/runs/complete");
 
-    const rawBody = await request.json() as Record<string, unknown>;
+    const rawBody = await readJsonObject(request);
     const body = sanitizeCanonicalRecord(rawBody, DEFAULT_CAPTURE_POLICY);
 
     const run_id = body["run_id"];

@@ -1,20 +1,16 @@
 # Connect example — custom TypeScript agent
 
-Equivalent independently implemented agent using the TypeScript SDK sources in this repository.
+Equivalent independently implemented agent using the TypeScript SDK.
 
 ## Install
 
-Published package:
+In your own project directory, with `agent.ts` copied into it:
 
 ```bash
 npm install @reeprov/client
 ```
 
-This example imports the in-repo client so it runs without a registry publish:
-
-```bash
-node --experimental-strip-types examples/connect/typescript-agent/agent.ts
-```
+The example works with the published 0.1.0-beta.1 and with the version in `packages/client-typescript`.
 
 ## Configure
 
@@ -27,6 +23,6 @@ export REEPROV_INGEST_KEY=ree_live_...
 ## Run
 
 ```bash
-node --experimental-strip-types examples/connect/typescript-agent/agent.ts
-node --experimental-strip-types examples/connect/typescript-agent/agent.ts --fail
+node --experimental-strip-types agent.ts
+node --experimental-strip-types agent.ts --fail
 ```

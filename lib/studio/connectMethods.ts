@@ -5,6 +5,8 @@ export type IntegrationAvailability =
   | "verified_native_adapter"
   | "verified_generic_sdk"
   | "verified_manual_rest"
+  | "verified_otlp"
+  | "verified_import"
   | "compatible_unverified"
   | "experimental"
   | "planned"
@@ -27,7 +29,6 @@ export interface IntegrationMethod {
   verificationReference?: string;
   install?: string;
   env?: string[];
-  example?: string;
   docsHref?: string;
   publicLiveCredentials: boolean;
 }
@@ -51,9 +52,14 @@ function sdkMethod(partial: Omit<IntegrationMethod, "name" | "docsHref" | "publi
   };
 }
 
+/** Proves every offered method from a clean install, in its own process, against the production server. */
+const QUALIFICATION = "scripts/qualify-connectivity.mjs";
+const STUDIO_ENV = ["REEPROV_URL", "REEPROV_INGEST_KEY", "REEPROV_PROJECT_ID"];
+
 /**
- * Connection methods backed by this repository. Do not add package names or
- * endpoints that are not in the SDKs or docs.
+ * Connection methods backed by this repository. A method is offered only when
+ * the connectivity qualification covers it: that script runs the install
+ * command and the snippet shown to the user, with the versions named here.
  */
 export const CONNECT_METHODS: IntegrationMethod[] = [
   sdkMethod({
@@ -65,24 +71,13 @@ export const CONNECT_METHODS: IntegrationMethod[] = [
     availability: "verified_generic_sdk",
     support: "verified",
     summary:
-      "@reeprov/client captures run lifecycle, model/tool boundaries, and checkpoints over HTTP. npm has 0.1.0-beta.1, which has no restorable checkpoints; install ./packages/client-typescript for those.",
-    prerequisites: ["Node.js >= 20", "A Reeprov Studio instance", "A project-scoped ingest key"],
+      "@reeprov/client records runs, model calls and tool calls over HTTP. npm has 0.1.0-beta.1. Restorable checkpoints, host replay and delivery acknowledgements need 0.2.0-beta.1 from packages/client-typescript, which is not published.",
+    prerequisites: ["Node.js 20 or newer", "Project ingest key"],
     documentationReference: "packages/client-typescript/README.md",
     exampleReference: "examples/connect/typescript-agent",
-    verificationReference: "tests/s15/connectIngest.route.test.ts",
+    verificationReference: QUALIFICATION,
     install: "npm install @reeprov/client",
-    env: ["REEPROV_URL", "REEPROV_INGEST_KEY", "REEPROV_PROJECT_ID", "REEPROV_WORKFLOW_ID"],
-    example: `import { ReeprovClient } from "@reeprov/client";
-
-const reeprov = new ReeprovClient({
-  url: process.env.REEPROV_URL ?? "http://127.0.0.1:3000",
-  ingestKey: process.env.REEPROV_INGEST_KEY!,
-  projectId: "my-agent",
-  workflowId: "main",
-});
-
-const run = await reeprov.startRun({ summary: "First captured run" });
-await reeprov.completeRun({ run_id: run.run_id, summary: "Completed" });`,
+    env: [...STUDIO_ENV, "REEPROV_WORKFLOW_ID"],
   }),
   sdkMethod({
     id: "python",
@@ -91,30 +86,15 @@ await reeprov.completeRun({ run_id: run.run_id, summary: "Completed" });`,
     supportedLanguages: ["python"],
     supportedEnvironments: ["local", "remote"],
     availability: "verified_generic_sdk",
-    support: "supported_with_prerequisites",
+    support: "verified",
     summary:
-      "Official package name reeprov-client (ReeprovClient). In-repo install is pip install ./packages/client-python. Observation and checkpoint registration work; host-side Python replay is UNSUPPORTED_HOST_LANGUAGE.",
-    prerequisites: [
-      "Python >= 3.10",
-      "Install from this repository (PyPI has only the older 0.1.0b1)",
-      "A project-scoped ingest key",
-    ],
+      "reeprov-client records runs, model calls and tool calls over HTTP. PyPI has 0.1.0b1. Checkpoint registration and delivery acknowledgements need 0.2.0b1 from packages/client-python, which is not published. Python agents cannot be replayed on the host.",
+    prerequisites: ["Python 3.10 or newer", "Project ingest key"],
     documentationReference: "packages/client-python/README.md",
     exampleReference: "examples/connect/python-agent",
-    verificationReference: "packages/client-python/tests/test_client.py",
-    install: "pip install ./packages/client-python",
-    env: ["REEPROV_URL", "REEPROV_INGEST_KEY", "REEPROV_PROJECT_ID", "REEPROV_WORKFLOW_ID"],
-    example: `from reeprov_client import ReeprovClient
-import os
-
-reeprov = ReeprovClient(
-    url=os.environ.get("REEPROV_URL", "http://127.0.0.1:3000"),
-    ingest_key=os.environ["REEPROV_INGEST_KEY"],
-    project_id="my-agent",
-    workflow_id="main",
-)
-run_id = reeprov.start_run(summary="First captured run")
-reeprov.complete_run(run_id=run_id, summary="Completed")`,
+    verificationReference: QUALIFICATION,
+    install: "pip install reeprov-client",
+    env: [...STUDIO_ENV, "REEPROV_WORKFLOW_ID"],
   }),
   sdkMethod({
     id: "rest",
@@ -125,17 +105,13 @@ reeprov.complete_run(run_id=run_id, summary="Completed")`,
     availability: "verified_manual_rest",
     support: "verified",
     summary:
-      "POST /api/runs/start, /api/traces/events, /api/traces/boundaries, /api/runs/complete with x-reeprov-key. Same contracts the SDKs use.",
-    prerequisites: ["Any HTTP client", "A project-scoped ingest key"],
+      "POST /api/runs/start, /api/traces/events, /api/traces/boundaries and /api/runs/complete with the x-reeprov-key header. The SDKs use the same endpoints.",
+    prerequisites: ["Any HTTP client", "Project ingest key"],
     documentationReference: "docs/INTEGRATION_GUIDE.md",
     exampleReference: "examples/connect/http-agent",
-    verificationReference: "tests/s15/connectIngest.route.test.ts",
-    install: "No SDK required. Authenticate with a project ingest key.",
-    env: ["REEPROV_URL", "REEPROV_INGEST_KEY"],
-    example: `curl -s -X POST "$REEPROV_URL/api/runs/start" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
-  -d '{"project_id":"my-agent","workflow_id":"main","summary":"First captured run"}'`,
+    verificationReference: QUALIFICATION,
+    install: "No SDK needed",
+    env: STUDIO_ENV,
   }),
   sdkMethod({
     id: "otlp",
@@ -143,19 +119,16 @@ reeprov.complete_run(run_id=run_id, summary="Completed")`,
     transport: "otlp",
     supportedLanguages: ["any"],
     supportedEnvironments: ["local", "remote"],
-    availability: "experimental",
-    support: "supported_with_prerequisites",
+    availability: "verified_otlp",
+    support: "verified",
     summary:
-      "OTLP/HTTP traces at /v1/traces (JSON and protobuf, gzip/deflate). Official Node @opentelemetry/exporter-trace-otlp-http is exercised in tests/s19. Python official exporter is an example (install opentelemetry-exporter-otlp-proto-http). gRPC, metrics and logs are unsupported. Telemetry is observation, not replay.",
-    prerequisites: ["OpenTelemetry SDK exporter", "Project-scoped ingest key", "Do not put keys in exporter URLs"],
+      "OTLP/HTTP traces at /v1/traces, JSON or protobuf, plain, gzip or deflate. Verified with the official Node and Python exporters. gRPC, metrics and logs are not supported. Traces are observation, not replay.",
+    prerequisites: ["An OpenTelemetry SDK with an OTLP/HTTP trace exporter", "Project ingest key"],
     documentationReference: "docs/integrations/opentelemetry.md",
     exampleReference: "examples/connect/otel-node",
-    verificationReference: "tests/s19/otlp.official-exporter.test.ts",
-    install: "Configure OTEL_EXPORTER_OTLP_TRACES_ENDPOINT to $REEPROV_URL/v1/traces",
-    env: ["REEPROV_URL", "REEPROV_INGEST_KEY", "REEPROV_PROJECT_ID", "OTEL_EXPORTER_OTLP_HEADERS"],
-    example: `export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="$REEPROV_URL/v1/traces"
-export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/json"
-export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-project-id=$REEPROV_PROJECT_ID"`,
+    verificationReference: QUALIFICATION,
+    install: "npm install @opentelemetry/api@1.9.1 @opentelemetry/sdk-trace-node@1.30.1 @opentelemetry/exporter-trace-otlp-http@0.57.2",
+    env: [...STUDIO_ENV, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS"],
   }),
   sdkMethod({
     id: "langgraph",
@@ -163,15 +136,16 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     transport: "sdk",
     supportedLanguages: ["python"],
     supportedEnvironments: ["local", "remote"],
-    availability: "experimental",
-    support: "experimental",
+    availability: "verified_native_adapter",
+    support: "verified",
     summary:
-      "Python callback adapter around a real LangGraph StateGraph. Local HTTP qualification is tests/s19/framework.http.test.ts when langgraph is installed. Default GitHub CI does not install langgraph. This is not LangGraph Studio. Checkpoint ids are metadata only and are not restorable in Reeprov.",
-    prerequisites: ["langgraph", "reeprov-client from this repository", "Project ingest key"],
+      "A callback handler for LangGraph in Python: nodes and their hierarchy, model calls, tool calls, errors and completion. Verified with langgraph 1.3.6, which needs Python 3.11 or newer. Checkpoints are recorded as reached, never as restorable. Observation, not replay.",
+    prerequisites: ["Python 3.11 or newer", "The adapter file from the example directory", "Project ingest key"],
     documentationReference: "docs/integrations/langgraph.md",
     exampleReference: "examples/connect/langgraph-agent",
-    verificationReference: "tests/s19/framework.http.test.ts",
-    install: "pip install langgraph && pip install ./packages/client-python",
+    verificationReference: QUALIFICATION,
+    install: "pip install reeprov-client langgraph==1.3.6 langchain-core==1.9.6",
+    env: STUDIO_ENV,
   }),
   sdkMethod({
     id: "openai-agents",
@@ -179,15 +153,16 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     transport: "sdk",
     supportedLanguages: ["python"],
     supportedEnvironments: ["local", "remote"],
-    availability: "experimental",
-    support: "experimental",
+    availability: "verified_native_adapter",
+    support: "verified",
     summary:
-      "TracingProcessor plus a local Runner qualification with ScriptedModel in tests/s19/framework.http.test.ts when openai-agents is installed. Default GitHub CI does not install that package. Paid OpenAI APIs are not required.",
-    prerequisites: ["openai-agents", "reeprov-client", "Project ingest key"],
+      "A tracing processor for the OpenAI Agents SDK in Python: agents, tool calls, handoffs, nested agents, errors and completion. Verified with openai-agents 0.30.0 and a scripted model, not with the OpenAI API. Observation, not replay.",
+    prerequisites: ["Python 3.10 or newer", "The adapter file from the example directory", "Project ingest key"],
     documentationReference: "docs/integrations/openai-agents.md",
     exampleReference: "examples/connect/openai-agents-sdk",
-    verificationReference: "tests/s19/framework.http.test.ts",
-    install: "pip install openai-agents && pip install ./packages/client-python",
+    verificationReference: QUALIFICATION,
+    install: "pip install reeprov-client openai-agents==0.30.0",
+    env: STUDIO_ENV,
   }),
   sdkMethod({
     id: "webhook",
@@ -198,13 +173,13 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "verified_manual_rest",
     support: "verified",
     summary:
-      "Same authenticated REST ingest contract as the SDKs. An n8n template is not proof of an executed n8n workflow. Hosted n8n remains unverified.",
+      "The REST endpoints, called from any tool that can send an HTTP request. A repeated event_id is stored once. The n8n template in the example directory was never run in n8n.",
     prerequisites: ["Any HTTP client", "Project ingest key"],
     documentationReference: "docs/integrations/webhook.md",
     exampleReference: "examples/connect/webhook-agent",
-    verificationReference: "tests/s16/webhook.ingest.test.ts",
-    install: "No SDK required. POST /api/runs/start then events then complete.",
-    env: ["REEPROV_URL", "REEPROV_INGEST_KEY"],
+    verificationReference: QUALIFICATION,
+    install: "No SDK needed",
+    env: STUDIO_ENV,
   }),
   sdkMethod({
     id: "offline-import",
@@ -212,14 +187,16 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     transport: "import",
     supportedLanguages: ["any"],
     supportedEnvironments: ["local"],
-    availability: "experimental",
-    support: "experimental",
+    availability: "verified_import",
+    support: "verified",
     summary:
-      "POST /api/ingest/import with JSON: canonical RunArtifact, OTLP traces, LangGraph export, or Reeprov events. Never executes code. Public demo rejects uploads.",
-    prerequisites: ["Project ingest key", "JSON artifact under 2 MB"],
+      "POST /api/ingest/import with one JSON file up to 2 MB: a Reeprov run artifact, Reeprov events, OTLP traces, or an export of the LangGraph or OpenAI Agents adapter. Nothing in the file is executed. An import is as trustworthy as whoever made the file.",
+    prerequisites: ["A JSON export", "Project ingest key"],
     documentationReference: "docs/integrations/artifact-import.md",
     exampleReference: "examples/connect/artifact-import",
-    verificationReference: "tests/s16/import.test.ts",
+    verificationReference: QUALIFICATION,
+    install: "No SDK needed",
+    env: STUDIO_ENV,
   }),
   sdkMethod({
     id: "framework-generic",
@@ -230,8 +207,8 @@ export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-p
     availability: "compatible_unverified",
     support: "planned",
     summary:
-      "No native adapter. Use the generic SDK, REST, webhook, or OTLP if the runtime already exports traces.",
-    prerequisites: ["Use a verified generic SDK, REST, or OTLP path"],
+      "No adapter exists and nothing was tested with these frameworks. Call an SDK or REST from your own code, or send OTLP if the framework already exports traces.",
+    prerequisites: ["One of the verified methods"],
     documentationReference: "docs/integrations/frameworks.md",
   }),
 ];
@@ -242,63 +219,63 @@ export const FRAMEWORK_COMPATIBILITY: FrameworkCompatibility[] = [
     name: "Custom Python agent",
     languages: ["python"],
     availability: "verified_generic_sdk",
-    notes: "Use reeprov-client from packages/client-python. Host replay of Python is unsupported.",
+    notes: "Use reeprov-client. Python agents cannot be replayed on the host.",
   },
   {
     id: "custom-typescript",
     name: "Custom TypeScript agent",
     languages: ["typescript"],
     availability: "verified_generic_sdk",
-    notes: "Use @reeprov/client. Host replay requires a TypeScript host adapter.",
+    notes: "Use @reeprov/client. Host replay needs a host adapter and the unpublished 0.2.0-beta.1.",
   },
   {
     id: "http-any",
     name: "HTTP-capable runtime",
     languages: ["any"],
     availability: "verified_manual_rest",
-    notes: "POST the canonical ingest endpoints. No native SDK required.",
+    notes: "POST to the ingest endpoints. No SDK needed.",
   },
   {
     id: "langgraph",
     name: "LangGraph",
-    languages: ["python", "typescript"],
-    availability: "experimental",
-    notes: "Python ReeprovLangGraphHandler on a real StateGraph when langgraph is installed. Not LangGraph Studio. Checkpoint metadata is not restoration.",
+    languages: ["python"],
+    availability: "verified_native_adapter",
+    notes: "Python only, verified with langgraph 1.3.6 on Python 3.11 or newer. LangGraph.js and LangGraph Studio are untested. Checkpoints cannot be restored by Reeprov.",
   },
   {
     id: "crewai",
     name: "CrewAI",
     languages: ["python"],
     availability: "compatible_unverified",
-    notes: "No native adapter. Manual SDK or REST instrumentation only.",
+    notes: "No adapter, not tested. Call the Python SDK or REST from your own code.",
   },
   {
     id: "openai-agents",
     name: "OpenAI Agents SDK",
-    languages: ["python", "typescript"],
-    availability: "experimental",
-    notes: "Python TracingProcessor interface only. Full Runner execution and TypeScript Agents SDK are unverified in default CI.",
+    languages: ["python"],
+    availability: "verified_native_adapter",
+    notes: "Python only, verified with openai-agents 0.30.0 and a scripted model. The TypeScript Agents SDK is untested.",
   },
   {
     id: "claude-agent-sdk",
     name: "Claude Agent SDK",
     languages: ["python", "typescript"],
     availability: "compatible_unverified",
-    notes: "No native adapter. Manual SDK or REST instrumentation only.",
+    notes: "No adapter, not tested. Call an SDK or REST from your own code.",
   },
   {
     id: "n8n",
     name: "n8n",
     languages: ["any"],
     availability: "compatible_unverified",
-    notes: "A template is not an executed n8n workflow. HTTP Request can POST REST ingest; hosted n8n is unverified.",
+    notes: "Not tested. Its HTTP Request node can call the REST endpoints; the template in the examples was never run in n8n.",
   },
   {
     id: "otlp-runtime",
     name: "OpenTelemetry exporters",
     languages: ["any"],
-    availability: "compatible_unverified",
-    notes: "OTLP/HTTP JSON and protobuf. Official Node exporter is tests/s19/otlp.official-exporter.test.ts. Official Python exporter is tests/s19/framework.http.test.ts when installed. gRPC/metrics/logs unsupported.",
+    availability: "verified_otlp",
+    notes: "OTLP/HTTP traces, verified with the official Node and Python exporters. gRPC, metrics and logs are not supported.",
   },
 ];
 
@@ -321,6 +298,10 @@ export function availabilityLabel(availability: IntegrationAvailability): string
       return "Verified generic SDK";
     case "verified_manual_rest":
       return "Verified manual REST";
+    case "verified_otlp":
+      return "Verified OTLP/HTTP";
+    case "verified_import":
+      return "Verified import";
     case "compatible_unverified":
       return "Compatible in principle, unverified";
     case "unsupported":
@@ -332,11 +313,7 @@ export function availabilityLabel(availability: IntegrationAvailability): string
   }
 }
 
+/** Only what the connectivity qualification proves is offered; the rest is information. */
 export function methodSelectableForOnboarding(method: IntegrationMethod): boolean {
-  return (
-    method.availability === "verified_generic_sdk"
-    || method.availability === "verified_manual_rest"
-    || method.availability === "verified_native_adapter"
-    || method.availability === "experimental"
-  );
+  return method.availability.startsWith("verified_");
 }

@@ -70,6 +70,7 @@ export function applyPolicyToTraceEvent(event: TraceEvent, policy: CapturePolicy
 export function refreshCanonicalFromLegacy(existing: RunArtifact | null, legacy: SavedRun): RunArtifact {
   const adapted = adaptLegacyRunToRunArtifact(legacy);
   if (!existing) return adapted;
+  const handoffs = new Map([...(adapted.handoffs ?? []), ...(existing.handoffs ?? [])].map((h) => [h.handoff_id, h]));
   return {
     ...adapted,
     environment: existing.provenance.capture_method === "legacy_adaptation" ? adapted.environment : existing.environment,
@@ -77,7 +78,7 @@ export function refreshCanonicalFromLegacy(existing: RunArtifact | null, legacy:
     state: existing.state,
     checkpoints: existing.checkpoints,
     checkpoint_observations: existing.checkpoint_observations ?? [],
-    handoffs: (existing.handoffs?.length ? existing.handoffs : adapted.handoffs) ?? [],
+    handoffs: [...handoffs.values()],
     context: existing.context.length > 0 ? existing.context : adapted.context,
     lineage: existing.lineage,
     provenance: existing.provenance.capture_method === "legacy_adaptation" ? adapted.provenance : existing.provenance,

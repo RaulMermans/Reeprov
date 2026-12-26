@@ -188,8 +188,9 @@ describe("OTLP/HTTP receiver", () => {
         attributes: { "reeprov.project_id": "project-b" },
       }),
     ]);
-    const res = await otlpExport(req(payload, { "x-reeprov-key": rawKey, "x-reeprov-project-id": "project-b" }));
-    expect(res.status).toBe(200);
+    const send = (project: string) => otlpExport(req(payload, { "x-reeprov-key": rawKey, "x-reeprov-project-id": project }));
+    expect((await send("project-b")).status).toBe(403);
+    expect((await send("project-a")).status).toBe(200);
     expect(await fileRunStore.getRun(otlpRunId("project-b", TRACE))).toBeNull();
     expect(await fileRunStore.getRun(otlpRunId("project-a", TRACE))).not.toBeNull();
   });

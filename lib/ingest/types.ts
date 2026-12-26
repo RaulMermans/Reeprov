@@ -31,6 +31,8 @@ export interface NormalizationResult {
   summary: string;
   events: TraceEvent[];
   completeness: "partial" | "complete";
+  /** Set when the source says that the execution as a whole failed. */
+  failed?: boolean;
   imported: boolean;
   warnings: string[];
   unsupportedFields: string[];

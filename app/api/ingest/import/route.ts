@@ -4,8 +4,9 @@
  */
 
 import { NextResponse } from "next/server";
-import { ApiError, apiErrorResponse, invalidRequest } from "@/lib/api/errors";
+import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { requireIngestAuth, getRunStore } from "@/lib/db/getStores";
+import { ingestProject } from "@/lib/ingest/projectScope";
 import { ProjectStore } from "@/lib/projects/projectStore";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
 import { detectArtifactFormat, normalizeArtifact, validateArtifact } from "@/lib/ingest/adapters/artifact";
@@ -15,21 +16,18 @@ import { ingestProxyEvidence } from "@/lib/integrations/moody-blues/ingest";
 
 export async function POST(request: Request) {
   try {
+    if (Number(request.headers.get("content-length") ?? "0") > INGEST_LIMITS.maxImportBytes) {
+      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
+    }
     const auth = await requireIngestAuth(request, "POST /api/ingest/import");
-    const projectId = auth.integration?.projectId ?? auth.projectId ?? request.headers.get("x-reeprov-project-id")?.trim();
-    if (!projectId) {
-      throw new ApiError(400, "missing_project", "Project-scoped ingest key or x-reeprov-project-id is required.", true);
-    }
-    if (auth.integration && auth.integration.projectId !== projectId) {
-      throw new ApiError(403, "forbidden_scope", "This ingest key is not authorized for the given project.", true);
-    }
+    const projectId = ingestProject(request, auth);
 
     const contentType = request.headers.get("content-type") ?? "";
     if (!contentType.includes("application/json")) {
       throw invalidRequest("Import accepts application/json only. Archives and executables are rejected.");
     }
     const raw = await request.text();
-    if (raw.length > INGEST_LIMITS.maxImportBytes) {
+    if (Buffer.byteLength(raw) > INGEST_LIMITS.maxImportBytes) {
       return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
     }
 

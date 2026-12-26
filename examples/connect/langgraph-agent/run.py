@@ -1,82 +1,91 @@
 #!/usr/bin/env python3
-"""Real LangGraph StateGraph with a mock decision node, tool, branch, and controlled failure."""
+"""A real LangGraph graph: scripted model, tools, a branch, a checkpoint and a failure. No paid model.
+
+    pip install -r requirements.txt
+    python run.py            # classify -> lookup
+    python run.py --fail     # classify -> escalate, whose tool raises
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
-import sys
 from typing import TypedDict
 
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "packages" / "client-python" / "src"))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from reeprov_langgraph import ReeprovLangGraphHandler, client_from_env  # noqa: E402
+from langchain_core.language_models import FakeListChatModel
+from langchain_core.tools import tool
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
+from reeprov_langgraph import ReeprovLangGraphHandler, client_from_env
 
 
-class State(TypedDict):
+class State(TypedDict, total=False):
     ticket: str
     route: str
     result: str
 
 
-def classify(state: State) -> State:
-    route = "lookup" if "reset" in state["ticket"] else "fail"
-    return {**state, "route": route}
+@tool
+def lookup_account(account: str) -> str:
+    """Return the status of an account."""
+    return "active"
 
 
-def lookup_account(state: State) -> State:
-    return {**state, "result": "account-active"}
+@tool
+def page_on_call(ticket: str) -> str:
+    """Page the on-call engineer."""
+    raise RuntimeError("controlled failure: pager unavailable")
 
 
-def fail_node(state: State) -> State:
-    raise RuntimeError("controlled failure")
+def build_graph(route: str):
+    model = FakeListChatModel(responses=[route])
 
+    def classify(state: State) -> State:
+        return {"route": str(model.invoke(f"Route this ticket: {state['ticket']}").content)}
 
-def build_graph():
-    from langgraph.graph import END, START, StateGraph
+    def lookup(state: State) -> State:
+        return {"result": lookup_account.invoke({"account": "acct-1"})}
+
+    def escalate(state: State) -> State:
+        return {"result": page_on_call.invoke({"ticket": state["ticket"]})}
 
     graph = StateGraph(State)
     graph.add_node("classify", classify)
-    graph.add_node("lookup", lookup_account)
-    graph.add_node("fail", fail_node)
+    graph.add_node("lookup", lookup)
+    graph.add_node("escalate", escalate)
     graph.add_edge(START, "classify")
-    graph.add_conditional_edges(
-        "classify",
-        lambda state: state["route"],
-        {"lookup": "lookup", "fail": "fail"},
-    )
+    graph.add_conditional_edges("classify", lambda state: state["route"], {"lookup": "lookup", "escalate": "escalate"})
     graph.add_edge("lookup", END)
-    graph.add_edge("fail", END)
-    return graph.compile()
+    graph.add_edge("escalate", END)
+    return graph.compile(checkpointer=InMemorySaver())
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--ticket", default="reset password for acct-1")
     parser.add_argument("--fail", action="store_true")
+    parser.add_argument("--export", help="also write the run as JSON for offline import")
     args = parser.parse_args()
-    try:
-        app = build_graph()
-    except ImportError:
-        print("langgraph is not installed. pip install langgraph", file=sys.stderr)
-        return 2
 
+    app = build_graph("escalate" if args.fail else "lookup")
     handler = ReeprovLangGraphHandler(client_from_env(), graph_name="triage")
-    handler.start("LangGraph triage")
-    ticket = "unknown" if args.fail else args.ticket
+    run_id = handler.start("LangGraph triage")
+    config = {"callbacks": [handler], "configurable": {"thread_id": run_id}}
+    error = None
     try:
-        result = app.invoke({"ticket": ticket, "route": "", "result": ""}, config={"callbacks": [handler]})
-        handler.complete(str(result))
-        print(json.dumps({"ok": True, "run_id": handler.run_id, "result": result, "export": handler.export_payload()}))
-        return 0
-    except Exception as exc:
-        handler.fail(str(exc))
-        print(json.dumps({"ok": False, "run_id": handler.run_id, "error": str(exc), "export": handler.export_payload()}))
-        return 0 if args.fail else 1
+        app.invoke({"ticket": "outage on payments" if args.fail else "reset password"}, config=config)
+    except RuntimeError as exc:
+        error = str(exc)
+    state = app.get_state(config)
+    handler.checkpoint_reached(state.config["configurable"]["checkpoint_id"], state.values)
+    if error:
+        handler.fail(error)
+    else:
+        handler.complete("Resolved")
+    if args.export:
+        with open(args.export, "w", encoding="utf-8") as out:
+            json.dump(handler.export_payload(), out)
+    print(json.dumps({"run_id": run_id, "error": error}))
+    return 0 if bool(error) == args.fail else 1
 
 
 if __name__ == "__main__":

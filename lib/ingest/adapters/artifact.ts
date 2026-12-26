@@ -71,7 +71,35 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
   if (format === "reeprov_run_artifact") {
     const artifact = runArtifactSchema.parse(payload);
     const events: TraceEvent[] = [];
+    // A step recorded from an event becomes that event again. Any other step
+    // becomes a start and an end.
+    const recorded = new Map(
+      artifact.trajectory.flatMap((step) => {
+        const type = traceEventSchema.shape.event_type.safeParse(step.metadata?.["original_event_type"]);
+        return type.success ? [[step.step_id, type.data] as const] : [];
+      }),
+    );
+    const parentEvent = (id?: string) => (!id || recorded.has(id) ? id : `${id}:start`);
     for (const [index, step] of artifact.trajectory.entries()) {
+      const recordedType = recorded.get(step.step_id);
+      if (recordedType) {
+        events.push({
+          event_id: step.step_id,
+          run_id: artifact.identity.run_id,
+          workflow_id: artifact.identity.workflow_id ?? "imported",
+          node_id: step.node_id,
+          agent_id: step.agent_id,
+          parent_event_id: parentEvent(step.parent_step_id),
+          timestamp: step.started_at,
+          event_type: recordedType,
+          status: step.status === "failed" || step.status === "degraded" ? step.status : "completed",
+          duration_ms: step.duration_ms,
+          input_summary: step.input_summary,
+          output_summary: step.output_summary,
+          metadata: { ...step.metadata, source_adapter: "artifact-import", imported: true },
+        });
+        continue;
+      }
       const failed = step.status === "failed";
       const types = stepEventTypes(step.step_type, failed);
       const startId = step.step_id || `import-step-${index}`;
@@ -80,7 +108,7 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
         run_id: artifact.identity.run_id,
         workflow_id: artifact.identity.workflow_id ?? "imported",
         node_id: step.node_id ?? step.name,
-        parent_event_id: step.parent_step_id ? `${step.parent_step_id}:start` : undefined,
+        parent_event_id: parentEvent(step.parent_step_id),
         timestamp: step.started_at,
         event_type: types.start,
         status: "started",
@@ -129,6 +157,7 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
       workflowId: artifact.identity.workflow_id ?? "imported",
       summary: artifact.execution.summary || "Imported canonical artifact",
       events,
+      failed: artifact.execution.status === "failed",
       completeness: artifact.execution.status === "completed" || artifact.execution.status === "failed"
         ? "complete"
         : "partial",

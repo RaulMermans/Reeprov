@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""Minimal custom Python agent with Reeprov capture. No paid model credentials."""
+"""Minimal custom Python agent with Reeprov capture. No paid model.
+
+    pip install reeprov-client
+    python agent.py [--fail]
+"""
 
 from __future__ import annotations
 
 import argparse
 import os
-import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "packages" / "client-python" / "src"))
+from reeprov_client import ReeprovClient
 
-from reeprov_client import ReeprovClient  # noqa: E402
+AGENT = {"agent_id": "connect-python-agent"}
 
 
 def mock_model(ticket: str) -> dict[str, str]:
@@ -32,12 +33,9 @@ def run(fail: bool) -> str:
         workflow_id="main",
         fail_open=False,
     )
-    issues = client.validate_configuration()
-    if issues:
-        print("\n".join(issues), file=sys.stderr)
 
     ticket = "P0 outage on payments" if fail else "Reset password for acct-1"
-    run_id = client.start_run(summary=ticket, agent_id="connect-python-agent")
+    run_id = client.start_run(summary=ticket)
     try:
         account = lookup_account("acct-1" if not fail else "missing")
         client.tool_call_completed(
@@ -45,7 +43,9 @@ def run(fail: bool) -> str:
             tool_name="lookup_account",
             arguments={"account": "acct-1" if not fail else "missing"},
             output=account,
+            error=None if account["active"] else "no such account",
             permission_class="read_only",
+            metadata=AGENT,
         )
         decision = mock_model(ticket)
         client.model_call_completed(
@@ -54,10 +54,11 @@ def run(fail: bool) -> str:
             provider="local-mock",
             prompt=ticket,
             response=decision,
+            metadata=AGENT,
         )
         if fail or not account["active"]:
             raise RuntimeError("account lookup failed")
-        client.complete_run(run_id=run_id, summary="Resolved locally", output=decision)
+        client.complete_run(run_id=run_id, summary="Resolved locally")
     except Exception as exc:
         client.fail_run(run_id=run_id, error_summary=str(exc))
         raise

@@ -103,6 +103,9 @@ function mapOneTrace(
     const model = readString(span.attributes, "gen_ai.request.model")
       ?? readString(span.attributes, "gen_ai.response.model");
     const toolName = readString(span.attributes, "gen_ai.tool.name") ?? span.name;
+    // Only the agent id attribute identifies an agent; a name is a label.
+    const agentId = readString(span.attributes, "gen_ai.agent.id");
+    const agentName = readString(span.attributes, "gen_ai.agent.name");
     const cost = readNumber(span.attributes, "gen_ai.usage.cost") ?? readNumber(span.attributes, "cost.usd");
     for (const key of Object.keys(span.attributes)) {
       if (key.startsWith("gen_ai.") || key.startsWith("reeprov.")) continue;
@@ -126,6 +129,7 @@ function mapOneTrace(
       relationship: parentSpan ? "observed_parent_child" : "root_or_unknown",
       timestamp_provenance: startTs.provenance,
       ...(model ? { model } : {}),
+      ...(agentName ? { agent_name: agentName } : {}),
       ...(toolName && kind === "tool" ? { tool_name: toolName } : {}),
       ...(tokensIn !== undefined ? { input_tokens: tokensIn } : {}),
       ...(tokensOut !== undefined ? { output_tokens: tokensOut } : {}),
@@ -137,6 +141,7 @@ function mapOneTrace(
       run_id: runId,
       workflow_id: readString(span.resource, "service.name") ?? "otlp",
       node_id: span.spanId,
+      agent_id: agentId,
       parent_event_id: parentSpan ? eventIdForSpan(span.traceId, parentSpan, "start") : undefined,
       timestamp: startTs.timestamp,
       event_type: types.start,
@@ -149,6 +154,7 @@ function mapOneTrace(
       run_id: runId,
       workflow_id: readString(span.resource, "service.name") ?? "otlp",
       node_id: span.spanId,
+      agent_id: agentId,
       parent_event_id: eventIdForSpan(span.traceId, span.spanId, "start"),
       timestamp: endTs.timestamp,
       event_type: types.end,
@@ -179,6 +185,7 @@ function mapOneTrace(
     summary: `OTLP trace ${traceId || "unknown"} (${traceSpans.length} spans)`,
     events,
     completeness,
+    failed: traceSpans.some((span) => !span.parentSpanId && span.status?.code === 2),
     imported: Boolean(context.imported),
     warnings,
     unsupportedFields: uniqueUnsupported,
@@ -212,7 +219,9 @@ export function mapSpansToBatch(
     batchWarnings.push(`truncated_spans:${spans.length - INGEST_LIMITS.maxSpansPerRequest}`);
   }
 
-  const rejectedGroups: NormalizationBatch["rejectedGroups"] = [];
+  const rejectedGroups: NormalizationBatch["rejectedGroups"] = spans
+    .slice(INGEST_LIMITS.maxSpansPerRequest)
+    .map((span) => ({ traceId: span.traceId || "", reason: "too_many_spans" }));
   const valid: DecodedSpan[] = [];
   for (const span of accepted) {
     if (!isValidTraceId(span.traceId) || !isValidSpanId(span.spanId)) {

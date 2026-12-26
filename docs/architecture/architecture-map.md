@@ -300,14 +300,14 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | | |
 | --- | --- |
 | Code | `lib/auth`, `lib/projects`, `lib/integrations/ingestKey.ts` |
-| Owner of the truth | `accessControl.ts`; `operatingMode.ts` for the mode |
+| Owner of the truth | `accessControl.ts`; `operatingMode.ts` for the mode; `socketPeer.ts` for where a request came from |
 | Public contract | `x-reeprov-key`, `Authorization: Bearer`, session cookie |
 | Internal contract | Route inventory (`lib/auth/routeInventory.ts`) |
 | Depends on | 16 |
 | Persists | `integrations/`, `ap_integrations`; keys as hashes |
-| Verified by | `lib/auth/__tests__`, `tests/s26/accessBoundary.test.ts` |
+| Verified by | `lib/auth/__tests__`, `tests/s26/accessBoundary.test.ts`, `tests/s27`, `npm run test:local-trust` |
 | Fails when | No mode or no key on a public address: closed |
-| Duplicates and inconsistencies | `requireIngestKey()` is unused in production (D10) |
+| Duplicates and inconsistencies | None known |
 | Security boundary | An ingest key writes to one project. The access key belongs to one operator and reads all |
 | Maturity | `project-scoping`, `access-modes` |
 

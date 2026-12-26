@@ -10,16 +10,15 @@
  * Set GOLDEN_EVIDENCE to write the step results to that file.
  */
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import console from "node:console";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { StudioServer, cleanEnv, packTypescriptSdk } from "./lib/studio-server.mjs";
 
 const exec = promisify(execFile);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,79 +36,14 @@ const work = await mkdtemp(join(tmpdir(), "reeprov-golden-"));
 const store = join(work, "store");
 const agentDir = join(work, "agent");
 const steps = [];
-let base = "";
-let server;
+const studio = new StudioServer({ accessKey: ACCESS_KEY, store, databaseUrl, verbose: Boolean(process.env.GOLDEN_VERBOSE) });
+const api = studio.api.bind(studio);
+const ok = studio.ok.bind(studio);
 
 async function step(name, run) {
   const detail = await run();
   steps.push({ step: name, result: "pass", ...(detail ? { detail } : {}) });
   console.log(`ok   ${name}`);
-}
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createServer().once("error", reject).listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-/** Environment without the caller's Reeprov or database settings. */
-function cleanEnv(extra) {
-  const inherited = Object.entries(process.env).filter(([name]) => !/^(REEPROV|AGENTPULSE|TRIAGE)_|^DATABASE_URL$/.test(name));
-  return { ...Object.fromEntries(inherited), ...extra };
-}
-
-async function startServer() {
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  server = spawn(process.execPath, ["bin/start-reeprov.mjs"], {
-    cwd: root,
-    env: cleanEnv({
-      REEPROV_MODE: "self_hosted",
-      REEPROV_HOST: "127.0.0.1",
-      REEPROV_PORT: String(port),
-      REEPROV_ACCESS_KEY: ACCESS_KEY,
-      REEPROV_STORE_DIR: store,
-      REEPROV_HOME: store,
-      ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}),
-    }),
-    stdio: ["ignore", "ignore", process.env.GOLDEN_VERBOSE ? "inherit" : "ignore"],
-    detached: true,
-  });
-  for (let i = 0; i < 120; i++) {
-    if (await globalThis.fetch(`${base}/api/health`).then((r) => r.ok, () => false)) return;
-    await sleep(250);
-  }
-  throw new Error("The server did not start.");
-}
-
-/** Kills the server's process group, as a crash would. */
-async function killServer() {
-  if (!server || server.exitCode !== null || server.signalCode !== null) return;
-  const exited = new Promise((resolve) => server.once("exit", resolve));
-  try {
-    process.kill(-server.pid, "SIGKILL");
-  } catch {
-    return;
-  }
-  await exited;
-}
-
-async function api(method, path, body, key = ACCESS_KEY) {
-  const res = await globalThis.fetch(`${base}${path}`, {
-    method,
-    headers: { "content-type": "application/json", ...(key ? { "x-reeprov-key": key } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  return { status: res.status, body: await res.json().catch(() => ({})) };
-}
-
-async function ok(method, path, body) {
-  const res = await api(method, path, body);
-  assert.ok(res.status < 300, `${method} ${path}: ${res.status} ${JSON.stringify(res.body).slice(0, 500)}`);
-  return res.body;
 }
 
 const outbox = async (file) =>
@@ -119,7 +53,7 @@ async function runAgent(ingestKey, projectId, env = {}) {
   try {
     const { stdout } = await exec(process.execPath, ["run-live.mjs"], {
       cwd: agentDir,
-      env: cleanEnv({ TRIAGE_METRIC_SAMPLES: "400", REEPROV_ENABLED: "true", REEPROV_URL: base, REEPROV_INGEST_KEY: ingestKey, REEPROV_PROJECT_ID: projectId, ...env }),
+      env: cleanEnv({ TRIAGE_METRIC_SAMPLES: "400", REEPROV_ENABLED: "true", REEPROV_URL: studio.url, REEPROV_INGEST_KEY: ingestKey, REEPROV_PROJECT_ID: projectId, ...env }),
     });
     return { code: 0, ...JSON.parse(stdout.trim().split("\n").at(-1)) };
   } catch (error) {
@@ -130,7 +64,7 @@ async function runAgent(ingestKey, projectId, env = {}) {
 
 async function cli(...args) {
   const out = join(work, `${args[0]}.json`);
-  await exec(process.execPath, [join(root, "bin/reeprov.mjs"), ...args, "--server", base, "--upload", "--out", out], {
+  await exec(process.execPath, [join(root, "bin/reeprov.mjs"), ...args, "--server", studio.url, "--upload", "--out", out], {
     cwd: root,
     env: cleanEnv({ REEPROV_ACCESS_KEY: ACCESS_KEY, REEPROV_STORE_DIR: join(work, "cli-store") }),
   });
@@ -138,19 +72,13 @@ async function cli(...args) {
 }
 
 async function installAgent() {
-  const sdk = join(work, "sdk");
-  await cp(join(root, "packages/client-typescript"), sdk, {
-    recursive: true,
-    filter: (path) => !/client-typescript\/(node_modules|dist)/.test(path),
-  });
-  await exec(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", sdk, "--typeRoots", join(root, "node_modules/@types")]);
-  const { stdout } = await exec("npm", ["pack", "--silent", "--ignore-scripts"], { cwd: sdk });
+  const tarball = await packTypescriptSdk(join(work, "sdk"));
   await cp(example, agentDir, { recursive: true });
-  await exec("npm", ["install", "--silent", "--offline", "--no-audit", "--no-fund", join(sdk, stdout.trim())], { cwd: agentDir });
+  await exec("npm", ["install", "--silent", "--offline", "--no-audit", "--no-fund", tarball], { cwd: agentDir });
 }
 
 async function main() {
-  await Promise.all([installAgent(), startServer()]);
+  await Promise.all([installAgent(), studio.start()]);
   const projectId = `golden-${stamp}`;
   const run = (id) => ok("GET", `/api/runs/${id}/canonical`);
   let key, otherKey, failing, fixed, replay, fork, inv, experimentId, baselineId;
@@ -273,11 +201,11 @@ async function main() {
 
   await step("restart: evidence, investigation and gate survive a killed server", async () => {
     const before = { artifact: await run(failing.run_id), investigation: inv };
-    await killServer();
-    await assert.rejects(globalThis.fetch(`${base}/api/health`));
+    await studio.kill();
+    await assert.rejects(globalThis.fetch(`${studio.url}/api/health`));
     // With a database, the server's own disk may go with it.
     if (databaseUrl) await rm(store, { recursive: true, force: true });
-    await startServer();
+    await studio.start();
     assert.deepEqual(await run(failing.run_id), before.artifact);
     const reopened = (await ok("GET", `/api/investigations/${inv.id}`)).investigation;
     assert.deepEqual(reopened, before.investigation);
@@ -301,7 +229,7 @@ try {
   failure = error;
   console.error(error);
 } finally {
-  await killServer();
+  await studio.kill();
   await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 const report = {

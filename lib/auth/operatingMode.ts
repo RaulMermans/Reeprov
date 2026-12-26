@@ -12,6 +12,7 @@
 export type OperatingMode = "personal_local" | "self_hosted" | "headless_ci";
 
 import { getReeprovEnv } from "@/lib/config/env";
+import { socketPeer } from "./socketPeer";
 
 /**
  * Resolves the active operating mode from the environment.
@@ -68,40 +69,52 @@ export function isLoopbackAddress(ip: string | null | undefined): boolean {
   }
 
   // IPv4-mapped IPv6 loopback (e.g. ::ffff:127.0.0.1)
-  if (/^(\[)?::ffff:127(\.\d{1,3}){3}/.test(normalized) || normalized === "::ffff:7f00:1") {
+  if (/^::ffff:127(\.\d{1,3}){3}$/.test(host) || normalized === "::ffff:7f00:1") {
     return true;
   }
 
   return false;
 }
 
+/** True when a URL or an Origin names a loopback host. "null" is not a URL. */
+function isLoopbackUrl(value: string): boolean {
+  try {
+    return isLoopbackAddress(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Checks whether an incoming HTTP request is local.
  *
- * Headers can only take trust away. Next.js keeps a client's own
- * X-Forwarded-For, so no header may grant local access by itself:
+ * Only the socket can grant local access. Everything else can take it away:
  * - a server bound to a public interface trusts no request as local;
  * - the Host must be a loopback name, which stops DNS rebinding;
- * - every forwarded address must be loopback.
+ * - every forwarded address must be loopback, for a proxy on this machine;
+ * - a browser must not be acting for another site.
+ *
+ * A proxy on this machine that adds no forwarding header and rewrites Host to a
+ * loopback name cannot be told from a local program. Use self_hosted behind a proxy.
  */
 export function isLoopbackRequest(request: Request): boolean {
+  if (!isLoopbackAddress(socketPeer(request))) return false;
+
   const boundHost = getReeprovEnv("REEPROV_HOST");
   if (boundHost && !isLoopbackAddress(boundHost)) return false;
 
-  let host = request.headers.get("host");
-  if (!host) {
-    try {
-      host = new URL(request.url).host;
-    } catch {
-      return false;
-    }
-  }
-  if (!isLoopbackAddress(host)) return false;
+  const { headers } = request;
+  const host = headers.get("host");
+  if (host ? !isLoopbackAddress(host) : !isLoopbackUrl(request.url)) return false;
 
-  const forwarded = [request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip")]
-    .filter((value): value is string => Boolean(value))
-    .flatMap((value) => value.split(","));
-  return forwarded.every((address) => isLoopbackAddress(address));
+  if (headers.has("forwarded")) return false;
+  const forwarded = ["x-forwarded-for", "x-real-ip", "x-forwarded-host"]
+    .flatMap((name) => headers.get(name)?.split(",") ?? []);
+  if (!forwarded.every((address) => isLoopbackAddress(address))) return false;
+
+  if (headers.get("sec-fetch-site") === "cross-site") return false;
+  const origin = headers.get("origin");
+  return !origin || isLoopbackUrl(origin);
 }
 
 /**

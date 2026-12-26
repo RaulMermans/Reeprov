@@ -30,6 +30,8 @@
     "test:qualify": "node scripts/qualify-three-agents.mjs",
     "test:sdk": "tsx --test packages/client-typescript/tests/*.test.ts && PYTHONPATH=packages/client-python/src python3 -m unittest discover -s packages/client-python/tests -p 'test_*.py'",
     "docs:capabilities": "node scripts/render-capabilities.mjs",
+    "test:local-trust": "node scripts/qualify-local-trust.mjs",
+    "test:connectivity": "tsx scripts/qualify-connectivity.mjs",
     "test:golden": "node scripts/qualify-golden-lifecycle.mjs",
     "test:s18": "vitest run tests/s18 tests/s17 tests/s13/externalReplayFork.test.ts",
     "measure:onboarding": "node scripts/measure-onboarding.mjs",

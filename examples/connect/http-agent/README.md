@@ -11,4 +11,4 @@ node examples/connect/http-agent/ingest.mjs
 node examples/connect/http-agent/ingest.mjs --fail
 ```
 
-Uses `POST /api/runs/start`, `/api/traces/boundaries`, `/api/runs/complete` (or `/fail`) with `x-reeprov-key`.
+Uses `POST /api/runs/start`, `/api/traces/events`, `/api/traces/boundaries`, `/api/runs/complete` (or `/fail`) with `x-reeprov-key`.

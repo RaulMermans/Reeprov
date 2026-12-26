@@ -144,7 +144,7 @@ Open **Connect Agent** in Studio (`/dashboard/connect`) or copy the snippets bel
 
 OpenTelemetry exporters can POST traces to `/v1/traces` with `x-reeprov-key` (see `docs/integrations/opentelemetry.md`). Telemetry is not replay.
 
-Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [official Node OTLP exporter](examples/connect/otel-node), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); PyPI has only the older 0.1.0b1, without checkpoints. LangGraph and OpenAI Agents adapters are experimental.
+Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [official Node OTLP exporter](examples/connect/otel-node), [LangGraph](examples/connect/langgraph-agent), [OpenAI Agents](examples/connect/openai-agents-sdk). The adapters are for Python. Each method is tested from a clean install in CI: [what was proven](docs/testing/S27-acceptance.md).
 
 ~~~bash
 # npm has 0.1.0-beta.1: capture only. Checkpoints, replay and forks need the package in this repository.
@@ -190,10 +190,11 @@ await client.completeRun({
 <details>
 <summary><strong>Python SDK and package availability</strong></summary>
 
-The Python client supports evidence capture. Install it from this repository: PyPI has only the older **0.1.0b1**. The JavaScript/TypeScript host replay/fork runner does not execute Python host code.
+The Python client supports evidence capture. PyPI has **0.1.0b1**, without checkpoints; the current version installs from this repository. The JavaScript/TypeScript host replay/fork runner does not execute Python host code.
 
 ~~~bash
-pip install ./packages/client-python
+pip install reeprov-client            # 0.1.0b1
+pip install ./packages/client-python  # current version, from a checkout
 ~~~
 
 [Python SDK guide](packages/client-python/README.md).

@@ -35,10 +35,36 @@ await post("/api/runs/start", {
   summary: ticket,
 });
 
+const event = (name, fields) => ({
+  event_id: `${runId}:${name}`,
+  run_id: runId,
+  workflow_id: "main",
+  agent_id: "connect-http-agent",
+  timestamp: new Date().toISOString(),
+  status: "completed",
+  ...fields,
+});
+await post("/api/traces/events", {
+  events: [
+    event("tool", {
+      event_type: "tool_call_completed",
+      status: fail ? "failed" : "completed",
+      metadata: { tool_name: "lookup_account", ...(fail ? { error_message: "no such account" } : {}) },
+    }),
+    event("model", {
+      event_type: "model_call_completed",
+      metadata: { model: "mock-classifier", provider: "local-mock" },
+    }),
+  ],
+});
+
+// Boundaries add the exact inputs and outputs. The ids make a retry safe.
 await post("/api/traces/boundaries", {
   boundaries: [
     {
       runId,
+      boundaryId: `${runId}:0`,
+      sequenceIndex: 0,
       boundaryType: "tool_call",
       name: "lookup_account",
       input: { account: fail ? "missing" : "acct-1" },
@@ -47,6 +73,8 @@ await post("/api/traces/boundaries", {
     },
     {
       runId,
+      boundaryId: `${runId}:1`,
+      sequenceIndex: 1,
       boundaryType: "model_call",
       name: "mock-classifier",
       input: { prompt: ticket },
