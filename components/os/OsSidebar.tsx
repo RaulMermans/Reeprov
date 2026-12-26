@@ -20,9 +20,9 @@ export function OsSidebar({
   const tools = visibleNav(readOnlyDemo).filter((item) => item.group === "tools");
 
   return (
-    <aside className={`os-sidebar${sidebarCollapsed ? " is-collapsed" : ""}`} aria-label="Workspace navigation">
+    <aside className={`os-sidebar${sidebarCollapsed ? " is-collapsed" : ""}`} aria-label="Workspace sidebar">
       <p className="os-nav-label">{sidebarCollapsed ? "Nav" : "Workspace"}</p>
-      <nav>
+      <nav aria-label="Workspace navigation">
         {primary.map((item) => (
           <NavLink key={item.id} item={item} active={active === item.id} collapsed={sidebarCollapsed} />
         ))}
@@ -49,7 +49,7 @@ export function OsSidebar({
           {tools.length > 0 ? (
             <>
               <p className="os-nav-label">Developer tools</p>
-              <nav>
+              <nav aria-label="Developer tools">
                 {tools.map((item) => (
                   <NavLink key={item.id} item={item} active={active === item.id} collapsed={false} />
                 ))}
