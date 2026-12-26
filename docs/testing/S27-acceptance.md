@@ -8,17 +8,17 @@ What was run, where, and what it showed. "Local" is a Linux container with Node 
 
 | Method | Clean install | Real runtime | HTTP ingestion | Persistence | Security | Hosted CI | Classification |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TypeScript SDK, npm 0.1.0-beta.1 | Pass | Node program, strict `tsc` | Pass | Pass | Pass | Pending | QUALIFIED for capture |
-| TypeScript SDK, repository | Packed archive | Same | Pass | Pass | Pass | Pending | QUALIFIED for capture |
-| Python SDK, PyPI 0.1.0b1 | Pass | Python program, 3.10 to 3.13 | Pass | Pass | Pass | Pending | QUALIFIED for capture |
-| Python SDK, repository | Built wheel | Same | Pass | Pass | Pass | Pending | QUALIFIED for capture |
-| REST | Nothing to install | `curl` and Node | Pass | Pass | Pass | Pending | QUALIFIED |
-| OTLP, Node exporter 0.57.2 | `npm ci` | Official exporter, JSON | Pass | Pass | Pass | Pending | QUALIFIED, observation only |
-| OTLP, Python exporter 1.46.2 | `pip` | Official exporter, protobuf | Pass | Pass | Pass | Pending | QUALIFIED, observation only |
-| LangGraph 1.3.6 | `pip`, Python 3.11+ | Real `StateGraph`, scripted model | Pass | Pass | Pass | Pending | QUALIFIED, observation only |
-| OpenAI Agents 0.30.0 | `pip` | Real `Runner`, scripted model | Pass | Pass | Pass | Pending | QUALIFIED, observation only |
-| Webhook | Nothing to install | HTTP client. **Not n8n** | Pass | Pass | Pass | Pending | QUALIFIED as REST |
-| Offline import | Nothing to install | JSON files | Pass | Pass | Pass | Pending | QUALIFIED, observation only |
+| TypeScript SDK, npm 0.1.0-beta.1 | Pass | Node program, strict `tsc` | Pass | Pass | Pass | Linux | QUALIFIED for capture |
+| TypeScript SDK, repository | Packed archive | Same | Pass | Pass | Pass | Linux | QUALIFIED for capture |
+| Python SDK, PyPI 0.1.0b1 | Pass | Python program, 3.10 to 3.13 | Pass | Pass | Pass | Linux | QUALIFIED for capture |
+| Python SDK, repository | Built wheel | Same | Pass | Pass | Pass | Linux | QUALIFIED for capture |
+| REST | Nothing to install | `curl` and Node | Pass | Pass | Pass | Linux | QUALIFIED |
+| OTLP, Node exporter 0.57.2 | `npm ci` | Official exporter, JSON | Pass | Pass | Pass | Linux | QUALIFIED, observation only |
+| OTLP, Python exporter 1.46.2 | `pip` | Official exporter, protobuf | Pass | Pass | Pass | Linux | QUALIFIED, observation only |
+| LangGraph 1.3.6 | `pip`, Python 3.11+ | Real `StateGraph`, scripted model | Pass | Pass | Pass | Linux | QUALIFIED, observation only |
+| OpenAI Agents 0.30.0 | `pip` | Real `Runner`, scripted model | Pass | Pass | Pass | Linux | QUALIFIED, observation only |
+| Webhook | Nothing to install | HTTP client. **Not n8n** | Pass | Pass | Pass | Linux | QUALIFIED as REST |
+| Offline import | Nothing to install | JSON files | Pass | Pass | Pass | Linux | QUALIFIED, observation only |
 
 "Security" is the same for every row: a wrong, a missing and a revoked key get 401, another project's key 403, and nothing is stored.
 
@@ -54,7 +54,18 @@ Records of the local runs: [files](s27-connectivity-files.json) with Python 3.13
 | SDK suites | `npm run test:sdk` | TypeScript 4, Python 12, all pass |
 | Browser acceptance | Playwright 1.57 | 15 pass, 1 skipped: the hosted demo needs a public URL |
 
-Hosted CI: pending.
+## Hosted CI
+
+On `8dab8dc`, in [pull request 65](https://github.com/RaulMermans/Reeprov/pull/65): the default gate, browser acceptance, data integrity and golden lifecycle on both stores, three-agent qualification, SDK validation, both container images, and connectivity with local trust on Ubuntu 24.04:
+
+| Python | Store | Methods |
+| --- | --- | --- |
+| 3.13 | PostgreSQL | All 11 |
+| 3.12 | Files | All 11 |
+| 3.11 | Files | All 11 |
+| 3.10 | Files | Both Python SDKs, Python OTLP exporter, OpenAI Agents. LangGraph needs 3.11 |
+
+macOS did not run there: GitHub had no arm64 runner for the job.
 
 ## Not verified
 
