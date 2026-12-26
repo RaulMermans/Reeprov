@@ -9,6 +9,7 @@
  * - Does not perform automated deployment: determines only whether evidence supports progression.
  */
 
+import { randomUUID } from "node:crypto";
 import {
   type RegressionBaseline,
   type RegressionGatePolicy,
@@ -19,6 +20,7 @@ import {
   regressionGateResultSchema,
   regressionReportSchema,
   regressionGateArtifactSchema,
+  computeBaselineEvidenceHash,
   CANONICAL_REGRESSION_SCHEMA_VERSION,
 } from "../contracts/regression";
 import { ComparabilityEngine, type CandidateEvaluationContext } from "./comparability";
@@ -42,6 +44,30 @@ export interface RunGateOptions {
   baselineCaseIds?: string[];
   policy: RegressionGatePolicy;
   persist?: boolean;
+}
+
+/**
+ * Reasons why this baseline cannot support any release decision. A gate that
+ * passes without a live, intact, same-project baseline would be a false verdict.
+ */
+function baselineDefects(options: RunGateOptions): string[] {
+  const { baseline, baselineEvalRun, baselineArtifact, candidateArtifact } = options;
+  const defects: string[] = [];
+  if (baseline.status !== "ACTIVE") {
+    defects.push(`Baseline "${baseline.baseline_id}" is ${baseline.status}; only an ACTIVE baseline can gate a release.`);
+  }
+  if (computeBaselineEvidenceHash(baseline) !== baseline.evidence_hash) {
+    defects.push(`Baseline "${baseline.baseline_id}" does not match its approval hash; its evidence changed after approval.`);
+  }
+  if (baseline.run_id && !baselineEvalRun) {
+    defects.push(`Baseline run "${baseline.run_id}" is not available, so there is nothing to compare against.`);
+  }
+  for (const [role, artifact] of [["Baseline", baselineArtifact], ["Candidate", candidateArtifact]] as const) {
+    if (artifact && artifact.identity.project_id !== baseline.project_id) {
+      defects.push(`${role} run "${artifact.identity.run_id}" belongs to another project than the baseline.`);
+    }
+  }
+  return defects;
 }
 
 export class RegressionGateEngine {
@@ -68,23 +94,31 @@ export class RegressionGateEngine {
       persist,
     } = options;
 
-    const gateId = `gate_${baseline.baseline_id}_${candidateRunId}_${Date.now()}`;
-    const reportId = `rep_${baseline.baseline_id}_${candidateRunId}_${Date.now()}`;
+    const suffix = `${Date.now()}_${randomUUID().slice(0, 8)}`;
+    const gateId = `gate_${baseline.baseline_id}_${candidateRunId}_${suffix}`;
+    const reportId = `rep_${baseline.baseline_id}_${candidateRunId}_${suffix}`;
 
     const proxy = proxyGateSignal(candidateArtifact);
 
     // 1. Comparability assessment (apples-to-oranges guard)
-    const comparability = ComparabilityEngine.assess(
+    const assessed = ComparabilityEngine.assess(
       baseline,
       candidateContext,
       baselineCaseIds
     );
+    const defects = baselineDefects(options);
+    const comparability: ComparabilityAssessment = defects.length > 0
+      ? { ...assessed, verdict: "NOT_COMPARABLE", reasons: [...defects, ...assessed.reasons] }
+      : assessed;
+    const rejection = assessed.verdict === "NOT_COMPARABLE"
+      ? "Candidate and baseline use incompatible evaluation dimensions."
+      : "The baseline cannot support a release decision.";
 
     // If NOT_COMPARABLE: return immediately with NOT_COMPARABLE status
     if (comparability.verdict === "NOT_COMPARABLE") {
-      const summary = `NOT_COMPARABLE: Candidate and baseline use incompatible evaluation dimensions. ${comparability.reasons.join("; ")}. ${comparability.suggested_bridge_eval ?? ""}`;
+      const summary = `NOT_COMPARABLE: ${rejection} ${comparability.reasons.join("; ")}. ${comparability.suggested_bridge_eval ?? ""}`;
       const failureReasons = [
-        `Apples-to-oranges comparison rejected: Candidate and baseline use incompatible evaluation dimensions.`,
+        assessed.verdict !== "NOT_COMPARABLE" ? rejection : `Apples-to-oranges comparison rejected: ${rejection}`,
         ...comparability.reasons,
         // Needs no baseline, so it still holds when nothing can be compared.
         ...(proxy?.findings ?? []).map((f) => `Moody Blues ${proxy?.verdict}: ${f.description}`),
@@ -133,7 +167,9 @@ export class RegressionGateEngine {
           observed_movement: "NOT_COMPARABLE",
         },
         limitations: [
-          "Candidate and baseline could not be meaningfully compared due to evaluation definition or dataset mismatches.",
+          assessed.verdict !== "NOT_COMPARABLE"
+            ? "No comparison was made because the baseline is not usable."
+            : "Candidate and baseline could not be meaningfully compared due to evaluation definition or dataset mismatches.",
         ],
         created_at: new Date().toISOString(),
       });
@@ -165,7 +201,10 @@ export class RegressionGateEngine {
     });
     if (proxy) {
       detection.findings.push(...proxy.findings);
-      detection.warnings.push(...proxy.notes.map((note) => `Moody Blues: ${note}`));
+      detection.warnings.push(
+        `Moody Blues ${proxy.verdict} is an external assertion: Reeprov checked its consistency, not its authenticity.`,
+        ...proxy.notes.map((note) => `Moody Blues: ${note}`),
+      );
     }
 
     // 3. Determine gate status

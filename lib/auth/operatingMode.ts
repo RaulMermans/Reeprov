@@ -17,8 +17,8 @@ import { getReeprovEnv } from "@/lib/config/env";
  * Resolves the active operating mode from the environment.
  * Defaults to PERSONAL_LOCAL.
  */
-export function getOperatingMode(): OperatingMode {
-  const raw = getReeprovEnv("REEPROV_MODE")?.toLowerCase().trim();
+export function getOperatingMode(env: NodeJS.ProcessEnv = process.env): OperatingMode {
+  const raw = getReeprovEnv("REEPROV_MODE", undefined, env)?.toLowerCase().trim();
   if (raw === "self_hosted" || raw === "private_self_hosted") {
     return "self_hosted";
   }
@@ -63,12 +63,12 @@ export function isLoopbackAddress(ip: string | null | undefined): boolean {
   }
 
   // IPv4 loopback range 127.0.0.0/8
-  if (host.startsWith("127.")) {
+  if (/^127(\.\d{1,3}){3}$/.test(host)) {
     return true;
   }
 
   // IPv4-mapped IPv6 loopback (e.g. ::ffff:127.0.0.1)
-  if (normalized.startsWith("::ffff:127.") || normalized === "::ffff:7f00:1") {
+  if (/^(\[)?::ffff:127(\.\d{1,3}){3}/.test(normalized) || normalized === "::ffff:7f00:1") {
     return true;
   }
 
@@ -76,35 +76,32 @@ export function isLoopbackAddress(ip: string | null | undefined): boolean {
 }
 
 /**
- * Checks whether an incoming HTTP request originates from a local loopback interface.
+ * Checks whether an incoming HTTP request is local.
+ *
+ * Headers can only take trust away. Next.js keeps a client's own
+ * X-Forwarded-For, so no header may grant local access by itself:
+ * - a server bound to a public interface trusts no request as local;
+ * - the Host must be a loopback name, which stops DNS rebinding;
+ * - every forwarded address must be loopback.
  */
 export function isLoopbackRequest(request: Request): boolean {
-  // If host header points to localhost or 127.0.0.1
-  const hostHeader = request.headers.get("host") || "";
-  const hostName = hostHeader.split(":")[0]?.toLowerCase();
-  const isLocalHost = hostName === "localhost" || hostName === "127.0.0.1" || hostName === "::1" || hostName?.startsWith("127.");
+  const boundHost = getReeprovEnv("REEPROV_HOST");
+  if (boundHost && !isLoopbackAddress(boundHost)) return false;
 
-  // Check client IP headers
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const realIp = request.headers.get("x-real-ip");
-
-  const clientIp = (forwardedFor ? forwardedFor.split(",")[0]?.trim() : null) || realIp;
-
-  if (clientIp) {
-    return isLoopbackAddress(clientIp);
-  }
-
-  // Fallback to URL hostname if no IP headers provided
-  try {
-    const url = new URL(request.url);
-    if (isLoopbackAddress(url.hostname)) {
-      return true;
+  let host = request.headers.get("host");
+  if (!host) {
+    try {
+      host = new URL(request.url).host;
+    } catch {
+      return false;
     }
-  } catch {
-    // ignore URL parse errors
   }
+  if (!isLoopbackAddress(host)) return false;
 
-  return isLocalHost;
+  const forwarded = [request.headers.get("x-forwarded-for"), request.headers.get("x-real-ip")]
+    .filter((value): value is string => Boolean(value))
+    .flatMap((value) => value.split(","));
+  return forwarded.every((address) => isLoopbackAddress(address));
 }
 
 /**

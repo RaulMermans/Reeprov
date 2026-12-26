@@ -4,7 +4,7 @@
  * Evidence must travel through HTTP ingest. Does not seed run records.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { writeFile, rm, mkdir } from "node:fs/promises";
+import { writeFile, rm } from "node:fs/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -18,7 +18,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const requestedPort = process.env.QUALIFY_PORT ? Number(process.env.QUALIFY_PORT) : undefined;
 let port = requestedPort ?? 3020;
 let base = process.env.QUALIFY_BASE_URL ?? `http://127.0.0.1:${port}`;
-const evidencePath = join(root, "docs/sprints/s15.1-qualification-evidence.json");
+// The Sprint 15.1 evidence file is history: write to it only when asked to.
+const evidencePath = process.env.QUALIFY_EVIDENCE ?? join(tmpdir(), "reeprov-three-agents.json");
 const skipServer = Boolean(process.env.QUALIFY_BASE_URL);
 
 function freePort() {
@@ -38,6 +39,8 @@ function run(cmd, args, opts = {}) {
     cwd: opts.cwd ?? root,
     env: { ...process.env, ...opts.env },
     stdio: opts.stdio ?? ["ignore", "pipe", "pipe"],
+    // Its own process group: npx starts the server as a child that must stop too.
+    detached: true,
   });
   return result;
 }
@@ -312,7 +315,6 @@ console.log(started.run_id);
 
     evidence.finished_at = new Date().toISOString();
     evidence.result = "pass";
-    await mkdir(join(root, "docs/sprints"), { recursive: true });
     await writeFile(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`);
     console.log(`qualification pass: ${evidencePath}`);
     console.log(JSON.stringify({
@@ -324,14 +326,16 @@ console.log(started.run_id);
     evidence.result = "fail";
     evidence.error = String(error);
     evidence.finished_at = new Date().toISOString();
-    await mkdir(join(root, "docs/sprints"), { recursive: true });
     await writeFile(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`).catch(() => undefined);
     console.error(error);
     process.exitCode = 1;
   } finally {
     if (server) {
-      server.kill("SIGTERM");
-      server.kill("SIGKILL");
+      try {
+        process.kill(-server.pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
     }
     await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
   }

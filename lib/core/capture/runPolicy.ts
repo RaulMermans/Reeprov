@@ -98,7 +98,7 @@ export function refreshCanonicalFromLegacy(existing: RunArtifact | null, legacy:
 }
 
 export interface FinalizeRunInput {
-  status: "completed" | "failed";
+  status: "completed" | "degraded" | "failed";
   completedAt: string;
   durationMs?: number;
   costUsd?: number;
@@ -135,7 +135,7 @@ export function finalizeCanonicalArtifact(
   artifact.evidence = {
     ...evidence,
     final_outcome: {
-      status: input.status === "completed" ? "SUCCESS" : "FAILURE",
+      status: input.status === "completed" ? "SUCCESS" : input.status === "degraded" ? "PARTIAL_SUCCESS" : "FAILURE",
       verification_status: "NOT_RUN",
       completed_at: input.completedAt,
       payload: input.output === undefined || policy.contentMode === "STRUCTURE_ONLY"

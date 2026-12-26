@@ -8,7 +8,7 @@
 
 ## Installation
 
-The package is not yet available on PyPI. From the Reeprov repository checkout:
+PyPI has only the older 0.1.0b1, without restorable checkpoints. For this version, from the Reeprov repository checkout:
 
 ```bash
 pip install ./packages/client-python

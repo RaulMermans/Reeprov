@@ -1,0 +1,682 @@
+{
+ "classes": {
+  "QUALIFIED": "Tests drive the real product path, run in hosted CI, and cover failure cases",
+  "PARTIALLY_QUALIFIED": "Tests drive the real path, but a stated part of it is untested",
+  "IMPLEMENTED_UNVERIFIED": "The code exists; nothing proves the whole path",
+  "EXPERIMENTAL": "Usable, may change, not to be relied on",
+  "PLANNED": "Not implemented",
+  "UNSUPPORTED": "Not implemented and not promised",
+  "DEPRECATED": "Works, will be removed"
+ },
+ "runs": {
+  "ci": "hosted CI on every pull request",
+  "local": "run by hand; hosted CI does not repeat it"
+ },
+ "distinctions": [
+  {
+   "not": "Observing a trace is not replaying it.",
+   "because": "OTLP spans and framework callbacks carry no recorded boundary to substitute."
+  },
+  {
+   "not": "An SDK that installs is not an integration that works.",
+   "because": "Only the methods listed here with evidence were exercised."
+  },
+  {
+   "not": "Seeing a checkpoint is not restoring it.",
+   "because": "Restoring needs registered state and a host that resumed from it."
+  },
+  {
+   "not": "An accepted request is not stored evidence.",
+   "because": "The answer counts every record as accepted, duplicate or rejected. Read it."
+  },
+  {
+   "not": "A finished evaluation is not a successful task.",
+   "because": "It says that the graders ran."
+  },
+  {
+   "not": "A finished experiment is not an improvement.",
+   "because": "That needs replay, comparison and evaluation evidence for the same runs."
+  },
+  {
+   "not": "Consistent evidence is not authentic evidence.",
+   "because": "Hashes show that a record did not change after it arrived, not that it was true."
+  },
+  {
+   "not": "An external verdict is not an independent verification.",
+   "because": "A Moody Blues verdict stays asserted, also when its bundle is consistent."
+  },
+  {
+   "not": "A local pass is not a hosted pass.",
+   "because": "The tables say where each piece of evidence runs."
+  }
+ ],
+ "capabilities": [
+  {
+   "id": "capture-rest",
+   "area": "Connect and capture",
+   "name": "REST capture",
+   "class": "QUALIFIED",
+   "evidence": [
+    "tests/s15/connectIngest.route.test.ts",
+    "tests/s26/ingestionConvergence.test.ts",
+    "scripts/qualify-three-agents.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Order and content are what the client sends. Reeprov checks consistency, not truth.",
+   "connect": [
+    "rest"
+   ]
+  },
+  {
+   "id": "capture-typescript",
+   "area": "Connect and capture",
+   "name": "TypeScript SDK capture",
+   "class": "QUALIFIED",
+   "evidence": [
+    "packages/client-typescript/tests/client.test.ts",
+    "scripts/qualify-three-agents.mjs",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "The version in this repository. npm has 0.1.0-beta.1, which has no restorable checkpoints.",
+   "connect": [
+    "typescript"
+   ]
+  },
+  {
+   "id": "capture-python",
+   "area": "Connect and capture",
+   "name": "Python SDK capture",
+   "class": "QUALIFIED",
+   "evidence": [
+    "packages/client-python/tests/test_client.py",
+    "scripts/qualify-three-agents.mjs",
+    "tests/s26/ingestionConvergence.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "The version in this repository. PyPI has 0.1.0b1; its events were tested by hand against this server.",
+   "connect": [
+    "python"
+   ]
+  },
+  {
+   "id": "capture-webhook",
+   "area": "Connect and capture",
+   "name": "Webhook capture",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s16/webhook.ingest.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "The REST contract. No n8n workflow was executed.",
+   "connect": [
+    "webhook"
+   ]
+  },
+  {
+   "id": "capture-otlp",
+   "area": "Connect and capture",
+   "name": "OTLP/HTTP traces",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s16/otlp.ingest.test.ts",
+    "tests/s16/otlp.integrity.test.ts",
+    "tests/s19/otlp.official-exporter.test.ts",
+    "tests/s19/framework.http.test.ts"
+   ],
+   "runs": [
+    "ci",
+    "local"
+   ],
+   "limits": "The official Node exporter runs in CI, the Python exporter only locally. Spans are observation, never replay.",
+   "connect": [
+    "otlp"
+   ]
+  },
+  {
+   "id": "capture-otlp-other",
+   "area": "Connect and capture",
+   "name": "OTLP/gRPC, metrics and logs",
+   "class": "UNSUPPORTED",
+   "evidence": [],
+   "runs": [],
+   "limits": "Use OTLP/HTTP traces."
+  },
+  {
+   "id": "adapter-langgraph",
+   "area": "Connect and capture",
+   "name": "LangGraph adapter",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "tests/s19/framework.http.test.ts"
+   ],
+   "runs": [
+    "local"
+   ],
+   "limits": "Python StateGraph callbacks. Checkpoint ids are metadata. Hosted CI skips it because the package is not installed there.",
+   "connect": [
+    "langgraph"
+   ]
+  },
+  {
+   "id": "adapter-openai-agents",
+   "area": "Connect and capture",
+   "name": "OpenAI Agents adapter",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "tests/s19/framework.http.test.ts"
+   ],
+   "runs": [
+    "local"
+   ],
+   "limits": "Python Runner with a scripted model. Hosted CI skips it because the package is not installed there.",
+   "connect": [
+    "openai-agents"
+   ]
+  },
+  {
+   "id": "adapter-other-frameworks",
+   "area": "Connect and capture",
+   "name": "Native adapters for CrewAI, Claude Agent SDK and n8n",
+   "class": "UNSUPPORTED",
+   "evidence": [],
+   "runs": [],
+   "limits": "No adapter exists. Use an SDK, REST or OTLP.",
+   "connect": [
+    "framework-generic"
+   ]
+  },
+  {
+   "id": "import-artifact",
+   "area": "Connect and capture",
+   "name": "Artifact import",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "tests/s16/import.test.ts",
+    "tests/s19/import.isolation.test.ts",
+    "tests/s26/ingestionConvergence.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "JSON up to 2 MB. An imported artifact is as trustworthy as whoever exported it.",
+   "connect": [
+    "offline-import"
+   ]
+  },
+  {
+   "id": "capture-handoffs",
+   "area": "Connect and capture",
+   "name": "Agent identity and handoffs",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "lib/core/contracts/__tests__/p1RuntimeEvidence.test.ts",
+    "research/swarmguard-testbed/__tests__/e2e.offline.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Recorded when the client declares them. No external multi-agent framework was qualified."
+  },
+  {
+   "id": "redaction",
+   "area": "Store and observe",
+   "name": "Redaction before storage",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "lib/core/capture/__tests__/redaction.test.ts",
+    "tests/s16/otlp.integrity.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Pattern-based: a secret in an unknown format is stored as sent. STRUCTURE_ONLY avoids payloads."
+  },
+  {
+   "id": "persistence-files",
+   "area": "Store and observe",
+   "name": "File store",
+   "class": "QUALIFIED",
+   "evidence": [
+    "tests/s26/dataIntegrity.test.ts",
+    "tests/s26/ingestionConvergence.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "One machine. A case-insensitive file system was not tested."
+  },
+  {
+   "id": "persistence-postgres",
+   "area": "Store and observe",
+   "name": "PostgreSQL store",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s26/dataIntegrity.test.ts",
+    "tests/s26/ingestionConvergence.test.ts",
+    "tests/s19/postgres.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "PostgreSQL 16, one server process. No managed provider, connection pooler, replica or second server was tested."
+  },
+  {
+   "id": "execution-graph",
+   "area": "Store and observe",
+   "name": "Execution graph and timeline",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "lib/visualGraph/__tests__/buildVisualRunGraph.test.ts",
+    "lib/visualGraph/__tests__/genericity.test.ts",
+    "tests/browser/connect-agent.spec.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Timeline playback is not replay. Large runs were not measured."
+  },
+  {
+   "id": "context-memory-diagnostics",
+   "area": "Store and observe",
+   "name": "Context and memory diagnostics",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "lib/core/intelligence/__tests__/contextIntelligence.test.ts",
+    "lib/core/intelligence/__tests__/memoryIntelligence.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Heuristics on fixtures. No real agent run confirmed their findings."
+  },
+  {
+   "id": "replay-recorded",
+   "area": "Reproduce",
+   "name": "Recorded-boundary replay",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/core/replay/__tests__/replayRuntime.test.ts",
+    "lib/core/replay/__tests__/runtimeTrust.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Substitutes recorded outputs. A self-check of the recording is not a re-run of the agent."
+  },
+  {
+   "id": "replay-host-typescript",
+   "area": "Reproduce",
+   "name": "Host replay (TypeScript agents)",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s13/externalReplayFork.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Qualified on one reference agent. The runner on the developer's machine reports the result; the server checks that it is consistent."
+  },
+  {
+   "id": "replay-host-python",
+   "area": "Reproduce",
+   "name": "Host replay (Python agents)",
+   "class": "UNSUPPORTED",
+   "evidence": [
+    "lib/core/external/hostRunner.ts"
+   ],
+   "runs": [],
+   "limits": "Answers UNSUPPORTED_HOST_LANGUAGE."
+  },
+  {
+   "id": "replay-isolation",
+   "area": "Reproduce",
+   "name": "Operating-system isolation for host code",
+   "class": "UNSUPPORTED",
+   "evidence": [
+    "docs/security/S13-execution-boundaries.md"
+   ],
+   "runs": [],
+   "limits": "Network blocking intercepts Node APIs. Run untrusted code in your own container."
+  },
+  {
+   "id": "checkpoint-observation",
+   "area": "Reproduce",
+   "name": "Checkpoint observation",
+   "class": "QUALIFIED",
+   "evidence": [
+    "tests/s13/externalReplayFork.test.ts",
+    "tests/s13/sdkParity.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Says that a checkpoint was reached. Never restorable."
+  },
+  {
+   "id": "checkpoint-restoration",
+   "area": "Reproduce",
+   "name": "Checkpoint restoration and fork",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s13/externalReplayFork.test.ts",
+    "lib/core/fork/__tests__/forkRuntime.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "TypeScript hosts, one reference agent. A snapshot with redacted state cannot be restored."
+  },
+  {
+   "id": "comparison",
+   "area": "Diagnose and experiment",
+   "name": "Run comparison",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/core/comparison/__tests__/runComparison.test.ts",
+    "tests/s26/evidenceAuthority.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Finds where runs differ, not why. Both runs must belong to one project."
+  },
+  {
+   "id": "investigations",
+   "area": "Diagnose and experiment",
+   "name": "Investigations and hypotheses",
+   "class": "QUALIFIED",
+   "evidence": [
+    "tests/s17/investigation.test.ts",
+    "tests/s19/restart.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "One operator. No per-user authorship."
+  },
+  {
+   "id": "experiment-verification",
+   "area": "Diagnose and experiment",
+   "name": "Experiment verification",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s18/experiment.test.ts",
+    "tests/s18/qualification.test.ts",
+    "tests/s26/evidenceAuthority.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "The server derives it, partly from what the replay runner reports. Holds for the tested case, not in general."
+  },
+  {
+   "id": "experiment-batches",
+   "area": "Diagnose and experiment",
+   "name": "Batch experiment runner",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "lib/core/experiment/__tests__/experimentPlanningAndGovernor.test.ts",
+    "lib/core/experiment/__tests__/referenceProofs.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Fixture adapters. No paid model was called."
+  },
+  {
+   "id": "evals-deterministic",
+   "area": "Verify and prevent regression",
+   "name": "Deterministic evaluation",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/core/evals/__tests__/gradersAndRunner.test.ts",
+    "tests/s26/dataIntegrity.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "A completed evaluation is not a passed task. Datasets, unlike suites, can still change within a version."
+  },
+  {
+   "id": "evals-model-graded",
+   "area": "Verify and prevent regression",
+   "name": "Model-graded evaluation",
+   "class": "IMPLEMENTED_UNVERIFIED",
+   "evidence": [
+    "lib/core/evals/graders/modelJudge.ts"
+   ],
+   "runs": [],
+   "limits": "Never run against a model provider in this repository's qualification."
+  },
+  {
+   "id": "regression-gate",
+   "area": "Verify and prevent regression",
+   "name": "Baselines and regression gate",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/core/regression/__tests__/regressionEngine.test.ts",
+    "tests/s26/gatePreconditions.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "The HTTP route answers 200 for every verdict. CI must read exit_code or use the CLI."
+  },
+  {
+   "id": "moody-blues-evidence",
+   "area": "Verify and prevent regression",
+   "name": "Moody Blues verdicts",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "lib/integrations/moody-blues/__tests__",
+    "tests/s26/evidenceAuthority.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "An external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. Moody Blues itself did not run in this qualification."
+  },
+  {
+   "id": "evidence-authenticity",
+   "area": "Verify and prevent regression",
+   "name": "Signed evidence",
+   "class": "PLANNED",
+   "evidence": [
+    "docs/ROADMAP.md"
+   ],
+   "runs": [],
+   "limits": "Nothing proves who produced a record beyond the ingest key that sent it."
+  },
+  {
+   "id": "drift-and-release-evidence",
+   "area": "Verify and prevent regression",
+   "name": "Policy drift, capability snapshots and release evidence",
+   "class": "IMPLEMENTED_UNVERIFIED",
+   "evidence": [
+    "lib/core/policyDrift/detector.ts",
+    "lib/core/capability/snapshot.ts",
+    "lib/core/releases/snapshot.ts"
+   ],
+   "runs": [],
+   "limits": "Only policy drift has a unit test. No end-to-end run."
+  },
+  {
+   "id": "project-scoping",
+   "area": "Operate and secure",
+   "name": "Project-scoped ingest keys",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/auth/__tests__/ingestIsolation.test.ts",
+    "tests/s15.1/credentialLifecycle.route.test.ts",
+    "tests/s26/ingestionConvergence.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Scopes writing. The operator's key reads every project."
+  },
+  {
+   "id": "access-modes",
+   "area": "Operate and secure",
+   "name": "Access modes",
+   "class": "QUALIFIED",
+   "evidence": [
+    "lib/auth/__tests__/routeSecurityContract.test.ts",
+    "lib/auth/__tests__/selfHosted.test.ts",
+    "tests/s26/accessBoundary.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "One owner. personal_local belongs on a loopback address; start it with the launcher, which enforces that."
+  },
+  {
+   "id": "multi-user",
+   "area": "Operate and secure",
+   "name": "Multiple users or tenants",
+   "class": "UNSUPPORTED",
+   "evidence": [],
+   "runs": [],
+   "limits": "One access key per deployment."
+  },
+  {
+   "id": "project-export",
+   "area": "Operate and secure",
+   "name": "Project export",
+   "class": "IMPLEMENTED_UNVERIFIED",
+   "evidence": [
+    "lib/projects/projectExport.ts",
+    "lib/projects/__tests__/projects.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump."
+  },
+  {
+   "id": "cli",
+   "area": "Operate and secure",
+   "name": "Command line",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "tests/s26/cli.test.ts",
+    "lib/core/evals/__tests__/persistenceAndCli.test.ts",
+    "scripts/qualify-golden-lifecycle.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Runs from a checkout. Not published."
+  },
+  {
+   "id": "container",
+   "area": "Operate and secure",
+   "name": "Container image",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "Dockerfile",
+    ".github/workflows/cloud-demo.yml"
+   ],
+   "runs": [
+    "ci",
+    "local"
+   ],
+   "limits": "CI builds and starts both images. An upgrade on an existing volume was not tested."
+  },
+  {
+   "id": "sdk-registries",
+   "area": "Operate and secure",
+   "name": "SDKs on npm and PyPI",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "docs/architecture/api-stability.md"
+   ],
+   "runs": [
+    "local"
+   ],
+   "limits": "Only 0.1.0-beta.1 / 0.1.0b1 are published. The current version is not."
+  },
+  {
+   "id": "repository-scanner",
+   "area": "Operate and secure",
+   "name": "Repository scanner",
+   "class": "PARTIALLY_QUALIFIED",
+   "evidence": [
+    "lib/scanner/__tests__/scanner.test.ts",
+    "lib/scanner/__tests__/governance.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Static files only. Reading from GitHub was not part of this qualification."
+  },
+  {
+   "id": "llm-auditors",
+   "area": "Operate and secure",
+   "name": "LLM auditors",
+   "class": "IMPLEMENTED_UNVERIFIED",
+   "evidence": [
+    "lib/llm/client.ts"
+   ],
+   "runs": [],
+   "limits": "Off by default."
+  },
+  {
+   "id": "research-testbed",
+   "area": "Research and legacy",
+   "name": "Multi-agent research testbed",
+   "class": "EXPERIMENTAL",
+   "evidence": [
+    "research/swarmguard-testbed/__tests__/e2e.offline.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Offline scenarios. Not a product feature."
+  },
+  {
+   "id": "swarmguard-detection",
+   "area": "Research and legacy",
+   "name": "SwarmGuard detection in the product",
+   "class": "PLANNED",
+   "evidence": [
+    "docs/research/swarmguard-methodology.md"
+   ],
+   "runs": [],
+   "limits": "Optional and after V1."
+  },
+  {
+   "id": "legacy-names",
+   "area": "Research and legacy",
+   "name": "Names from before the rename to Reeprov",
+   "class": "DEPRECATED",
+   "evidence": [
+    "packages/client-typescript/tests/client.test.ts",
+    "docs/migration/agentpulse-to-reeprov.md"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Old client classes, environment variables and commands still work."
+  }
+ ]
+}

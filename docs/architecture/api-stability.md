@@ -1,6 +1,6 @@
 # Reeprov Public API & Contract Stability Classification
 
-This document formally defines the stability taxonomy and compatibility commitments for Reeprov interfaces as of version `0.1.0-beta.1`.
+This document formally defines the stability taxonomy and compatibility commitments for Reeprov interfaces as of version `0.2.0-beta.1`.
 
 ---
 
@@ -20,10 +20,10 @@ This document formally defines the stability taxonomy and compatibility commitme
 | Interface / Component | Classification | Package / Location | Notes |
 |---|---|---|---|
 | **HTTP Ingest API** | `PUBLIC` | `POST /api/runs/*`, `POST /api/traces/*` | Standard JSON contracts for external agents. |
-| **TypeScript Client SDK** | `PUBLIC` | `@reeprov/client` | Official npm package. |
-| **Python Client SDK** | `PUBLIC` | `reeprov-client` | Official PyPI package. |
+| **TypeScript Client SDK** | `PUBLIC` | `@reeprov/client` | npm has 0.1.0-beta.1; the current version is in this repository. |
+| **Python Client SDK** | `PUBLIC` | `reeprov-client` | PyPI has 0.1.0b1; the current version is in this repository. |
 | **CLI (`pulse`)** | `REPO-LOCAL PUBLIC/BETA` | `bin/pulse.mjs` (`npm run pulse -- ...`) | Repo-local developer tool commands (`data-path`, `projects`, `replay`, `diff`, `regression check`). Not registry-distributed; run via `npm run pulse -- <cmd>` within repository. |
-| **RunArtifact Schema** | `PUBLIC` (Beta) | `lib/core/contracts/runArtifact.ts` | Serialized canonical execution evidence envelope (`schemaVersion: 1.0.0-beta`). |
+| **RunArtifact Schema** | `PUBLIC` (Beta) | `lib/core/contracts/runArtifact.ts` | Serialized canonical execution evidence envelope (`schema_version: 1.0.0-alpha`). |
 | **Execution Boundary Schema** | `PUBLIC` (Beta) | `lib/core/contracts/replay.ts` | Model calls, tool invocations, retrieval operations, and checkpoints. |
 | **Evaluation Suite Schema** | `PUBLIC` (Beta) | `lib/core/contracts/evalDefinitions.ts` | Declarative eval suites and test case assertions. |
 | **Project Export Bundle** | `PUBLIC` (Beta) | `lib/projects/projectExport.ts` | Portable JSON project export manifest (`version: 1`). |

@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/errors";
 import { getRunStore, touchIntegrationForProject } from "@/lib/db/getStores";
 import { mutateCanonicalRun, getCanonicalRun } from "@/lib/core/capture/persistence";
 import { applyPolicyToTraceEvent, capturePolicyForRun, refreshCanonicalFromLegacy } from "@/lib/core/capture/runPolicy";
@@ -97,7 +98,7 @@ export async function persistNormalizedResult(
       if (!created.saved) throw new Error(created.warning ?? "persistence_unavailable");
       existing = await store.getRun(result.runId);
     } else if (existing.runRecord.project_id !== projectId) {
-      throw Object.assign(new Error("run_id_conflict"), { code: "run_id_conflict" });
+      throw new ApiError(409, "run_id_conflict", `run_id "${result.runId}" already exists for a different project.`, true);
     }
 
     const policy = capturePolicyForRun(await getCanonicalRun(result.runId));
@@ -107,24 +108,23 @@ export async function persistNormalizedResult(
         rejected += 1;
         continue;
       }
-      const prior = existing?.traceEvents.find((e) => e.event_id === parsed.data.event_id);
-      if (prior) {
-        if (eventFingerprint(prior) !== eventFingerprint(parsed.data)) {
-          conflicts.push({ event_id: parsed.data.event_id, reason: "conflicting_duplicate" });
-        } else {
-          duplicates += 1;
-        }
-        continue;
-      }
       const event: TraceEvent = applyPolicyToTraceEvent(parsed.data, policy);
       const appended = await store.appendTraceEvent(result.runId, event);
       if (appended.warning) {
         rejected += 1;
         continue;
       }
-      if (appended.appended) accepted += 1;
-      else duplicates += 1;
+      if (appended.appended) {
+        accepted += 1;
+        continue;
+      }
       existing = await store.getRun(result.runId);
+      const prior = existing?.traceEvents.find((e) => e.event_id === event.event_id);
+      if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
+        conflicts.push({ event_id: event.event_id, reason: "conflicting_duplicate" });
+      } else {
+        duplicates += 1;
+      }
     }
 
     const saved = await store.getRun(result.runId);
@@ -177,7 +177,9 @@ export async function persistNormalizedResult(
         if (nextCompleteness === "complete") {
           refreshed.execution = {
             ...refreshed.execution,
-            status: refreshed.execution.status === "failed" ? "failed" : "completed",
+            status: refreshed.execution.status === "failed" || refreshed.execution.status === "degraded"
+              ? refreshed.execution.status
+              : "completed",
           };
         } else if (!completionLocked) {
           refreshed.execution = { ...refreshed.execution, status: "running" };

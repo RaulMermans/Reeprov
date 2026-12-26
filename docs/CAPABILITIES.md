@@ -1,0 +1,113 @@
+# Capabilities
+
+<!-- Generated from capabilities.json by scripts/render-capabilities.mjs. Edit the JSON, not this file. -->
+
+This is the only place that states how mature a capability is. Its source is [capabilities.json](capabilities.json); `tests/s26/capabilities.test.ts` checks it against the repository.
+
+## Classes
+
+| Class | Meaning | Count |
+| --- | --- | --- |
+| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 12 |
+| PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 14 |
+| IMPLEMENTED_UNVERIFIED | The code exists; nothing proves the whole path | 4 |
+| EXPERIMENTAL | Usable, may change, not to be relied on | 6 |
+| PLANNED | Not implemented | 2 |
+| UNSUPPORTED | Not implemented and not promised | 5 |
+| DEPRECATED | Works, will be removed | 1 |
+
+Where the evidence runs:
+
+- `ci`: hosted CI on every pull request
+- `local`: run by hand; hosted CI does not repeat it
+
+## What a class does not say
+
+- **Observing a trace is not replaying it.** OTLP spans and framework callbacks carry no recorded boundary to substitute.
+- **An SDK that installs is not an integration that works.** Only the methods listed here with evidence were exercised.
+- **Seeing a checkpoint is not restoring it.** Restoring needs registered state and a host that resumed from it.
+- **An accepted request is not stored evidence.** The answer counts every record as accepted, duplicate or rejected. Read it.
+- **A finished evaluation is not a successful task.** It says that the graders ran.
+- **A finished experiment is not an improvement.** That needs replay, comparison and evaluation evidence for the same runs.
+- **Consistent evidence is not authentic evidence.** Hashes show that a record did not change after it arrived, not that it was true.
+- **An external verdict is not an independent verification.** A Moody Blues verdict stays asserted, also when its bundle is consistent.
+- **A local pass is not a hosted pass.** The tables say where each piece of evidence runs.
+
+## Connect and capture
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| REST capture (`capture-rest`) | QUALIFIED | [connectIngest.route.test.ts](../tests/s15/connectIngest.route.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-three-agents.mjs](../scripts/qualify-three-agents.mjs) | ci | Order and content are what the client sends. Reeprov checks consistency, not truth. |
+| TypeScript SDK capture (`capture-typescript`) | QUALIFIED | [client.test.ts](../packages/client-typescript/tests/client.test.ts), [qualify-three-agents.mjs](../scripts/qualify-three-agents.mjs), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The version in this repository. npm has 0.1.0-beta.1, which has no restorable checkpoints. |
+| Python SDK capture (`capture-python`) | QUALIFIED | [test_client.py](../packages/client-python/tests/test_client.py), [qualify-three-agents.mjs](../scripts/qualify-three-agents.mjs), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts) | ci | The version in this repository. PyPI has 0.1.0b1; its events were tested by hand against this server. |
+| Webhook capture (`capture-webhook`) | PARTIALLY_QUALIFIED | [webhook.ingest.test.ts](../tests/s16/webhook.ingest.test.ts) | ci | The REST contract. No n8n workflow was executed. |
+| OTLP/HTTP traces (`capture-otlp`) | PARTIALLY_QUALIFIED | [otlp.ingest.test.ts](../tests/s16/otlp.ingest.test.ts), [otlp.integrity.test.ts](../tests/s16/otlp.integrity.test.ts), [otlp.official-exporter.test.ts](../tests/s19/otlp.official-exporter.test.ts), [framework.http.test.ts](../tests/s19/framework.http.test.ts) | ci, local | The official Node exporter runs in CI, the Python exporter only locally. Spans are observation, never replay. |
+| OTLP/gRPC, metrics and logs (`capture-otlp-other`) | UNSUPPORTED | none | nothing | Use OTLP/HTTP traces. |
+| LangGraph adapter (`adapter-langgraph`) | EXPERIMENTAL | [framework.http.test.ts](../tests/s19/framework.http.test.ts) | local | Python StateGraph callbacks. Checkpoint ids are metadata. Hosted CI skips it because the package is not installed there. |
+| OpenAI Agents adapter (`adapter-openai-agents`) | EXPERIMENTAL | [framework.http.test.ts](../tests/s19/framework.http.test.ts) | local | Python Runner with a scripted model. Hosted CI skips it because the package is not installed there. |
+| Native adapters for CrewAI, Claude Agent SDK and n8n (`adapter-other-frameworks`) | UNSUPPORTED | none | nothing | No adapter exists. Use an SDK, REST or OTLP. |
+| Artifact import (`import-artifact`) | EXPERIMENTAL | [import.test.ts](../tests/s16/import.test.ts), [import.isolation.test.ts](../tests/s19/import.isolation.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts) | ci | JSON up to 2 MB. An imported artifact is as trustworthy as whoever exported it. |
+| Agent identity and handoffs (`capture-handoffs`) | PARTIALLY_QUALIFIED | [p1RuntimeEvidence.test.ts](../lib/core/contracts/__tests__/p1RuntimeEvidence.test.ts), [e2e.offline.test.ts](../research/swarmguard-testbed/__tests__/e2e.offline.test.ts) | ci | Recorded when the client declares them. No external multi-agent framework was qualified. |
+
+## Store and observe
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Redaction before storage (`redaction`) | PARTIALLY_QUALIFIED | [redaction.test.ts](../lib/core/capture/__tests__/redaction.test.ts), [otlp.integrity.test.ts](../tests/s16/otlp.integrity.test.ts) | ci | Pattern-based: a secret in an unknown format is stored as sent. STRUCTURE_ONLY avoids payloads. |
+| File store (`persistence-files`) | QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | One machine. A case-insensitive file system was not tested. |
+| PostgreSQL store (`persistence-postgres`) | PARTIALLY_QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [postgres.test.ts](../tests/s19/postgres.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | PostgreSQL 16, one server process. No managed provider, connection pooler, replica or second server was tested. |
+| Execution graph and timeline (`execution-graph`) | PARTIALLY_QUALIFIED | [buildVisualRunGraph.test.ts](../lib/visualGraph/__tests__/buildVisualRunGraph.test.ts), [genericity.test.ts](../lib/visualGraph/__tests__/genericity.test.ts), [connect-agent.spec.ts](../tests/browser/connect-agent.spec.ts) | ci | Timeline playback is not replay. Large runs were not measured. |
+| Context and memory diagnostics (`context-memory-diagnostics`) | EXPERIMENTAL | [contextIntelligence.test.ts](../lib/core/intelligence/__tests__/contextIntelligence.test.ts), [memoryIntelligence.test.ts](../lib/core/intelligence/__tests__/memoryIntelligence.test.ts) | ci | Heuristics on fixtures. No real agent run confirmed their findings. |
+
+## Reproduce
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Recorded-boundary replay (`replay-recorded`) | QUALIFIED | [replayRuntime.test.ts](../lib/core/replay/__tests__/replayRuntime.test.ts), [runtimeTrust.test.ts](../lib/core/replay/__tests__/runtimeTrust.test.ts) | ci | Substitutes recorded outputs. A self-check of the recording is not a re-run of the agent. |
+| Host replay (TypeScript agents) (`replay-host-typescript`) | PARTIALLY_QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | Qualified on one reference agent. The runner on the developer's machine reports the result; the server checks that it is consistent. |
+| Host replay (Python agents) (`replay-host-python`) | UNSUPPORTED | [hostRunner.ts](../lib/core/external/hostRunner.ts) | nothing | Answers UNSUPPORTED_HOST_LANGUAGE. |
+| Operating-system isolation for host code (`replay-isolation`) | UNSUPPORTED | [S13-execution-boundaries.md](../docs/security/S13-execution-boundaries.md) | nothing | Network blocking intercepts Node APIs. Run untrusted code in your own container. |
+| Checkpoint observation (`checkpoint-observation`) | QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [sdkParity.test.ts](../tests/s13/sdkParity.test.ts) | ci | Says that a checkpoint was reached. Never restorable. |
+| Checkpoint restoration and fork (`checkpoint-restoration`) | PARTIALLY_QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [forkRuntime.test.ts](../lib/core/fork/__tests__/forkRuntime.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | TypeScript hosts, one reference agent. A snapshot with redacted state cannot be restored. |
+
+## Diagnose and experiment
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Run comparison (`comparison`) | QUALIFIED | [runComparison.test.ts](../lib/core/comparison/__tests__/runComparison.test.ts), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | Finds where runs differ, not why. Both runs must belong to one project. |
+| Investigations and hypotheses (`investigations`) | QUALIFIED | [investigation.test.ts](../tests/s17/investigation.test.ts), [restart.test.ts](../tests/s19/restart.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | One operator. No per-user authorship. |
+| Experiment verification (`experiment-verification`) | PARTIALLY_QUALIFIED | [experiment.test.ts](../tests/s18/experiment.test.ts), [qualification.test.ts](../tests/s18/qualification.test.ts), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The server derives it, partly from what the replay runner reports. Holds for the tested case, not in general. |
+| Batch experiment runner (`experiment-batches`) | EXPERIMENTAL | [experimentPlanningAndGovernor.test.ts](../lib/core/experiment/__tests__/experimentPlanningAndGovernor.test.ts), [referenceProofs.test.ts](../lib/core/experiment/__tests__/referenceProofs.test.ts) | ci | Fixture adapters. No paid model was called. |
+
+## Verify and prevent regression
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Deterministic evaluation (`evals-deterministic`) | QUALIFIED | [gradersAndRunner.test.ts](../lib/core/evals/__tests__/gradersAndRunner.test.ts), [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | A completed evaluation is not a passed task. Datasets, unlike suites, can still change within a version. |
+| Model-graded evaluation (`evals-model-graded`) | IMPLEMENTED_UNVERIFIED | [modelJudge.ts](../lib/core/evals/graders/modelJudge.ts) | nothing | Never run against a model provider in this repository's qualification. |
+| Baselines and regression gate (`regression-gate`) | QUALIFIED | [regressionEngine.test.ts](../lib/core/regression/__tests__/regressionEngine.test.ts), [gatePreconditions.test.ts](../tests/s26/gatePreconditions.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The HTTP route answers 200 for every verdict. CI must read exit_code or use the CLI. |
+| Moody Blues verdicts (`moody-blues-evidence`) | PARTIALLY_QUALIFIED | [__tests__](../lib/integrations/moody-blues/__tests__), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts) | ci | An external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. Moody Blues itself did not run in this qualification. |
+| Signed evidence (`evidence-authenticity`) | PLANNED | [ROADMAP.md](../docs/ROADMAP.md) | nothing | Nothing proves who produced a record beyond the ingest key that sent it. |
+| Policy drift, capability snapshots and release evidence (`drift-and-release-evidence`) | IMPLEMENTED_UNVERIFIED | [detector.ts](../lib/core/policyDrift/detector.ts), [snapshot.ts](../lib/core/capability/snapshot.ts), [snapshot.ts](../lib/core/releases/snapshot.ts) | nothing | Only policy drift has a unit test. No end-to-end run. |
+
+## Operate and secure
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Project-scoped ingest keys (`project-scoping`) | QUALIFIED | [ingestIsolation.test.ts](../lib/auth/__tests__/ingestIsolation.test.ts), [credentialLifecycle.route.test.ts](../tests/s15.1/credentialLifecycle.route.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | Scopes writing. The operator's key reads every project. |
+| Access modes (`access-modes`) | QUALIFIED | [routeSecurityContract.test.ts](../lib/auth/__tests__/routeSecurityContract.test.ts), [selfHosted.test.ts](../lib/auth/__tests__/selfHosted.test.ts), [accessBoundary.test.ts](../tests/s26/accessBoundary.test.ts) | ci | One owner. personal_local belongs on a loopback address; start it with the launcher, which enforces that. |
+| Multiple users or tenants (`multi-user`) | UNSUPPORTED | none | nothing | One access key per deployment. |
+| Project export (`project-export`) | IMPLEMENTED_UNVERIFIED | [projectExport.ts](../lib/projects/projectExport.ts), [projects.test.ts](../lib/projects/__tests__/projects.test.ts) | ci | Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump. |
+| Command line (`cli`) | PARTIALLY_QUALIFIED | [cli.test.ts](../tests/s26/cli.test.ts), [persistenceAndCli.test.ts](../lib/core/evals/__tests__/persistenceAndCli.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | Runs from a checkout. Not published. |
+| Container image (`container`) | PARTIALLY_QUALIFIED | [Dockerfile](../Dockerfile), [cloud-demo.yml](../.github/workflows/cloud-demo.yml) | ci, local | CI builds and starts both images. An upgrade on an existing volume was not tested. |
+| SDKs on npm and PyPI (`sdk-registries`) | PARTIALLY_QUALIFIED | [api-stability.md](../docs/architecture/api-stability.md) | local | Only 0.1.0-beta.1 / 0.1.0b1 are published. The current version is not. |
+| Repository scanner (`repository-scanner`) | PARTIALLY_QUALIFIED | [scanner.test.ts](../lib/scanner/__tests__/scanner.test.ts), [governance.test.ts](../lib/scanner/__tests__/governance.test.ts) | ci | Static files only. Reading from GitHub was not part of this qualification. |
+| LLM auditors (`llm-auditors`) | IMPLEMENTED_UNVERIFIED | [client.ts](../lib/llm/client.ts) | nothing | Off by default. |
+
+## Research and legacy
+
+| Capability | Class | Evidence | Runs in | Limits |
+| --- | --- | --- | --- | --- |
+| Multi-agent research testbed (`research-testbed`) | EXPERIMENTAL | [e2e.offline.test.ts](../research/swarmguard-testbed/__tests__/e2e.offline.test.ts) | ci | Offline scenarios. Not a product feature. |
+| SwarmGuard detection in the product (`swarmguard-detection`) | PLANNED | [swarmguard-methodology.md](../docs/research/swarmguard-methodology.md) | nothing | Optional and after V1. |
+| Names from before the rename to Reeprov (`legacy-names`) | DEPRECATED | [client.test.ts](../packages/client-typescript/tests/client.test.ts), [agentpulse-to-reeprov.md](../docs/migration/agentpulse-to-reeprov.md) | ci | Old client classes, environment variables and commands still work. |

@@ -13,7 +13,10 @@
 
 import { getDb } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/db/migrate";
+import { contentHashesIn, deleteFileContent, releaseDbContent } from "@/lib/core/capture/contentStore";
 import type { TraceEvent, ToolCallRecord, EvalResult, RunRecord } from "@/lib/proof-layer/schemas";
+import { removeRunFiles, terminalStatus } from "./runStore";
+import type postgres from "postgres";
 import type { AppendResult, RunStore, RunSummary, SavedRun, SaveRunResult } from "./runTypes";
 
 // ── Row → Domain mappers ──────────────────────────────────────────────────────
@@ -79,7 +82,10 @@ function rowToRunRecord(row: Record<string, any>): RunRecord {
     workflow_id: (row["workflow_id"] as string) ?? "",
     project_id: (row["project_id"] as string) ?? "",
     project_name: (row["project_name"] as string) ?? "",
-    status: (row["status"] as RunRecord["status"]) ?? "running",
+    // Canonical runs can also be cancelled or timed out; the legacy record calls both failed.
+    status: row["status"] === "cancelled" || row["status"] === "timed_out"
+      ? "failed"
+      : (row["status"] as RunRecord["status"]) ?? "running",
     summary: (row["summary"] as string) || "",
     started_at: isoString(row["started_at"]),
     completed_at: optionalIsoString(row["completed_at"]),
@@ -127,6 +133,8 @@ function rowToTraceEvent(row: Record<string, any>): TraceEvent {
     event_type: (row["event_type"] as TraceEvent["event_type"]) ?? "error",
     status: (row["status"] as TraceEvent["status"]) ?? undefined,
     node_id: (row["node_id"] as string | null) ?? undefined,
+    agent_id: (row["agent_id"] as string | null) ?? undefined,
+    parent_event_id: (row["parent_event_id"] as string | null) ?? undefined,
     timestamp: isoString(row["timestamp"]),
     duration_ms: numberOrUndefined(row["duration_ms"]),
     cost_usd: numberOrUndefined(row["cost_usd"]),
@@ -174,6 +182,120 @@ function rowToEvalResult(row: Record<string, any>): EvalResult {
   return evalResult;
 }
 
+type SqlHandle = postgres.Sql | postgres.TransactionSql;
+
+/** INTEGER columns reject the fractional milliseconds SDK timers produce. */
+const wholeMs = (value: number | undefined) => (value === undefined ? null : Math.round(value));
+const jsonOrNull = (sql: SqlHandle, value: unknown) => (value === undefined || value === null ? null : sql.json(value as never));
+const dateOrNull = (value: string | undefined) => (value ? new Date(value) : null);
+
+/** Each insert returns whether a row was stored; false means the id already existed. */
+async function insertEvent(sql: SqlHandle, runId: string, event: TraceEvent): Promise<boolean> {
+  const rows = await sql`
+    INSERT INTO ap_trace_events (
+      event_id, run_id, workflow_id, event_type, status, node_id, agent_id, parent_event_id,
+      timestamp, duration_ms, cost_usd, input_summary, output_summary, metadata
+    ) VALUES (
+      ${event.event_id}, ${runId}, ${event.workflow_id}, ${event.event_type}, ${event.status ?? null},
+      ${event.node_id ?? null}, ${event.agent_id ?? null}, ${event.parent_event_id ?? null},
+      ${new Date(event.timestamp)}, ${wholeMs(event.duration_ms)}, ${event.cost_usd ?? null},
+      ${event.input_summary ?? null}, ${event.output_summary ?? null}, ${jsonOrNull(sql, event.metadata)}
+    )
+    ON CONFLICT (event_id, run_id) DO NOTHING
+    RETURNING event_id
+  `;
+  return rows.length > 0;
+}
+
+async function insertToolCall(sql: SqlHandle, runId: string, toolCall: ToolCallRecord): Promise<boolean> {
+  const metadata = (toolCall as ToolCallRecord & { metadata?: unknown }).metadata;
+  const rows = await sql`
+    INSERT INTO ap_tool_calls (
+      tool_call_id, run_id, node_id, tool_name, permission_class, input_summary, output_summary,
+      status, error, started_at, completed_at, duration_ms, metadata
+    ) VALUES (
+      ${toolCall.tool_call_id}, ${runId}, ${toolCall.node_id}, ${toolCall.tool_name}, ${toolCall.permission_class},
+      ${toolCall.input_summary ?? null}, ${toolCall.output_summary ?? null}, ${toolCall.status}, ${toolCall.error ?? null},
+      ${dateOrNull(toolCall.started_at)}, ${dateOrNull(toolCall.completed_at)}, ${wholeMs(toolCall.duration_ms)},
+      ${jsonOrNull(sql, metadata)}
+    )
+    ON CONFLICT (tool_call_id, run_id) DO NOTHING
+    RETURNING tool_call_id
+  `;
+  return rows.length > 0;
+}
+
+async function insertEval(sql: SqlHandle, runId: string, evalResult: EvalResult): Promise<boolean> {
+  const metadata = (evalResult as EvalResult & { metadata?: unknown }).metadata;
+  const rows = await sql`
+    INSERT INTO ap_eval_results (
+      eval_id, run_id, node_id, name, type, score, passed, severity, findings, recommendation, metadata
+    ) VALUES (
+      ${evalResult.eval_id}, ${runId}, ${evalResult.node_id ?? null}, ${evalResult.name}, ${evalResult.type},
+      ${evalResult.score ?? null}, ${evalResult.passed}, ${evalResult.severity}, ${sql.json(evalResult.findings)},
+      ${evalResult.recommendation ?? null}, ${jsonOrNull(sql, metadata)}
+    )
+    ON CONFLICT (eval_id, run_id) DO NOTHING
+    RETURNING eval_id
+  `;
+  return rows.length > 0;
+}
+
+/**
+ * Stores the legacy projection of a canonical artifact. Records that were
+ * ingested directly keep their row; only missing ones are added.
+ */
+export async function insertProjectedRecords(sql: SqlHandle, run: SavedRun): Promise<void> {
+  const runId = run.runRecord.run_id;
+  const known = async (table: string, column: string) =>
+    new Set((await sql`SELECT ${sql(column)} AS id FROM ${sql(table)} WHERE run_id = ${runId}`).map((r) => r["id"] as string));
+  const events = await known("ap_trace_events", "event_id");
+  for (const event of run.traceEvents) if (!events.has(event.event_id)) await insertEvent(sql, runId, event);
+  const tools = await known("ap_tool_calls", "tool_call_id");
+  for (const tool of run.toolCalls) if (!tools.has(tool.tool_call_id)) await insertToolCall(sql, runId, tool);
+  const evals = await known("ap_eval_results", "eval_id");
+  for (const result of run.evalResults) if (!evals.has(result.eval_id)) await insertEval(sql, runId, result);
+}
+
+async function append(runId: string, insert: (sql: SqlHandle) => Promise<boolean>): Promise<AppendResult> {
+  try {
+    await ensureSchema();
+    const sql = getDb();
+    const appended = await insert(sql);
+    await sql`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
+    return { appended, run_id: runId };
+  } catch (err) {
+    const warning = err instanceof Error ? err.message : "Unknown persistence error";
+    return { appended: false, run_id: runId, warning };
+  }
+}
+
+async function finishRun(runId: string, status: RunRecord["status"], patch: Partial<RunRecord>): Promise<boolean> {
+  try {
+    await ensureSchema();
+    const now = new Date();
+    const result = await getDb()`
+      UPDATE ap_runs SET
+        status            = ${status},
+        completed_at      = ${patch.completed_at ? new Date(patch.completed_at) : now},
+        total_cost_usd    = COALESCE(${patch.total_cost_usd ?? null}, total_cost_usd),
+        total_duration_ms = COALESCE(${wholeMs(patch.total_duration_ms)}, total_duration_ms),
+        model_calls_count = COALESCE(${patch.model_calls_count ?? null}, model_calls_count),
+        tool_calls_count  = COALESCE(${patch.tool_calls_count ?? null}, tool_calls_count),
+        evals_passed      = COALESCE(${patch.evals_passed ?? null}, evals_passed),
+        evals_failed      = COALESCE(${patch.evals_failed ?? null}, evals_failed),
+        artifact_refs     = COALESCE(${patch.artifact_refs ?? null}, artifact_refs),
+        summary           = COALESCE(${patch.summary ?? null}, summary),
+        error_summary     = COALESCE(${((patch as Record<string, unknown>)["error_summary"] as string) ?? null}, error_summary),
+        updated_at        = ${now}
+      WHERE run_id = ${runId}
+    `;
+    return result.count > 0;
+  } catch {
+    return false;
+  }
+}
+
 // ── Postgres implementation ───────────────────────────────────────────────────
 
 export const pgRunStore: RunStore = {
@@ -200,7 +322,7 @@ export const pgRunStore: RunStore = {
           ${new Date(runRecord.started_at)},
           ${runRecord.completed_at ? new Date(runRecord.completed_at) : null},
           ${runRecord.total_cost_usd ?? null},
-          ${runRecord.total_duration_ms ?? null},
+          ${wholeMs(runRecord.total_duration_ms)},
           ${runRecord.model_calls_count},
           ${runRecord.tool_calls_count},
           ${runRecord.evals_passed},
@@ -221,236 +343,77 @@ export const pgRunStore: RunStore = {
     }
   },
 
-  async appendTraceEvent(runId: string, event: TraceEvent): Promise<AppendResult> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
+  appendTraceEvent: (runId, event) => append(runId, (sql) => insertEvent(sql, runId, event)),
+  appendToolCallRecord: (runId, toolCall) => append(runId, (sql) => insertToolCall(sql, runId, toolCall)),
+  appendEvalResult: (runId, evalResult) => append(runId, (sql) => insertEval(sql, runId, evalResult)),
 
-      await sql`
-        INSERT INTO ap_trace_events (
-          event_id, run_id, workflow_id, event_type, status, node_id,
-          timestamp, duration_ms, cost_usd, input_summary, output_summary, metadata
-        ) VALUES (
-          ${event.event_id},
-          ${runId},
-          ${event.workflow_id},
-          ${event.event_type},
-          ${event.status ?? null},
-          ${event.node_id ?? null},
-          ${new Date(event.timestamp)},
-          ${event.duration_ms ?? null},
-          ${event.cost_usd ?? null},
-          ${event.input_summary ?? null},
-          ${event.output_summary ?? null},
-          ${event.metadata ? JSON.stringify(event.metadata) : null}
-        )
-        ON CONFLICT (event_id, run_id) DO NOTHING
-      `;
+  completeRun: (runId, patch) => finishRun(runId, terminalStatus(patch.status), patch),
+  failRun: (runId, patch) => finishRun(runId, "failed", patch),
 
-      // Update run's updated_at timestamp.
-      await sql`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
-
-      return { appended: true, run_id: runId };
-    } catch (err) {
-      const warning = err instanceof Error ? err.message : "Unknown persistence error";
-      return { appended: false, run_id: runId, warning };
-    }
-  },
-
-  async appendToolCallRecord(runId: string, toolCall: ToolCallRecord): Promise<AppendResult> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-
-      await sql`
-        INSERT INTO ap_tool_calls (
-          tool_call_id, run_id, node_id, tool_name, permission_class,
-          input_summary, output_summary, status, error,
-          started_at, completed_at, duration_ms
-        ) VALUES (
-          ${toolCall.tool_call_id},
-          ${runId},
-          ${toolCall.node_id},
-          ${toolCall.tool_name},
-          ${toolCall.permission_class},
-          ${toolCall.input_summary ?? null},
-          ${toolCall.output_summary ?? null},
-          ${toolCall.status},
-          ${toolCall.error ?? null},
-          ${toolCall.started_at ? new Date(toolCall.started_at) : null},
-          ${toolCall.completed_at ? new Date(toolCall.completed_at) : null},
-          ${toolCall.duration_ms ?? null}
-        )
-        ON CONFLICT (tool_call_id, run_id) DO NOTHING
-      `;
-
-      await sql`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
-      return { appended: true, run_id: runId };
-    } catch (err) {
-      const warning = err instanceof Error ? err.message : "Unknown persistence error";
-      return { appended: false, run_id: runId, warning };
-    }
-  },
-
-  async appendEvalResult(runId: string, evalResult: EvalResult): Promise<AppendResult> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-
-      await sql`
-        INSERT INTO ap_eval_results (
-          eval_id, run_id, node_id, name, type,
-          score, passed, severity, findings, recommendation
-        ) VALUES (
-          ${evalResult.eval_id},
-          ${runId},
-          ${evalResult.node_id ?? null},
-          ${evalResult.name},
-          ${evalResult.type},
-          ${evalResult.score ?? null},
-          ${evalResult.passed},
-          ${evalResult.severity},
-          ${JSON.stringify(evalResult.findings)},
-          ${evalResult.recommendation ?? null}
-        )
-        ON CONFLICT (eval_id, run_id) DO NOTHING
-      `;
-
-      await sql`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
-      return { appended: true, run_id: runId };
-    } catch (err) {
-      const warning = err instanceof Error ? err.message : "Unknown persistence error";
-      return { appended: false, run_id: runId, warning };
-    }
-  },
-
-  async completeRun(runId: string, patch: Partial<RunRecord>): Promise<boolean> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const now = new Date();
-
-      const finalStatus =
-        patch.status === "degraded" ? "degraded" : "completed";
-
-      await sql`
-        UPDATE ap_runs SET
-          status            = ${finalStatus},
-          completed_at      = ${patch.completed_at ? new Date(patch.completed_at) : now},
-          total_cost_usd    = COALESCE(${patch.total_cost_usd ?? null}, total_cost_usd),
-          total_duration_ms = COALESCE(${patch.total_duration_ms ?? null}, total_duration_ms),
-          model_calls_count = COALESCE(${patch.model_calls_count ?? null}, model_calls_count),
-          tool_calls_count  = COALESCE(${patch.tool_calls_count ?? null}, tool_calls_count),
-          evals_passed      = COALESCE(${patch.evals_passed ?? null}, evals_passed),
-          evals_failed      = COALESCE(${patch.evals_failed ?? null}, evals_failed),
-          artifact_refs     = COALESCE(${patch.artifact_refs ?? null}, artifact_refs),
-          summary           = COALESCE(${patch.summary ?? null}, summary),
-          updated_at        = ${now}
-        WHERE run_id = ${runId}
-      `;
-      return true;
-    } catch {
-      return false;
-    }
-  },
-
-  async failRun(runId: string, patch: Partial<RunRecord>): Promise<boolean> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const now = new Date();
-
-      await sql`
-        UPDATE ap_runs SET
-          status        = 'failed',
-          completed_at  = ${patch.completed_at ? new Date(patch.completed_at) : now},
-          error_summary = ${(patch as Record<string, unknown>)["error_summary"] as string ?? null},
-          updated_at    = ${now}
-        WHERE run_id = ${runId}
-      `;
-      return true;
-    } catch {
-      return false;
-    }
-  },
-
+  /** A database error propagates: an outage must not look like a missing run. */
   async getRun(runId: string): Promise<SavedRun | null> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
+    await ensureSchema();
+    const sql = getDb();
+    const runRows = await sql`SELECT * FROM ap_runs WHERE run_id = ${runId} LIMIT 1`;
+    if (runRows.length === 0) return null;
 
-      const runRows = await sql`
-        SELECT * FROM ap_runs WHERE run_id = ${runId} LIMIT 1
-      `;
-      if (runRows.length === 0) return null;
+    const runRow = runRows[0] as Record<string, unknown>;
+    const runRecord = rowToRunRecord(runRow);
+    const [eventRows, toolRows, evalRows] = await Promise.all([
+      sql`SELECT * FROM ap_trace_events WHERE run_id = ${runId} ORDER BY ingest_seq`,
+      sql`SELECT * FROM ap_tool_calls WHERE run_id = ${runId} ORDER BY ingest_seq`,
+      sql`SELECT * FROM ap_eval_results WHERE run_id = ${runId} ORDER BY ingest_seq`,
+    ]);
 
-      const runRow = runRows[0] as Record<string, unknown>;
-      const runRecord = rowToRunRecord(runRow);
-
-      const [eventRows, toolRows, evalRows] = await Promise.all([
-        sql`SELECT * FROM ap_trace_events WHERE run_id = ${runId} ORDER BY timestamp ASC`,
-        sql`SELECT * FROM ap_tool_calls WHERE run_id = ${runId} ORDER BY started_at ASC`,
-        sql`SELECT * FROM ap_eval_results WHERE run_id = ${runId}`,
-      ]);
-
-      return {
-        runRecord,
-        traceEvents: eventRows.map((r) => rowToTraceEvent(r as Record<string, unknown>)),
-        toolCalls: toolRows.map((r) => rowToToolCall(r as Record<string, unknown>)),
-        evalResults: evalRows.map((r) => rowToEvalResult(r as Record<string, unknown>)),
-        artifactRefs: runRecord.artifact_refs,
-        createdAt: isoString(runRow["created_at"]),
-        updatedAt: isoString(runRow["updated_at"]),
-      };
-    } catch {
-      return null;
-    }
+    return {
+      runRecord,
+      traceEvents: eventRows.map((r) => rowToTraceEvent(r as Record<string, unknown>)),
+      toolCalls: toolRows.map((r) => rowToToolCall(r as Record<string, unknown>)),
+      evalResults: evalRows.map((r) => rowToEvalResult(r as Record<string, unknown>)),
+      artifactRefs: runRecord.artifact_refs,
+      createdAt: isoString(runRow["created_at"]),
+      updatedAt: isoString(runRow["updated_at"]),
+    };
   },
 
   async listRuns(
     filters?: { projectId?: string; workflowId?: string; status?: string; limit?: number },
   ): Promise<RunSummary[]> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const limit = filters?.limit && filters.limit > 0 ? filters.limit : 50;
-
-      const rows = await sql`
-        SELECT r.*,
-          (SELECT COUNT(*) FROM ap_trace_events te WHERE te.run_id = r.run_id)::int AS trace_event_count
-        FROM ap_runs r
-        ORDER BY r.started_at DESC
-        LIMIT ${limit * 5}
-      `;
-
-      let summaries = rows.map((r) => {
-        const row = r as Record<string, unknown>;
-        return rowToRunSummary(row, Number(row["trace_event_count"] ?? 0));
-      });
-
-      if (filters?.projectId) {
-        summaries = summaries.filter((s) => s.project_id === filters.projectId);
-      }
-      if (filters?.workflowId) {
-        summaries = summaries.filter((s) => s.workflow_id === filters.workflowId);
-      }
-      if (filters?.status) {
-        summaries = summaries.filter((s) => s.status === filters.status);
-      }
-
-      return summaries.slice(0, limit);
-    } catch {
-      return [];
-    }
+    await ensureSchema();
+    const sql = getDb();
+    const status = filters?.status === "failed" ? ["failed", "cancelled", "timed_out"] : filters?.status ? [filters.status] : null;
+    const rows = await sql`
+      SELECT r.*,
+        (SELECT COUNT(*) FROM ap_trace_events te WHERE te.run_id = r.run_id)::int AS trace_event_count
+      FROM ap_runs r
+      WHERE TRUE
+        ${filters?.projectId ? sql`AND r.project_id = ${filters.projectId}` : sql``}
+        ${filters?.workflowId ? sql`AND r.workflow_id = ${filters.workflowId}` : sql``}
+        ${status ? sql`AND r.status IN ${sql(status)}` : sql``}
+      ORDER BY r.started_at DESC
+      ${filters?.limit && filters.limit > 0 ? sql`LIMIT ${filters.limit}` : sql``}
+    `;
+    return rows.map((r) => {
+      const row = r as Record<string, unknown>;
+      return rowToRunSummary(row, Number(row["trace_event_count"] ?? 0));
+    });
   },
 
   async deleteRun(runId: string): Promise<boolean> {
     try {
       await ensureSchema();
       const sql = getDb();
-      // ON DELETE CASCADE handles trace_events, tool_calls, eval_results.
-      const result = await sql`DELETE FROM ap_runs WHERE run_id = ${runId}`;
-      return (result.count ?? 0) > 0;
+      const { deleted, freed } = await sql.begin(async (tx) => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`reeprov:run:${runId}`}))`;
+        const [row] = await tx`SELECT artifact_data::text AS artifact FROM ap_canonical_runs WHERE run_id = ${runId}`;
+        // ON DELETE CASCADE handles trace_events, tool_calls, eval_results.
+        const result = await tx`DELETE FROM ap_runs WHERE run_id = ${runId}`;
+        const payloads = await releaseDbContent(tx, contentHashesIn(String(row?.["artifact"] ?? "")));
+        return { deleted: (result.count ?? 0) > 0, freed: payloads };
+      });
+      await deleteFileContent(freed);
+      const localCopy = await removeRunFiles(runId);
+      return deleted || localCopy;
     } catch {
       return false;
     }

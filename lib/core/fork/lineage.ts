@@ -12,6 +12,7 @@ import { join } from "node:path";
 import type { RunArtifact } from "../contracts/runArtifact";
 import { runArtifactSchema } from "../contracts/runArtifact";
 import { getCanonicalRun } from "../capture/persistence";
+import { ensureSchema } from "../../db/migrate";
 import { getDb, hasDatabaseUrl } from "../../db/client";
 import type { CheckpointReference, ExperimentMutation } from "../contracts/lineage";
 
@@ -158,28 +159,21 @@ export async function getRootRun(runId: string): Promise<RunArtifact | null> {
  * Returns all direct children of a given run.
  */
 export async function getChildren(runId: string): Promise<RunArtifact[]> {
-  // 1. Try Postgres if available
   if (hasDatabaseUrl()) {
-    try {
-      const sql = getDb();
-      const rows = await sql`
-        SELECT c.artifact_data
-        FROM ap_runs r
-        JOIN ap_canonical_runs c ON r.run_id = c.run_id
-        WHERE r.parent_run_id = ${runId}
-      `;
-      if (rows.length > 0) {
-        return rows.map((row: any) => {
-          const raw = typeof row.artifact_data === "string" ? JSON.parse(row.artifact_data) : row.artifact_data;
-          return runArtifactSchema.parse(raw);
-        });
-      }
-    } catch {
-      // Fall through to file store
-    }
+    await ensureSchema();
+    const sql = getDb();
+    const rows = await sql`
+      SELECT c.artifact_data
+      FROM ap_runs r
+      JOIN ap_canonical_runs c ON r.run_id = c.run_id
+      WHERE r.parent_run_id = ${runId}
+    `;
+    return rows.map((row) => {
+      const raw = row["artifact_data"] as unknown;
+      return runArtifactSchema.parse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    });
   }
 
-  // 2. Scan file store
   const { getReeprovEnv } = await import("@/lib/config/env");
   const { getReeprovHome } = await import("@/lib/storage/dataPath");
   const base =

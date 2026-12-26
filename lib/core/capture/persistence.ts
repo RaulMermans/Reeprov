@@ -21,6 +21,8 @@ import { buildRunSummary } from "../../runs/runSummary";
 import { globalCaptureMetrics } from "./metrics";
 import { sanitizeCanonicalRecord } from "./redaction";
 import { DEFAULT_CAPTURE_POLICY } from "./policy";
+import { getContentStore, withContentWrites } from "./contentStore";
+import { splitPayloads } from "./payloads";
 import { canonicalJsonStringify } from "./hashing";
 import { traceEventTypeSchema, type TraceEvent } from "../../proof-layer/schemas";
 import type { SavedRun, RunSummary } from "../../runs/runTypes";
@@ -31,7 +33,9 @@ type TraceEventType = z.infer<typeof traceEventTypeSchema>;
 import { getReeprovEnv } from "@/lib/config/env";
 import { getReeprovHome } from "@/lib/storage/dataPath";
 import { writeFileAtomic } from "@/lib/storage/runLock";
+import { fileKey, readOwnedJson } from "@/lib/storage/fileKey";
 import { withRunWriteLock, upsertIndex } from "../../runs/runStore";
+import { insertProjectedRecords } from "../../runs/pgRunStore";
 import type postgres from "postgres";
 
 type SqlHandle = postgres.Sql | postgres.TransactionSql;
@@ -46,16 +50,12 @@ function storeDir(): string {
   return join(base, "runs");
 }
 
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
 function canonicalPath(runId: string): string {
-  return join(storeDir(), `${safeId(runId)}.canonical.json`);
+  return join(storeDir(), `${fileKey(runId)}.canonical.json`);
 }
 
 function legacyPath(runId: string): string {
-  return join(storeDir(), `${safeId(runId)}.json`);
+  return join(storeDir(), `${fileKey(runId)}.json`);
 }
 
 function indexPath(): string {
@@ -174,10 +174,10 @@ export async function saveCanonicalRun(artifact: RunArtifact): Promise<{ success
     await ensureSchema();
     return getDb().begin(async (tx) => {
       await lockCanonicalRow(tx, runId);
-      return withRunWriteLock(runId, () => persistCanonicalRun(artifact, tx));
+      return withContentWrites(tx, () => withRunWriteLock(runId, () => persistCanonicalRun(artifact, tx)));
     }) as Promise<{ success: boolean; runId: string }>;
   }
-  return withRunWriteLock(runId, () => persistCanonicalRun(artifact));
+  return withRunWriteLock(runId, () => withContentWrites(undefined, () => persistCanonicalRun(artifact)));
 }
 
 async function lockCanonicalRow(sql: SqlHandle, runId: string): Promise<void> {
@@ -185,19 +185,21 @@ async function lockCanonicalRow(sql: SqlHandle, runId: string): Promise<void> {
 }
 
 async function persistCanonicalRun(
-  artifact: RunArtifact,
+  received: RunArtifact,
   tx?: SqlHandle,
 ): Promise<{ success: boolean; runId: string }> {
   const startMs = Date.now();
-  const runId = artifact.identity.run_id;
+  const runId = received.identity.run_id;
 
   try {
     // Validate before either storage backend writes a byte. Existing unsafe
     // artifacts remain untouched and must be remediated explicitly.
-    if (canonicalJsonStringify(sanitizeCanonicalRecord(artifact, DEFAULT_CAPTURE_POLICY)) !==
-        canonicalJsonStringify(artifact)) {
+    if (canonicalJsonStringify(sanitizeCanonicalRecord(received, DEFAULT_CAPTURE_POLICY)) !==
+        canonicalJsonStringify(received)) {
       throw new Error("PRIVACY_VALIDATION_FAILED: canonical run contains unsanitized sensitive content; remediate the artifact before persistence.");
     }
+    const { artifact, blobs } = splitPayloads(received);
+    for (const blob of blobs) await getContentStore().put(blob.content, blob.mimeType);
     // 1. Persist to Postgres if configured
     if (tx) {
       const sql = tx;
@@ -482,17 +484,14 @@ async function persistCanonicalRun(
       }
     }
 
+    // Same projection the file store gets, so getRun answers alike on both.
+    if (tx) await insertProjectedRecords(tx, projectToSavedRun(artifact));
+
     // 2. Persist to file store
     await ensureStoreDir();
     await writeFileAtomic(canonicalPath(runId), JSON.stringify(artifact, null, 2));
 
-    let existingSaved: SavedRun | null = null;
-    try {
-      const raw = await readFile(legacyPath(runId), "utf8");
-      existingSaved = JSON.parse(raw);
-    } catch {
-      // No existing legacy file
-    }
+    const existingSaved = await readOwnedJson<SavedRun>(storeDir(), runId, ".json", (r) => r?.runRecord?.run_id);
     const saved = projectToSavedRun(artifact, existingSaved);
     await writeFileAtomic(legacyPath(runId), JSON.stringify(saved, null, 2));
     await upsertIndex(buildRunSummary(saved));
@@ -516,47 +515,23 @@ export async function getCanonicalRun(runId: string): Promise<RunArtifact | null
 }
 
 async function readCanonicalRun(runId: string, tx?: SqlHandle): Promise<RunArtifact | null> {
-  // 1. Try Postgres canonical table if configured
   if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = tx ?? getDb();
-      const rows = await sql`
-        SELECT artifact_data
-        FROM ap_canonical_runs
-        WHERE run_id = ${runId}
-      `;
-      if (rows.length > 0 && rows[0]?.["artifact_data"]) {
-        const raw = rows[0]["artifact_data"];
-        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-        return runArtifactSchema.parse(parsed);
-      }
-    } catch {
-      // Fall through to file / legacy
-    }
+    // The database is authoritative. A local copy is never used in its place:
+    // it can be stale, or belong to a run that was deleted through another node.
+    await ensureSchema();
+    const sql = tx ?? getDb();
+    const rows = await sql`SELECT artifact_data FROM ap_canonical_runs WHERE run_id = ${runId}`;
+    const raw = rows[0]?.["artifact_data"];
+    if (raw) return runArtifactSchema.parse(typeof raw === "string" ? JSON.parse(raw) : raw);
+  } else {
+    const stored = await readOwnedJson<RunArtifact>(storeDir(), runId, ".canonical.json", (a) => a?.identity?.run_id);
+    const parsed = runArtifactSchema.safeParse(stored);
+    if (parsed.success) return parsed.data;
   }
 
-  // 2. Try file canonical store
-  try {
-    const raw = await readFile(canonicalPath(runId), "utf8");
-    const parsed = JSON.parse(raw);
-    return runArtifactSchema.parse(parsed);
-  } catch {
-    // Fall through to legacy adaptation
-  }
-
-  // 3. Fallback: adapt legacy run
-  try {
-    const runStore = getRunStore();
-    const legacy = await runStore.getRun(runId);
-    if (legacy) {
-      return adaptLegacyRunToRunArtifact(legacy);
-    }
-  } catch {
-    // Not found
-  }
-
-  return null;
+  // Fallback: adapt a run that predates canonical records.
+  const legacy = await getRunStore().getRun(runId);
+  return legacy ? adaptLegacyRunToRunArtifact(legacy) : null;
 }
 
 export interface CanonicalMutation<T> {
@@ -581,16 +556,16 @@ export async function mutateCanonicalRun<T>(
     await ensureSchema();
     return getDb().begin(async (tx) => {
       await lockCanonicalRow(tx, runId);
-      return withRunWriteLock(runId, async () => {
+      return withContentWrites(tx, () => withRunWriteLock(runId, async () => {
         const result = await mutator(await readCanonicalRun(runId, tx));
         if (result.artifact) await persistCanonicalRun(result.artifact, tx);
         return result.value;
-      });
+      }));
     }) as Promise<T>;
   }
-  return withRunWriteLock(runId, async () => {
+  return withRunWriteLock(runId, () => withContentWrites(undefined, async () => {
     const result = await mutator(await readCanonicalRun(runId));
     if (result.artifact) await persistCanonicalRun(result.artifact);
     return result.value;
-  });
+  }));
 }

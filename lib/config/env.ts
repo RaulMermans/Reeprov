@@ -35,16 +35,17 @@ export function hasWarnedForEnv(legacyKey: string): boolean {
  */
 export function getReeprovEnv(
   canonicalKey: string,
-  legacyKeyOverride?: string
+  legacyKeyOverride?: string,
+  env: NodeJS.ProcessEnv = process.env
 ): string | undefined {
-  const canonicalVal = process.env[canonicalKey];
+  const canonicalVal = env[canonicalKey];
   if (canonicalVal !== undefined && canonicalVal !== "") {
     return canonicalVal;
   }
 
   const legacyKey =
     legacyKeyOverride || canonicalKey.replace(/^REEPROV_/, "AGENTPULSE_");
-  const legacyVal = process.env[legacyKey];
+  const legacyVal = env[legacyKey];
 
   if (legacyVal !== undefined && legacyVal !== "") {
     if (!warnedVariables.has(legacyKey)) {

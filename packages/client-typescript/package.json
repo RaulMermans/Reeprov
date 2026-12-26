@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "node --test dist/test-runner.js 2>/dev/null || tsc --noEmit",
+    "test": "tsc --noEmit && tsx --test tests/*.test.ts",
     "prepublishOnly": "npm run build"
   },
   "engines": {
@@ -42,6 +42,7 @@
   ],
   "author": "Reeprov Contributors",
   "devDependencies": {
+    "tsx": "^4.20.0",
     "typescript": "^5.8.0 || ^6.0.0"
   }
 }

@@ -68,8 +68,10 @@ Reeprov implements a **content-addressed blob store**:
 - Every payload (input or output) is canonically serialized via recursive key sorting.
 - A cryptographic SHA-256 digest is generated (`sha256:<hex>`).
 - Payloads exceeding `maxInlineBytes` (default: 4,096 bytes) are written to the blob store keyed by their hash:
-  - Local filesystem: `.reeprov/blobs/<prefix>/<hash>.blob`
-  - PostgreSQL: `ap_content_blobs (blob_hash, content, byte_size, mime_type, created_at)`
+  - Local filesystem: `.reeprov/blobs/<hash>.json`
+  - PostgreSQL: `ap_content_blobs (hash, content, size_bytes, mime_type, created_at)`, in the transaction that stores the run
+- Deleting the last run that names a payload deletes the payload.
+- `GET /api/runs/{id}/canonical?content=inline` includes the payloads; the host runner uses it, and sends them back with a fork.
 - Payloads smaller than `maxInlineBytes` remain inline in the boundary record for zero-latency retrieval.
 - If an identical prompt or retrieved document appears in 50 consecutive steps, it is stored in the blob table **exactly once**.
 

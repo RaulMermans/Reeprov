@@ -9,6 +9,7 @@ import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
 import {
   computeEvidenceCompleteness,
   correlateActionTrail,
+  validateEvidenceIntegrity,
   type CorrelatedActionTrail,
   type EvidenceCompleteness,
 } from "@/lib/core/contracts/evidence";
@@ -93,6 +94,9 @@ export function EvidencePanel({ runId, initialArtifact }: EvidencePanelProps) {
   const isFork = Boolean(artifact.lineage?.parent_run_id);
   const outcome = evidence?.final_outcome?.status ?? (artifact.execution.status === "completed" ? "SUCCESS" : "FAILURE");
   const verificationStatus = evidence?.final_outcome?.verification_status ?? "NOT_RUN";
+  // A verdict that no authoritative record backs is a claim, not a verification.
+  const verificationAsserted = verificationStatus !== "NOT_RUN"
+    && validateEvidenceIntegrity(artifact).authoritative_verification_count === 0;
 
   const testsCount = evidence?.test_results?.length ?? 0;
   const testsPassed = evidence?.test_results?.filter((t) => t.status === "PASSED").length ?? 0;
@@ -123,10 +127,10 @@ export function EvidencePanel({ runId, initialArtifact }: EvidencePanelProps) {
               Outcome: {outcome}
             </Badge>
             <Badge
-              tone={verificationStatus === "PASS" ? "success" : verificationStatus === "FAIL" ? "danger" : "neutral"}
+              tone={verificationAsserted && verificationStatus === "PASS" ? "warning" : verificationStatus === "PASS" ? "success" : verificationStatus === "FAIL" ? "danger" : "neutral"}
               className="text-xs uppercase"
             >
-              Verification: {verificationStatus}
+              Verification: {verificationStatus}{verificationAsserted ? " (asserted)" : ""}
             </Badge>
           </div>
         </div>

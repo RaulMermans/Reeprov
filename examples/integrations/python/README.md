@@ -1,6 +1,6 @@
 # Reeprov Python Integration
 
-Copy `reeprov_client.py` into your project, or install from this repository (`pip install ./packages/client-python`). PyPI is not published.
+Copy `reeprov_client.py` into your project, or install from this repository (`pip install ./packages/client-python`). PyPI has only the older 0.1.0b1.
 
 ## Setup
 

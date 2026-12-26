@@ -65,7 +65,7 @@ export const CONNECT_METHODS: IntegrationMethod[] = [
     availability: "verified_generic_sdk",
     support: "verified",
     summary:
-      "Official npm package @reeprov/client. Captures run lifecycle, model/tool boundaries, and checkpoints over HTTP.",
+      "@reeprov/client captures run lifecycle, model/tool boundaries, and checkpoints over HTTP. npm has 0.1.0-beta.1, which has no restorable checkpoints; install ./packages/client-typescript for those.",
     prerequisites: ["Node.js >= 20", "A Reeprov Studio instance", "A project-scoped ingest key"],
     documentationReference: "packages/client-typescript/README.md",
     exampleReference: "examples/connect/typescript-agent",
@@ -96,7 +96,7 @@ await reeprov.completeRun({ run_id: run.run_id, summary: "Completed" });`,
       "Official package name reeprov-client (ReeprovClient). In-repo install is pip install ./packages/client-python. Observation and checkpoint registration work; host-side Python replay is UNSUPPORTED_HOST_LANGUAGE.",
     prerequisites: [
       "Python >= 3.10",
-      "Install from this repository (PyPI is not published)",
+      "Install from this repository (PyPI has only the older 0.1.0b1)",
       "A project-scoped ingest key",
     ],
     documentationReference: "packages/client-python/README.md",

@@ -31,7 +31,7 @@ If a future scheduled scan workflow is added, it should use only a server-side r
 | `LLM_PROVIDER`          | Conditional       | `openai` or `anthropic`. Required only when LLM auditors enabled.                             |
 | `OPENAI_API_KEY`        | Conditional       | Server-side only. Required when `LLM_PROVIDER=openai` and auditors enabled.                   |
 | `ANTHROPIC_API_KEY`     | Conditional       | Server-side only. Required when `LLM_PROVIDER=anthropic` and auditors enabled.                |
-| `REEPROV_STORE_DIR`     | Local-only        | File-backed store directory for local dev without Postgres. Ignored once `DATABASE_URL` is set. Not valid in production. |
+| `REEPROV_STORE_DIR`     | Local-only        | File-backed store directory for local dev without Postgres. Ignored once `DATABASE_URL` is set. In production only with `REEPROV_MODE=self_hosted` or `personal_local`. |
 
 **Never use `NEXT_PUBLIC_` for any token, access key, or provider API key.**
 
@@ -40,7 +40,9 @@ If a future scheduled scan workflow is added, it should use only a server-side r
 Production persistence uses Postgres via `lib/db/`. `lib/db/getStores.ts` selects `pg*Store` implementations whenever `DATABASE_URL` is set, and throws a startup error if `NODE_ENV=production` and `DATABASE_URL` is unset — there is no silent fallback to file storage in production.
 
 - Tables are prefixed `ap_`: `ap_integrations`, `ap_runs`, `ap_trace_events`, `ap_tool_calls`, `ap_eval_results`, `ap_reports`, `ap_workflow_specs`.
-- Schema migration (`lib/db/migrate.ts`) is idempotent (`CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`) and safe to run on every cold start.
+- Schema migration (`lib/db/migrate.ts`) only adds tables, columns and indexes, and is safe to run on every cold start. Going back to an earlier release needs no down-migration: it ignores the additions.
+- TLS follows `sslmode` in `DATABASE_URL`: `disable`, `require`, `verify-full` and the other libpq values. Without it, remote hosts use TLS and local ones do not.
+- If the database cannot be reached, requests fail. Nothing is written to files in its place.
 - `ensureSchema()` runs automatically before every Postgres store call (via a wrapping proxy in `getStores.ts`), so a fresh database self-migrates on first request.
 
 **Manual migration:**
@@ -49,7 +51,7 @@ Production persistence uses Postgres via `lib/db/`. `lib/db/getStores.ts` select
 
 ### Local dev without Postgres
 
-If `DATABASE_URL` is unset locally, Reeprov falls back to file-backed stores under `REEPROV_STORE_DIR` (default `.reeprov/` in cwd, or `~/.reeprov/`). This path is for local development and tests only — production always requires `DATABASE_URL`.
+If `DATABASE_URL` is unset locally, Reeprov falls back to file-backed stores under `REEPROV_STORE_DIR` (default `.reeprov/` in cwd, or `~/.reeprov/`). A single-machine deployment in `self_hosted` mode may use files too; any other production deployment requires `DATABASE_URL`.
 
 ### Health Checks
 

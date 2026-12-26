@@ -16,63 +16,11 @@ import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type OperatingMode = "personal_local" | "self_hosted" | "headless_ci";
+import { getOperatingMode, isLoopbackAddress, validateHostBinding, type OperatingMode } from "../lib/auth/operatingMode";
 
-/**
- * Checks whether an IP address is a local loopback address.
- */
-export function isLoopbackAddress(ip: string | null | undefined): boolean {
-  if (!ip) return false;
-  const normalized = ip.trim().toLowerCase();
-  if (normalized === "::1" || normalized === "[::1]") return true;
-  if (normalized.startsWith("[::1]:")) return true;
-  let host = normalized;
-  if (normalized.startsWith("[") && normalized.includes("]")) {
-    host = normalized.slice(1, normalized.indexOf("]"));
-  } else if (!normalized.includes("::") && normalized.includes(":")) {
-    const colonCount = (normalized.match(/:/g) || []).length;
-    if (colonCount === 1) host = normalized.split(":")[0];
-  }
-  if (host === "localhost" || host === "127.0.0.1" || host === "::1") return true;
-  if (host.startsWith("127.")) return true;
-  if (normalized.startsWith("::ffff:127.") || normalized === "::ffff:7f00:1") return true;
-  return false;
-}
-
-/**
- * Resolves operating mode from environment.
- */
-export function getOperatingMode(env: NodeJS.ProcessEnv = process.env): OperatingMode {
-  const raw = (env.REEPROV_MODE || env.AGENTPULSE_MODE)?.toLowerCase().trim();
-  if (raw === "self_hosted" || raw === "private_self_hosted") return "self_hosted";
-  if (raw === "headless_ci" || raw === "ci" || raw === "headless") return "headless_ci";
-  return "personal_local";
-}
-
-/**
- * Enforces loopback binding for PERSONAL_LOCAL mode.
- */
-export function validateHostBinding(
-  host: string,
-  mode: OperatingMode
-): { valid: boolean; reason?: string } {
-  if (mode === "personal_local") {
-    if (host === "0.0.0.0" || host === "::" || host === "") {
-      return {
-        valid: false,
-        reason:
-          "Loopback privacy guarantee: PERSONAL_LOCAL must bind only to loopback (127.0.0.1 or ::1). Exposing 0.0.0.0 requires REEPROV_MODE=self_hosted with authentication.",
-      };
-    }
-    if (!isLoopbackAddress(host)) {
-      return {
-        valid: false,
-        reason: `Loopback privacy guarantee: Host '${host}' is not a loopback interface. In PERSONAL_LOCAL mode, only 127.0.0.1 and ::1 are permitted.`,
-      };
-    }
-  }
-  return { valid: true };
-}
+// One definition for the launcher and the server, so they cannot disagree on what is local.
+export { getOperatingMode, isLoopbackAddress, validateHostBinding, type OperatingMode };
+export const resolveLauncherMode = getOperatingMode;
 
 export interface LauncherConfig {
   mode: OperatingMode;
@@ -86,20 +34,6 @@ export interface ValidationResult {
   valid: boolean;
   error?: string;
   logs: string[];
-}
-
-/**
- * Resolves the active operating mode from the environment.
- */
-export function resolveLauncherMode(env: NodeJS.ProcessEnv = process.env): OperatingMode {
-  const raw = (env.REEPROV_MODE || env.AGENTPULSE_MODE)?.toLowerCase().trim();
-  if (raw === "self_hosted" || raw === "private_self_hosted") {
-    return "self_hosted";
-  }
-  if (raw === "headless_ci" || raw === "ci" || raw === "headless") {
-    return "headless_ci";
-  }
-  return getOperatingMode(env);
 }
 
 /**

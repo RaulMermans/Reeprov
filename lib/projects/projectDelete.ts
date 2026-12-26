@@ -7,8 +7,21 @@
 
 import { ProjectStore } from "./projectStore";
 import { getRunStore } from "@/lib/db/getStores";
-import { listRegressionBaselines } from "@/lib/core/regression/persistence";
-import { listEvaluationRuns } from "@/lib/core/evals/persistence";
+import {
+  deleteGateResultsForBaseline,
+  deleteProjectBaselines,
+  deleteProjectRegressionReports,
+  listRegressionBaselines,
+} from "@/lib/core/regression/persistence";
+import { deleteEvaluationRunsFor, listEvaluationRuns } from "@/lib/core/evals/persistence";
+import { deleteProjectCapabilities } from "@/lib/core/capability/persistence";
+import { deleteComparisonsFor } from "@/lib/core/comparison/persistence";
+import { deleteExperimentsFor } from "@/lib/core/experiment/persistence";
+import { deleteIntelligenceForRun } from "@/lib/core/intelligence/persistence";
+import { deleteProjectInvestigations } from "@/lib/core/investigation/persistence";
+import { deleteProjectPolicyEvidence } from "@/lib/core/policyDrift/persistence";
+import { deleteProjectReleases } from "@/lib/core/releases/persistence";
+import { deleteReplaysForRun } from "@/lib/core/replay/persistence";
 
 export interface DeletionPreview {
   projectId: string;
@@ -30,31 +43,10 @@ export class ProjectDeletionManager {
       throw new Error(`Project '${projectId}' not found.`);
     }
 
-    let runsCount = 0;
-    try {
-      const runs = await getRunStore().listRuns({ projectId, limit: 1000 });
-      runsCount = runs.length;
-    } catch {
-      runsCount = project.stats.totalRuns || 0;
-    }
-
-    let evalRunsCount = 0;
-    try {
-      const evals = await listEvaluationRuns();
-      evalRunsCount = evals.filter(
-        (e) => (e as unknown as { project_id?: string }).project_id === projectId
-      ).length;
-    } catch {
-      // ignore
-    }
-
-    let baselinesCount = 0;
-    try {
-      const baselines = await listRegressionBaselines();
-      baselinesCount = baselines.filter((b) => b.project_id === projectId).length;
-    } catch {
-      // ignore
-    }
+    const runIds = new Set((await getRunStore().listRuns({ projectId })).map((run) => run.run_id));
+    const runsCount = runIds.size;
+    const evalRunsCount = (await listEvaluationRuns()).filter((e) => e.target_run_ids.some((id) => runIds.has(id))).length;
+    const baselinesCount = (await listRegressionBaselines(projectId)).length;
 
     const estimatedDiskKb = Math.max(12, runsCount * 45 + evalRunsCount * 15 + baselinesCount * 10);
 
@@ -87,16 +79,24 @@ export class ProjectDeletionManager {
       );
     }
 
-    let deletedRunsCount = 0;
-    try {
-      const runs = await getRunStore().listRuns({ projectId, limit: 1000 });
-      for (const run of runs) {
-        await getRunStore().deleteRun(run.run_id);
-        deletedRunsCount++;
-      }
-    } catch {
-      // non-fatal
+    // Evidence first, project last: a failure keeps the project, so it can be retried.
+    const runIds = new Set((await getRunStore().listRuns({ projectId })).map((run) => run.run_id));
+    for (const { baseline_id } of await listRegressionBaselines(projectId)) await deleteGateResultsForBaseline(baseline_id);
+    await deleteProjectRegressionReports(projectId);
+    await deleteProjectBaselines(projectId);
+    await deleteProjectInvestigations(projectId);
+    await deleteProjectCapabilities(projectId);
+    await deleteProjectPolicyEvidence(projectId);
+    await deleteProjectReleases(projectId);
+    await deleteEvaluationRunsFor(runIds);
+    await deleteComparisonsFor(runIds);
+    await deleteExperimentsFor(runIds);
+    for (const runId of runIds) {
+      await deleteReplaysForRun(runId);
+      await deleteIntelligenceForRun(runId);
+      await getRunStore().deleteRun(runId);
     }
+    const deletedRunsCount = runIds.size;
 
     const deleted = await ProjectStore.deleteProject(projectId);
     return { success: deleted, deletedRunsCount };

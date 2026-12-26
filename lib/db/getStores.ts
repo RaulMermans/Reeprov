@@ -22,7 +22,7 @@ import { fileWorkflowStore } from "@/lib/workflows/workflowStore";
 import { pgWorkflowStore } from "@/lib/workflows/pgWorkflowStore";
 import { fileDiagnosticStore } from "@/lib/diagnostics/fileDiagnosticStore";
 import { pgDiagnosticStore } from "@/lib/diagnostics/pgDiagnosticStore";
-import { requireIngestKey, IngestKeyError } from "@/lib/auth/requireIngestKey";
+import { IngestKeyError } from "@/lib/auth/requireIngestKey";
 import { authorizeRequest, AccessControlError, extractProvidedKey } from "@/lib/auth/accessControl";
 import { ApiError } from "@/lib/api/errors";
 import { hashIngestKey } from "@/lib/integrations/ingestKey";

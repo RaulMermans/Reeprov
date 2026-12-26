@@ -65,6 +65,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (baseline.identity.project_id !== candidate.identity.project_id) {
+      return NextResponse.json({ error: "Runs of different projects cannot be compared." }, { status: 409 });
+    }
+
     const parsedPolicy = policy ? comparisonPolicySchema.parse(policy) : undefined;
 
     const comparison = await compareRuns(baseline, candidate, {

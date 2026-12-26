@@ -84,10 +84,8 @@ export async function POST(request: Request) {
     const runSummary = summarizeRun(traceEvents, evalResults);
 
     // Build patch for the run record.
-    const patch: Record<string, unknown> = {
-      completed_at: completedAt,
-      status: runSummary.status === "failed" ? "failed" : runSummary.status === "degraded" ? "degraded" : "completed",
-    };
+    const finalStatus = runSummary.status === "failed" || runSummary.status === "degraded" ? runSummary.status : "completed";
+    const patch: Record<string, unknown> = { completed_at: completedAt, status: finalStatus };
     if (typeof body["summary"] === "string") patch["summary"] = body["summary"];
     if (typeof body["total_cost_usd"] === "number") patch["total_cost_usd"] = body["total_cost_usd"];
     if (typeof body["total_duration_ms"] === "number") patch["total_duration_ms"] = body["total_duration_ms"];
@@ -100,7 +98,6 @@ export async function POST(request: Request) {
     await getRunStore().completeRun(run_id, patch as Partial<import("@/lib/proof-layer/schemas").RunRecord>);
 
     const finalRun = await getRunStore().getRun(run_id);
-    const finalStatus = (patch["status"] as string | undefined) ?? "completed";
 
     // Mark integration as receiving events (non-fatal).
     if (saved.runRecord.project_id) {
@@ -120,7 +117,7 @@ export async function POST(request: Request) {
     if (finalRun) {
       await mutateCanonicalRun(run_id, (current) => ({
         artifact: finalizeCanonicalArtifact(current, finalRun, {
-          status: finalStatus === "failed" ? "failed" : "completed",
+          status: finalStatus,
           completedAt: completedAt,
           durationMs: typeof body["total_duration_ms"] === "number" ? body["total_duration_ms"] as number : undefined,
           costUsd: typeof body["total_cost_usd"] === "number" ? body["total_cost_usd"] as number : undefined,

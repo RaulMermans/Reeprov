@@ -5,7 +5,26 @@ import {
 } from "@/lib/core/regression/persistence";
 import { BaselineManager } from "@/lib/core/regression/baseline";
 import { authorizeRequest } from "@/lib/auth/accessControl";
-import { apiErrorResponse } from "@/lib/api/errors";
+import { ApiError, apiErrorResponse } from "@/lib/api/errors";
+import { getCanonicalRun } from "@/lib/core/capture/persistence";
+
+/** A baseline approves a stored run of its own project; anything else cannot gate later. */
+async function requireProjectRun(runId: string, projectId: string): Promise<void> {
+  const run = await getCanonicalRun(runId);
+  if (!run) throw new ApiError(404, "run_not_found", `Run '${runId}' not found.`, true);
+  if (run.identity.project_id !== projectId) {
+    throw new ApiError(409, "project_mismatch", `Run '${runId}' does not belong to project '${projectId}'.`, true);
+  }
+}
+
+async function requireBaseline(id: string, projectId?: string) {
+  const baseline = await getRegressionBaseline(id);
+  if (!baseline) throw new ApiError(404, "baseline_not_found", `Baseline '${id}' not found.`, true);
+  if (projectId && baseline.project_id !== projectId) {
+    throw new ApiError(409, "project_mismatch", `Baseline '${id}' does not belong to project '${projectId}'.`, true);
+  }
+  return baseline;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -54,6 +73,7 @@ export async function POST(request: NextRequest) {
       if (!body.baseline_id) {
         return NextResponse.json({ error: "baseline_id required for revoke" }, { status: 400 });
       }
+      await requireBaseline(body.baseline_id, body.project_id);
       const updated = await BaselineManager.revokeBaseline(
         body.baseline_id,
         body.revoked_by ?? "api_user",
@@ -69,10 +89,15 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
+      const current = await requireBaseline(body.previous_baseline_id, body.project_id);
+      if (current.status !== "ACTIVE") {
+        throw new ApiError(409, "baseline_not_active", `Baseline '${current.baseline_id}' is ${current.status}.`, true);
+      }
+      await requireProjectRun(body.candidate_run_id, current.project_id);
       const { previous, next } = await BaselineManager.supersedeBaseline(
         body.previous_baseline_id,
         {
-          projectId: body.project_id ?? "default_project",
+          projectId: current.project_id,
           agentId: body.agent_id,
           runId: body.candidate_run_id,
           configurationHash: body.candidate_config_hash ?? "cand_hash",
@@ -90,6 +115,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Default: create baseline
+    if (body.run_id) await requireProjectRun(body.run_id, body.project_id ?? "default_project");
     const baseline = await BaselineManager.createBaseline({
       projectId: body.project_id ?? "default_project",
       agentId: body.agent_id,

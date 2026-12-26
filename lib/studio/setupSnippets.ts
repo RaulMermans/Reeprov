@@ -117,7 +117,7 @@ try {
   }
 
   if (input.language === "python") {
-    return `# Install from this repository (PyPI is not published):
+    return `# Install from this repository (PyPI has only the older 0.1.0b1):
 ${install}
 
 # Shell / .env configuration:

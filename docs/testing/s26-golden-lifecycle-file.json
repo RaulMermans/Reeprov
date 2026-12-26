@@ -1,0 +1,91 @@
+{
+  "result": "pass",
+  "backend": "file",
+  "finished_at": "2026-12-26T14:39:22.368Z",
+  "node": "v22.24.0",
+  "steps": [
+    {
+      "step": "connect: create two projects, each with its own ingest key",
+      "result": "pass"
+    },
+    {
+      "step": "authenticate: a missing key and another project's key are refused",
+      "result": "pass"
+    },
+    {
+      "step": "capture: a successful run, a wrong decision, and a crash",
+      "result": "pass"
+    },
+    {
+      "step": "inspect: boundaries and checkpoints are stored in order",
+      "result": "pass",
+      "detail": {
+        "boundaries": 5,
+        "checkpoints": 2
+      }
+    },
+    {
+      "step": "diagnose: open an investigation and record a hypothesis",
+      "result": "pass"
+    },
+    {
+      "step": "refuse: a caller cannot declare a verified improvement",
+      "result": "pass"
+    },
+    {
+      "step": "reproduce: host replay matches and repeats no side effect",
+      "result": "pass",
+      "detail": {
+        "boundaries_substituted": 5,
+        "host_steps": 7
+      }
+    },
+    {
+      "step": "experiment: fork from the checkpoint with only the fix changed",
+      "result": "pass"
+    },
+    {
+      "step": "refuse: no verification before comparison and evaluation",
+      "result": "pass",
+      "detail": {
+        "status": 400,
+        "code": "insufficient_evidence"
+      }
+    },
+    {
+      "step": "verify: comparison and the deterministic suite support the fix",
+      "result": "pass",
+      "detail": {
+        "decision": "VERIFIED_IMPROVEMENT"
+      }
+    },
+    {
+      "step": "prevent: the fixed run becomes the baseline and passes its gate",
+      "result": "pass",
+      "detail": {
+        "status": "PASS",
+        "exit_code": 0
+      }
+    },
+    {
+      "step": "prevent: a new run with the old policy is rejected",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1
+      }
+    },
+    {
+      "step": "restart: evidence, investigation and gate survive a killed server",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1
+      }
+    },
+    {
+      "step": "isolate: deleting the project removes its evidence and keeps the other",
+      "result": "pass"
+    }
+  ]
+}

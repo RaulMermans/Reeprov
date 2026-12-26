@@ -4,7 +4,7 @@ A small agent used to prove external replay and resumed forks. All data is synth
 
 - `adapter.mjs`: the host adapter. Seven steps, injected dependencies, resume points at steps 0 and 4. Baseline policy `v1` ignores customer impact (the defect under test).
 - `agent.mjs`: live orchestration. Captures boundaries and registers the `start` and `after_evidence` checkpoints. In `STRUCTURE_ONLY` mode it records observations instead.
-- `run-live.mjs`: CLI entry (`REEPROV_URL`, `REEPROV_INGEST_KEY`, optional `TRIAGE_RUN_ID`, `TRIAGE_CONTENT_MODE`, `TRIAGE_METRICS_CREDENTIAL`). Side-effecting tools write to `./outbox`.
+- `run-live.mjs`: CLI entry (`REEPROV_URL`, `REEPROV_INGEST_KEY`, optional `TRIAGE_INCIDENT_ID`, `TRIAGE_POLICY` as JSON, `TRIAGE_RUN_ID`, `TRIAGE_CONTENT_MODE`, `TRIAGE_METRICS_CREDENTIAL`). Side-effecting tools write to `./outbox`.
 - `eval-suite.json`: deterministic domain assertions (severity, required evidence, no deferral, paging, no unauthorized executed side effects).
 
 Fork mutation used in Sprint 13:

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert";
-import { AgentPulseClient, AgentPulseError, ReeprovClient } from "../src/index.js";
+import { AgentPulseClient, AgentPulseError, ReeprovClient, ReeprovError } from "../src/index.js";
 
 test("ReeprovClient validateConfiguration reports a missing ingest key", () => {
   const client = new ReeprovClient({ url: "http://127.0.0.1:3000", projectId: "p", enabled: false });
@@ -52,10 +52,11 @@ test("AgentPulseClient handles disabled posture cleanly", async () => {
   });
 });
 
-test("AgentPulseError constructs properly", () => {
+test("AgentPulseError is the renamed ReeprovError", () => {
+  assert.strictEqual(AgentPulseError, ReeprovError);
   const err = new AgentPulseError("Unauthorized", 401, false);
   assert.strictEqual(err.message, "Unauthorized");
   assert.strictEqual(err.status, 401);
   assert.strictEqual(err.isRetryable, false);
-  assert.strictEqual(err.name, "AgentPulseError");
+  assert.strictEqual(err.name, "ReeprovError");
 });

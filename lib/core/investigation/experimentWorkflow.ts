@@ -328,7 +328,7 @@ export async function associateCandidate(
       throw new InvestigationError("unrelated_experiment", "Candidate is bound to a different experiment.");
     }
     const lineageBaseline = candidate.lineage?.baseline_run_id ?? candidate.lineage?.parent_run_id;
-    if (lineageBaseline && lineageBaseline !== inv.baselineRunId) {
+    if (lineageBaseline !== inv.baselineRunId) {
       throw new InvestigationError("incorrect_baseline", "Candidate does not descend from the investigation baseline.");
     }
     if (exp.mode === "controlled_checkpoint_fork") {
@@ -342,13 +342,13 @@ export async function associateCandidate(
       }
       const specified = mutationIdentity(exp.specification.mutations);
       const observed = mutationIdentity(candidate.lineage?.mutations ?? []);
-      if (exp.specification.mutations.length > 0 && specified !== observed) {
+      if (specified !== observed) {
         throw new InvestigationError("incorrect_mutation", "Candidate mutations do not match the experiment specification.");
       }
     }
     const expectedAdapter = exp.specification.runtimeAdapterId ?? exp.hostCorrelation.adapterId;
     const actualAdapter = candidateAdapterId(candidate);
-    if (expectedAdapter && actualAdapter && actualAdapter !== expectedAdapter) {
+    if (expectedAdapter && actualAdapter !== expectedAdapter) {
       throw new InvestigationError("incorrect_adapter", "Candidate runtime adapter does not match the experiment specification.");
     }
   }
@@ -400,16 +400,13 @@ export async function compareExperiment(
   const baseline = await getCanonicalRun(inv.baselineRunId);
   const candidate = await getCanonicalRun(exp.candidateRunId);
   if (!baseline || !candidate) throw new InvestigationError("insufficient_evidence", "Canonical artifacts missing for comparison.");
-  const relationship = candidate.lineage?.parent_run_id === baseline.identity.run_id ? undefined : undefined;
   const comparison = await compareRuns(baseline, candidate, { projectId: inv.projectId });
   await saveRunComparison(comparison);
   const nextExp: InvestigationExperiment = {
     ...bumpExperiment(exp, "comparing"),
     comparisonRef: comparison.comparison_id,
   };
-  const saved = await replaceExperiment(inv, { ...nextExp, status: "evaluating" }, expectedVersion);
-  void relationship;
-  return saved;
+  return replaceExperiment(inv, { ...nextExp, status: "evaluating" }, expectedVersion);
 }
 
 export async function evaluateExperiment(

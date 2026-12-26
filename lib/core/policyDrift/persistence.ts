@@ -10,190 +10,61 @@
  * .reeprov/policy-drift/reports/
  */
 
-import { access, mkdir, readFile, writeFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
 import {
   type PolicyBehaviorSnapshot,
   type PolicyDriftReport,
   policyBehaviorSnapshotSchema,
   policyDriftReportSchema,
 } from "../contracts/policyDrift";
-import { getDb, hasDatabaseUrl } from "../../db/client";
-import { ensureSchema } from "../../db/migrate";
+import { recordCollection } from "@/lib/storage/recordCollection";
 
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
+const snapshots = recordCollection<PolicyBehaviorSnapshot>({
+  dir: ["policy-drift", "snapshots"],
+  table: "ap_policy_snapshots",
+  dataColumn: "snapshot_data",
+  key: ["policy_snapshot_id"],
+  schema: policyBehaviorSnapshotSchema,
+  orderBy: "captured_at",
+  columns: (s) => ({
+    policy_snapshot_id: s.policy_snapshot_id,
+    project_id: s.project_id,
+    run_id: s.run_id,
+    policy_id: s.policy_id,
+    policy_version: s.policy_version,
+    configuration_hash: s.configuration_hash,
+    captured_at: s.captured_at,
+  }),
+});
 
-function basePolicyDriftDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "policy-drift");
+export const savePolicyBehaviorSnapshot = (snapshot: PolicyBehaviorSnapshot): Promise<void> => snapshots.save(snapshot);
+export const getPolicyBehaviorSnapshot = (id: string): Promise<PolicyBehaviorSnapshot | null> => snapshots.get({ policy_snapshot_id: id });
+export const listPolicyBehaviorSnapshots = (): Promise<PolicyBehaviorSnapshot[]> => snapshots.list();
+
+const reports = recordCollection<PolicyDriftReport>({
+  dir: ["policy-drift", "reports"],
+  table: "ap_policy_drift_reports",
+  dataColumn: "report_data",
+  key: ["drift_report_id"],
+  schema: policyDriftReportSchema,
+  orderBy: "created_at",
+  columns: (r) => ({
+    drift_report_id: r.drift_report_id,
+    baseline_snapshot_id: r.baseline_snapshot_id,
+    candidate_snapshot_id: r.candidate_snapshot_id,
+    baseline_run_id: r.baseline_run_id,
+    candidate_run_id: r.candidate_run_id,
+    has_critical_drift: r.has_critical_drift,
+    created_at: r.created_at,
+  }),
+});
+
+export const savePolicyDriftReport = (report: PolicyDriftReport): Promise<void> => reports.save(report);
+export const getPolicyDriftReport = (id: string): Promise<PolicyDriftReport | null> => reports.get({ drift_report_id: id });
+export const listPolicyDriftReports = (): Promise<PolicyDriftReport[]> => reports.list();
+
+/** Deletes a project's policy snapshots and the drift reports built on them. */
+export async function deleteProjectPolicyEvidence(projectId: string): Promise<number> {
+  const ids = new Set((await snapshots.list({ project_id: projectId })).map((s) => s.policy_snapshot_id));
+  const drift = await reports.removeWhere({}, (r) => ids.has(r.baseline_snapshot_id) || ids.has(r.candidate_snapshot_id));
+  return drift + (await snapshots.removeWhere({ project_id: projectId }));
 }
-
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_@-]/gi, "");
-}
-
-async function ensureDir(dirPath: string): Promise<void> {
-  try {
-    await access(dirPath);
-  } catch {
-    await mkdir(dirPath, { recursive: true });
-  }
-}
-
-// ── 1. Policy Snapshots ──────────────────────────────────────────────────────
-
-function snapshotsDir(): string {
-  return join(basePolicyDriftDir(), "snapshots");
-}
-
-export async function savePolicyBehaviorSnapshot(snapshot: PolicyBehaviorSnapshot): Promise<void> {
-  const parsed = policyBehaviorSnapshotSchema.parse(snapshot);
-  await ensureDir(snapshotsDir());
-  const filePath = join(snapshotsDir(), `${safeId(parsed.policy_snapshot_id)}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_policy_snapshots (
-          policy_snapshot_id,
-          project_id,
-          run_id,
-          policy_id,
-          policy_version,
-          configuration_hash,
-          snapshot_data,
-          captured_at
-        ) VALUES (
-          ${parsed.policy_snapshot_id},
-          ${parsed.project_id},
-          ${parsed.run_id},
-          ${parsed.policy_id},
-          ${parsed.policy_version},
-          ${parsed.configuration_hash},
-          ${JSON.stringify(parsed)},
-          ${parsed.captured_at}
-        )
-        ON CONFLICT (policy_snapshot_id) DO UPDATE SET
-          snapshot_data = EXCLUDED.snapshot_data
-      `;
-    } catch {
-      // Non-fatal
-    }
-  }
-}
-
-export async function getPolicyBehaviorSnapshot(id: string): Promise<PolicyBehaviorSnapshot | null> {
-  const filePath = join(snapshotsDir(), `${safeId(id)}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return policyBehaviorSnapshotSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listPolicyBehaviorSnapshots(): Promise<PolicyBehaviorSnapshot[]> {
-  try {
-    await ensureDir(snapshotsDir());
-    const files = await readdir(snapshotsDir());
-    const results: PolicyBehaviorSnapshot[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(snapshotsDir(), f), "utf8");
-          results.push(policyBehaviorSnapshotSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore corrupted files
-        }
-      }
-    }
-    return results.sort((a, b) => b.captured_at.localeCompare(a.captured_at));
-  } catch {
-    return [];
-  }
-}
-
-// ── 2. Drift Reports ─────────────────────────────────────────────────────────
-
-function reportsDir(): string {
-  return join(basePolicyDriftDir(), "reports");
-}
-
-export async function savePolicyDriftReport(report: PolicyDriftReport): Promise<void> {
-  const parsed = policyDriftReportSchema.parse(report);
-  await ensureDir(reportsDir());
-  const filePath = join(reportsDir(), `${safeId(parsed.drift_report_id)}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_policy_drift_reports (
-          drift_report_id,
-          baseline_snapshot_id,
-          candidate_snapshot_id,
-          baseline_run_id,
-          candidate_run_id,
-          has_critical_drift,
-          report_data,
-          created_at
-        ) VALUES (
-          ${parsed.drift_report_id},
-          ${parsed.baseline_snapshot_id},
-          ${parsed.candidate_snapshot_id},
-          ${parsed.baseline_run_id},
-          ${parsed.candidate_run_id},
-          ${parsed.has_critical_drift},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at}
-        )
-        ON CONFLICT (drift_report_id) DO UPDATE SET
-          has_critical_drift = EXCLUDED.has_critical_drift,
-          report_data = EXCLUDED.report_data
-      `;
-    } catch {
-      // Non-fatal
-    }
-  }
-}
-
-export async function getPolicyDriftReport(id: string): Promise<PolicyDriftReport | null> {
-  const filePath = join(reportsDir(), `${safeId(id)}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return policyDriftReportSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listPolicyDriftReports(): Promise<PolicyDriftReport[]> {
-  try {
-    await ensureDir(reportsDir());
-    const files = await readdir(reportsDir());
-    const results: PolicyDriftReport[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(reportsDir(), f), "utf8");
-          results.push(policyDriftReportSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return results.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  } catch {
-    return [];
-  }
-}
-

@@ -7,12 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Security
+- `headless_ci`: a spoofed `X-Forwarded-For` or `Host` header no longer grants access, `REEPROV_ACCESS_KEY` is honoured, and a public address without a key refuses every request.
+- `personal_local` without a key refuses host names that resolve to loopback (DNS rebinding), and the launcher no longer takes `127.example.com` for loopback.
+- Deleting a run removes its canonical evidence and its payloads. Deleting a project also removes its replays, comparisons, evaluations, baselines, gates, investigations and reports.
+- PostgreSQL connections follow `sslmode`; remote hosts use TLS by default.
+
+### Changed
+- A regression gate does not pass on a baseline that is revoked, superseded, altered, without its run, or of another project. Creating a baseline for a missing or foreign run is refused.
+- An evaluation suite version cannot change once stored (409 `suite_version_conflict`). Save a new version instead.
+- Comparing runs of two projects answers 409.
+- Reusing an `event_id` with other content is rejected with `EVENT_ID_CONFLICT`; the first record stays.
+- With `DATABASE_URL` set, a database outage is an error. It is no longer reported as "not found" or as a successful save.
+- An experiment candidate must state its adapter and may contain only the specified mutations.
+- The evidence panel labels a passing verdict that nobody observed as "asserted".
+
 ### Added
+- `docs/capabilities.json` with [CAPABILITIES.md](docs/CAPABILITIES.md), the one statement of what is qualified; an architecture map, a debt list and a roadmap to V1.0.
+- `npm run test:golden`: the whole lifecycle against a production server, on files or PostgreSQL. `npm run test:sdk` runs both SDK test suites.
+- `GET /api/runs/{id}/canonical?content=inline` includes payloads above 4 KB.
 - Moody Blues MCP proxy evidence: `POST /api/v1/traces` and `/api/ingest/import` accept `moody_blues.proxy_evidence.v1` bundles, the `moody_blues_proxy_oracle` evaluator reads their verdict, and the release gate enforces it (VIOLATION fails, INCONCLUSIVE needs review). `GET /api/integrations/{id}/blueprint?format=moody-blues-manifest` drafts a Moody Blues manifest. See `docs/integrations/moody-blues-mcp-proxy.md`.
 - An eval definition can name its evaluator with `grader_config.evaluator_id`.
 - Sprint 19 public-beta qualification branch: mandatory host experiment correlation, verification fingerprints and scope limitations, official Node OTLP/HTTP exporter example and test.
 
 ### Fixed
+- Host replay and fork with `--server` work for runs with payloads above 4 KB.
+- With PostgreSQL, payloads above 4 KB are stored in the database. Earlier releases left them on the server's disk; those are still read from there.
+- Events from the published Python SDK (0.1.0b1) are accepted. It sends unset fields as null.
+- A run has one terminal status in every view. Failed evaluations lower it everywhere.
+- Artifact import reports events it could not store, and answers 409 for a run id of another project.
+- PostgreSQL keeps agent identity, parent event and event order, and scores of 100 and above.
+- Runs whose ids differ only in punctuation no longer share a file. A damaged run index is rebuilt.
+- `reeprov` works from any directory; `npm run db:migrate` and the seed scripts start again.
 - The run page counts failed tool calls as tool calls.
 - Demo investigation comparison now uses the failure run as baseline so seed references resolve.
 

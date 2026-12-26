@@ -1,5 +1,7 @@
 # Product Spec
 
+> Historical: this specifies the repository scanner, the first version of Reeprov. For the product today see the [roadmap](ROADMAP.md) and the [capabilities](CAPABILITIES.md).
+
 ## User
 
 The user is the owner of private GitHub repositories that contain AI agents, prompts, tools, evals, and workflows.

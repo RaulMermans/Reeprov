@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getReeprovEnv } from "@/lib/config/env";
 import { getOperatingMode, isLoopbackRequest } from "@/lib/auth/operatingMode";
+import { headlessAccessKey } from "@/lib/auth/accessControl";
 import { extractSessionToken, verifySessionToken } from "@/lib/auth/session";
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -44,11 +45,12 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   // headless_ci
+  const authenticated = isLocal && !headlessAccessKey();
   return NextResponse.json({
     mode,
     isLocal,
-    requiresAuth: !isLocal,
-    authenticated: isLocal,
+    requiresAuth: !authenticated,
+    authenticated,
     operatorType: "automation",
   });
 }
