@@ -1,0 +1,635 @@
+{
+  "schema_version": "1.0.0-alpha",
+  "identity": {
+    "run_id": "run_divergence_corpus",
+    "project_id": "corpus",
+    "project_name": "Default Project",
+    "workflow_id": "transfer",
+    "created_at": "2026-12-26T16:55:44.338Z"
+  },
+  "execution": {
+    "status": "completed",
+    "started_at": "2026-12-26T16:55:44.333Z",
+    "completed_at": "2026-12-26T16:55:44.595Z",
+    "summary": "approved"
+  },
+  "environment": {
+    "runtime": "unknown",
+    "framework": "unknown",
+    "env_fingerprint": "not_captured"
+  },
+  "trajectory": [
+    {
+      "step_id": "run_divergence_corpus::run_started",
+      "step_index": 0,
+      "step_type": "trigger",
+      "name": "run_started",
+      "started_at": "2026-12-26T16:55:44.333Z",
+      "status": "completed",
+      "boundary_ids": [],
+      "tool_invocation_ids": [],
+      "model_invocation_ids": [],
+      "memory_operation_ids": [],
+      "retrieval_operation_ids": [],
+      "eval_result_ids": [],
+      "artifact_ids": [],
+      "metadata": {
+        "original_event_type": "run_started"
+      }
+    },
+    {
+      "step_id": "run_divergence_corpus::checkpoint::start",
+      "step_index": 1,
+      "step_type": "node",
+      "name": "plan: node_completed",
+      "node_id": "plan",
+      "started_at": "2026-12-26T16:55:44.390Z",
+      "status": "completed",
+      "boundary_ids": [],
+      "tool_invocation_ids": [],
+      "model_invocation_ids": [],
+      "memory_operation_ids": [],
+      "retrieval_operation_ids": [],
+      "eval_result_ids": [],
+      "artifact_ids": [],
+      "metadata": {
+        "checkpoint_id": "start",
+        "checkpoint_registered": true,
+        "original_event_type": "node_completed"
+      }
+    },
+    {
+      "step_id": "run_divergence_corpus::checkpoint::after_fetch",
+      "step_index": 2,
+      "step_type": "node",
+      "name": "fetch: node_completed",
+      "node_id": "fetch",
+      "started_at": "2026-12-26T16:55:44.507Z",
+      "status": "completed",
+      "boundary_ids": [],
+      "tool_invocation_ids": [],
+      "model_invocation_ids": [],
+      "memory_operation_ids": [],
+      "retrieval_operation_ids": [],
+      "eval_result_ids": [],
+      "artifact_ids": [],
+      "metadata": {
+        "checkpoint_id": "after_fetch",
+        "checkpoint_registered": true,
+        "original_event_type": "node_completed"
+      }
+    },
+    {
+      "step_id": "run_divergence_corpus::checkpoint::after_decide",
+      "step_index": 3,
+      "step_type": "node",
+      "name": "decide: node_completed",
+      "node_id": "decide",
+      "started_at": "2026-12-26T16:55:44.534Z",
+      "status": "completed",
+      "boundary_ids": [],
+      "tool_invocation_ids": [],
+      "model_invocation_ids": [],
+      "memory_operation_ids": [],
+      "retrieval_operation_ids": [],
+      "eval_result_ids": [],
+      "artifact_ids": [],
+      "metadata": {
+        "checkpoint_id": "after_decide",
+        "checkpoint_registered": true,
+        "original_event_type": "node_completed"
+      }
+    },
+    {
+      "step_id": "run_divergence_corpus::run_completed",
+      "step_index": 4,
+      "step_type": "trigger",
+      "name": "run_completed",
+      "started_at": "2026-12-26T16:55:44.595Z",
+      "status": "completed",
+      "boundary_ids": [],
+      "tool_invocation_ids": [],
+      "model_invocation_ids": [],
+      "memory_operation_ids": [],
+      "retrieval_operation_ids": [],
+      "eval_result_ids": [],
+      "artifact_ids": [],
+      "output_summary": "approved",
+      "metadata": {
+        "original_event_type": "run_completed"
+      }
+    }
+  ],
+  "boundaries": [
+    {
+      "boundary_id": "bnd:run_divergence_corpus:0",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 0,
+      "boundary_type": "model_call",
+      "name": "scripted/planner",
+      "status": "completed",
+      "started_at": "2026-12-26T16:55:44.409Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "provider": "scripted",
+          "model": "planner",
+          "prompt": "Plan the transfer."
+        },
+        "hash": "sha256:64804d2643698ff60f288baba9e4ff2f796abf81a049dd9227f53f89d9b34380",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 71
+      },
+      "output": {
+        "captured": true,
+        "content": "Fetch, decide, transfer.",
+        "summary": "Fetch, decide, transfer.",
+        "hash": "sha256:f6fd27a0306dac087f6e2c3dcbd3809d552d444c5514d801cec50b2c318c757f",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 26
+      },
+      "replayability": "REPLAYABLE_RECORDED",
+      "side_effect_class": "read_only",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "model:scripted/planner",
+      "dependency_identity": "model:scripted/planner",
+      "captured_content_availability": "CAPTURED",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:64804d2643698ff60f288baba9e4ff2f796abf81a049dd9227f53f89d9b34380",
+        "output_hash": "sha256:f6fd27a0306dac087f6e2c3dcbd3809d552d444c5514d801cec50b2c318c757f"
+      },
+      "timestamp": "2026-12-26T16:55:44.409Z",
+      "duration_ms": 0
+    },
+    {
+      "boundary_id": "bnd:run_divergence_corpus:1",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 1,
+      "boundary_type": "tool_call",
+      "name": "get_account",
+      "status": "completed",
+      "started_at": "2026-12-26T16:55:44.434Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "id": 7,
+          "fields": [
+            "balance",
+            "owner"
+          ]
+        },
+        "hash": "sha256:5082d027b9574726b5003ba6e8af4253ab0001c2fc051787273850d94944f61a",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 37
+      },
+      "output": {
+        "captured": true,
+        "content": {
+          "balance": 120,
+          "owner": "synthetic"
+        },
+        "hash": "sha256:39a2413e265e5cffc8cf6bff8af3b542811332bd22864d6f37cd84b394207b23",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 35
+      },
+      "replayability": "REPLAYABLE_RECORDED",
+      "side_effect_class": "read_only",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "tool:get_account",
+      "dependency_identity": "tool:get_account",
+      "captured_content_availability": "CAPTURED",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:5082d027b9574726b5003ba6e8af4253ab0001c2fc051787273850d94944f61a",
+        "output_hash": "sha256:39a2413e265e5cffc8cf6bff8af3b542811332bd22864d6f37cd84b394207b23"
+      },
+      "timestamp": "2026-12-26T16:55:44.434Z",
+      "duration_ms": 0
+    },
+    {
+      "boundary_id": "bnd:run_divergence_corpus:2",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 2,
+      "boundary_type": "tool_call",
+      "name": "get_limits",
+      "status": "failed",
+      "started_at": "2026-12-26T16:55:44.454Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "id": 7,
+          "attempt": 1
+        },
+        "hash": "sha256:e5298c94da6dd13eee4a2d82d25e84226b039f2e292a75a0a32db16684622389",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 20
+      },
+      "output": {
+        "captured": false,
+        "summary": "Limits service timed out.",
+        "redaction_status": "none",
+        "availability": "UNAVAILABLE"
+      },
+      "error": {
+        "message": "Limits service timed out.",
+        "code": "TIMEOUT"
+      },
+      "replayability": "REPLAYABLE_RECORDED",
+      "side_effect_class": "read_only",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "tool:get_limits",
+      "dependency_identity": "tool:get_limits",
+      "captured_content_availability": "UNAVAILABLE",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:e5298c94da6dd13eee4a2d82d25e84226b039f2e292a75a0a32db16684622389"
+      },
+      "timestamp": "2026-12-26T16:55:44.454Z",
+      "duration_ms": 1
+    },
+    {
+      "boundary_id": "bnd:run_divergence_corpus:3",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 3,
+      "boundary_type": "tool_call",
+      "name": "get_limits",
+      "status": "completed",
+      "started_at": "2026-12-26T16:55:44.483Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "id": 7,
+          "attempt": 2
+        },
+        "hash": "sha256:82b003e0557b64d965d54ea3268856c01dcd5ccfe4a4499ad665730748a79ff4",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 20
+      },
+      "output": {
+        "captured": true,
+        "content": {
+          "limit": 100
+        },
+        "hash": "sha256:d8261df1943813bf2678ae070f11f8cad37ad5c8784fc6309bb88e0430d6f06d",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 13
+      },
+      "replayability": "REPLAYABLE_RECORDED",
+      "side_effect_class": "read_only",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "tool:get_limits",
+      "dependency_identity": "tool:get_limits",
+      "captured_content_availability": "CAPTURED",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:82b003e0557b64d965d54ea3268856c01dcd5ccfe4a4499ad665730748a79ff4",
+        "output_hash": "sha256:d8261df1943813bf2678ae070f11f8cad37ad5c8784fc6309bb88e0430d6f06d"
+      },
+      "timestamp": "2026-12-26T16:55:44.483Z",
+      "duration_ms": 0
+    },
+    {
+      "boundary_id": "bnd:run_divergence_corpus:4",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 4,
+      "boundary_type": "tool_call",
+      "name": "transfer",
+      "status": "completed",
+      "started_at": "2026-12-26T16:55:44.552Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "amount": 50
+        },
+        "hash": "sha256:0b8895843d28a813c0a0552270feec179fa3d49d5ffca9ed450c81983c60da61",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 13
+      },
+      "output": {
+        "captured": true,
+        "content": {
+          "id": "T-1"
+        },
+        "hash": "sha256:bc891ac6e62c711084f3aaa4c49e5203dc54129063ea866e146bfd8843bb37cd",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 12
+      },
+      "replayability": "SIDE_EFFECT_GATED",
+      "side_effect_class": "external_side_effect",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "tool:transfer",
+      "dependency_identity": "tool:transfer",
+      "captured_content_availability": "CAPTURED",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:0b8895843d28a813c0a0552270feec179fa3d49d5ffca9ed450c81983c60da61",
+        "output_hash": "sha256:bc891ac6e62c711084f3aaa4c49e5203dc54129063ea866e146bfd8843bb37cd"
+      },
+      "timestamp": "2026-12-26T16:55:44.552Z",
+      "duration_ms": 0
+    },
+    {
+      "boundary_id": "bnd:run_divergence_corpus:5",
+      "run_id": "run_divergence_corpus",
+      "sequence_index": 5,
+      "boundary_type": "model_call",
+      "name": "scripted/writer",
+      "status": "completed",
+      "started_at": "2026-12-26T16:55:44.573Z",
+      "input": {
+        "captured": true,
+        "content": {
+          "provider": "scripted",
+          "model": "writer",
+          "prompt": "Explain the transfer."
+        },
+        "hash": "sha256:67676c9403af9c308701cf386bb53781c962b81b4c9b74d646595f2ee7266831",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 73
+      },
+      "output": {
+        "captured": true,
+        "content": {
+          "reeprov_stream": 1,
+          "chunks": [
+            "Transferred ",
+            "50 ",
+            "euro."
+          ],
+          "end": "ended"
+        },
+        "hash": "sha256:d78001631c912131c0267b1822b38064985434e6d99a42718583aa98d91f67ee",
+        "redaction_status": "none",
+        "availability": "CAPTURED",
+        "truncated": false,
+        "raw_size_bytes": 74
+      },
+      "replayability": "REPLAYABLE_RECORDED",
+      "side_effect_class": "read_only",
+      "idempotency": {
+        "is_idempotent": false
+      },
+      "external_dependency": "model:scripted/writer",
+      "dependency_identity": "model:scripted/writer",
+      "captured_content_availability": "CAPTURED",
+      "redaction_status": "none",
+      "redaction_metadata": {
+        "fields_redacted": [],
+        "strategy": "mask"
+      },
+      "content_hashes": {
+        "input_hash": "sha256:67676c9403af9c308701cf386bb53781c962b81b4c9b74d646595f2ee7266831",
+        "output_hash": "sha256:d78001631c912131c0267b1822b38064985434e6d99a42718583aa98d91f67ee"
+      },
+      "timestamp": "2026-12-26T16:55:44.573Z",
+      "duration_ms": 0
+    }
+  ],
+  "external_calls": [],
+  "state": [
+    {
+      "snapshot_id": "state_run_divergence_corpus_start",
+      "step_id": "run_divergence_corpus::checkpoint::start",
+      "snapshot_type": "STEP_CHECKPOINT",
+      "timestamp": "2026-12-26T16:55:44.390Z",
+      "state_scope": "workflow",
+      "state_data": {
+        "results": {}
+      },
+      "captured": true,
+      "hash": "sha256:03b7df9e792f71647a3f207087e8734dd21031c57048e10f9ced4b5ac04e32f4"
+    },
+    {
+      "snapshot_id": "state_run_divergence_corpus_after_fetch",
+      "step_id": "run_divergence_corpus::checkpoint::after_fetch",
+      "snapshot_type": "STEP_CHECKPOINT",
+      "timestamp": "2026-12-26T16:55:44.507Z",
+      "state_scope": "workflow",
+      "state_data": {
+        "results": {
+          "planner": "Fetch, decide, transfer.",
+          "get_account": {
+            "balance": 120,
+            "owner": "synthetic"
+          },
+          "get_limits": {
+            "limit": 100
+          }
+        }
+      },
+      "captured": true,
+      "hash": "sha256:43b1313bddbdf29b797397193a09372768a42d592abe110b48ddd8612ee01066"
+    },
+    {
+      "snapshot_id": "state_run_divergence_corpus_after_decide",
+      "step_id": "run_divergence_corpus::checkpoint::after_decide",
+      "snapshot_type": "STEP_CHECKPOINT",
+      "timestamp": "2026-12-26T16:55:44.534Z",
+      "state_scope": "workflow",
+      "state_data": {
+        "results": {
+          "planner": "Fetch, decide, transfer.",
+          "get_account": {
+            "balance": 120,
+            "owner": "synthetic"
+          },
+          "get_limits": {
+            "limit": 100
+          }
+        },
+        "route": "approve"
+      },
+      "captured": true,
+      "hash": "sha256:9d811b6f51e380c7b58426072a639d21a801527463e44e5886542a2f5f597040"
+    }
+  ],
+  "checkpoints": [
+    {
+      "checkpoint_id": "start",
+      "run_id": "run_divergence_corpus",
+      "step_id": "run_divergence_corpus::checkpoint::start",
+      "position": "BEFORE_STEP",
+      "state_snapshot_id": "state_run_divergence_corpus_start",
+      "boundary_cursor": 0,
+      "resume_step_index": 0,
+      "created_at": "2026-12-26T16:55:44.390Z",
+      "schema_version": "1.1.0",
+      "state_hash": "sha256:03b7df9e792f71647a3f207087e8734dd21031c57048e10f9ced4b5ac04e32f4",
+      "restorable": true,
+      "capture_kind": "REGISTERED",
+      "host_step_id": "plan",
+      "host_step_index": 0,
+      "resume_adapter": {
+        "adapter_id": "corpus.transfer",
+        "adapter_version": "1.0.0"
+      }
+    },
+    {
+      "checkpoint_id": "after_fetch",
+      "run_id": "run_divergence_corpus",
+      "step_id": "run_divergence_corpus::checkpoint::after_fetch",
+      "position": "AFTER_STEP",
+      "state_snapshot_id": "state_run_divergence_corpus_after_fetch",
+      "boundary_cursor": 4,
+      "resume_step_index": 2,
+      "created_at": "2026-12-26T16:55:44.507Z",
+      "schema_version": "1.1.0",
+      "state_hash": "sha256:43b1313bddbdf29b797397193a09372768a42d592abe110b48ddd8612ee01066",
+      "restorable": true,
+      "capture_kind": "REGISTERED",
+      "host_step_id": "fetch",
+      "host_step_index": 1,
+      "resume_adapter": {
+        "adapter_id": "corpus.transfer",
+        "adapter_version": "1.0.0"
+      }
+    },
+    {
+      "checkpoint_id": "after_decide",
+      "run_id": "run_divergence_corpus",
+      "step_id": "run_divergence_corpus::checkpoint::after_decide",
+      "position": "AFTER_STEP",
+      "state_snapshot_id": "state_run_divergence_corpus_after_decide",
+      "boundary_cursor": 4,
+      "resume_step_index": 3,
+      "created_at": "2026-12-26T16:55:44.534Z",
+      "schema_version": "1.1.0",
+      "state_hash": "sha256:9d811b6f51e380c7b58426072a639d21a801527463e44e5886542a2f5f597040",
+      "restorable": true,
+      "capture_kind": "REGISTERED",
+      "host_step_id": "decide",
+      "host_step_index": 2,
+      "resume_adapter": {
+        "adapter_id": "corpus.transfer",
+        "adapter_version": "1.0.0"
+      }
+    }
+  ],
+  "checkpoint_observations": [],
+  "context": [],
+  "memory": {
+    "operations": [],
+    "references": []
+  },
+  "tools": [],
+  "retrieval": [],
+  "models": [],
+  "artifacts": [],
+  "evals": [],
+  "lineage": {
+    "mutations": []
+  },
+  "provenance": {
+    "capture_method": "http_api",
+    "adapter_version": "0.2.0-beta.1",
+    "captured_by": "@reeprov/client",
+    "redaction_verified": true,
+    "metadata": {
+      "capture_policy": {
+        "content_mode": "SAFE_CONTENT"
+      }
+    }
+  },
+  "safety": {
+    "approval_status": "not_required",
+    "approval_records": [],
+    "redaction_summary": {
+      "total_redactions": 0,
+      "secrets_detected": 0,
+      "fields_redacted": []
+    }
+  },
+  "observability": {
+    "model_calls_count": 2,
+    "tool_calls_count": 4,
+    "evals_passed": 0,
+    "evals_failed": 0,
+    "trace_event_count": 5,
+    "context_snapshot_count": 0,
+    "memory_operations_count": 0,
+    "retrieval_operations_count": 0
+  },
+  "replay": {
+    "overall_replayability": "UNKNOWN",
+    "unsupported_boundaries_count": 0,
+    "side_effect_gated_count": 0,
+    "deterministic": false,
+    "sandboxed_available": false,
+    "missing_recordings": [
+      "context_snapshots",
+      "memory_operations",
+      "exact_inputs"
+    ],
+    "notes": [
+      "Adapted from legacy AgentPulse run format.",
+      "Context and memory operations were not captured in this run."
+    ]
+  },
+  "evidence": {
+    "verification_events": [],
+    "test_results": [],
+    "review_results": [],
+    "approval_events": [],
+    "security_events": [],
+    "final_outcome": {
+      "status": "SUCCESS",
+      "verification_status": "NOT_RUN",
+      "completed_at": "2026-12-26T16:55:44.595Z",
+      "payload": {
+        "decision": "approved"
+      }
+    }
+  },
+  "handoffs": []
+}

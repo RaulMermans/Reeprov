@@ -733,6 +733,8 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
                                             Re-execute host code offline against recorded evidence
     reeprov host-fork --run <id> --checkpoint <id> --adapter <module> --mutations <file>
                                             Resume host code after a registered checkpoint
+    reeprov host-describe --adapter <module>
+                                            Show what a host adapter supports
     reeprov data-path [--json]              Inspect storage data root and privacy posture
     reeprov migrate-brand [opts]            Safely migrate ~/.agentpulse data to ~/.reeprov
     reeprov projects list [--json]          List configured projects and ingest keys

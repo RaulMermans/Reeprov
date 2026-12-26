@@ -8,7 +8,7 @@
  * - Captures final output.
  */
 
-import { BoundaryResolver, type ResolveBoundaryResponse } from "./resolver";
+import { BoundaryResolver, outputOrThrow, type ResolveBoundaryResponse } from "./resolver";
 import { DivergenceDetector } from "./divergenceDetector";
 
 export interface ReplayHostDependencies {
@@ -96,7 +96,7 @@ export class ReferenceReplayHostAdapter<TState extends Record<string, unknown> =
         });
 
         this.onBoundarySubstituted?.(res);
-        return res.output as R;
+        return outputOrThrow(res) as R;
       },
 
       callTool: async <R = unknown>(input: {
@@ -113,7 +113,7 @@ export class ReferenceReplayHostAdapter<TState extends Record<string, unknown> =
         });
 
         this.onBoundarySubstituted?.(res);
-        return res.output as R;
+        return outputOrThrow(res) as R;
       },
 
       callRetrieval: async <R = unknown>(input: {
@@ -129,11 +129,11 @@ export class ReferenceReplayHostAdapter<TState extends Record<string, unknown> =
         });
 
         this.onBoundarySubstituted?.(res);
-        const outputAny = res.output as { results?: R } | R;
+        const outputAny = outputOrThrow(res) as { results?: R } | R;
         if (outputAny && typeof outputAny === "object" && "results" in outputAny) {
           return outputAny.results as R;
         }
-        return res.output as R;
+        return outputOrThrow(res) as R;
       },
     };
   }

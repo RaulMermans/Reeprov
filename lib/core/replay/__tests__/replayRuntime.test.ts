@@ -40,7 +40,8 @@ describe("Deterministic Offline Replay Runtime Suite", () => {
     expect(result.status).toBe("MATCHED");
     expect(result.deterministic_match).toBe(true);
     expect(result.steps_expected).toBe(4);
-    expect(result.steps_executed).toBe(4);
+    // A self-check runs no host step.
+    expect(result.steps_executed).toBe(0);
     expect(result.boundaries_expected).toBe(5);
     expect(result.boundaries_substituted).toBe(5);
     expect(result.live_calls_attempted).toBe(0);

@@ -16,6 +16,11 @@ flowchart LR
   Runs --> Views["5, 12. Graph and diagnostics"]
 ```
 
+## Permanent principles
+
+1. **Consumer independence.** Reeprov does not know who uses it. No engine names, imports or branches on a consuming project. An agent becomes capturable, replayable and restorable through documented, versioned contracts, without a change to Reeprov.
+2. **API first.** Every core capability works through a documented API or the CLI before it has a screen. Studio shows and starts what the engines do. It owns no execution, comparison or evidence logic.
+
 ## Contract ownership
 
 One owner decides each fact. Everything else reads it.
@@ -157,13 +162,13 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | --- | --- |
 | Code | `lib/core/replay` |
 | Owner of the truth | `ReplayResult` |
-| Public contract | `POST /api/runs/{id}/replays` |
-| Internal contract | `BoundaryResolver`, `ReplayVerdict` |
+| Public contract | [Replay contracts](../replay/host-contract.md); `GET /api/contracts`, `GET /api/runs/{id}/replay-eligibility`, `/api/runs/{id}/replays` |
+| Internal contract | `BoundaryResolver`: the only code that answers a call from a recording. The host runner, the server's self-check, the in-process SDK and forks all use it. `assessReplay`: the only answer to "can this be replayed?" |
 | Depends on | 3, 4 |
 | Persists | `replays/`, `ap_replay_runs` |
-| Verified by | `lib/core/replay/__tests__` |
+| Verified by | `lib/core/replay/__tests__`, `tests/s28` |
 | Fails when | A missing or changed boundary is a divergence, never a live call |
-| Duplicates and inconsistencies | `lib/core/capture/replayHarness.ts` is an older harness that only tests still use (D8) |
+| Duplicates and inconsistencies | None found. A self-check of a recording runs no host step and says so |
 | Security boundary | No side effect is executed |
 | Maturity | `replay-recorded` |
 
@@ -171,13 +176,13 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 
 | | |
 | --- | --- |
-| Code | `lib/core/external/hostRunner.ts`, `lib/core/capture/checkpointRegistration.ts`, `lib/core/fork/restorability.ts` |
+| Code | `lib/core/external/{hostRunner,uploadValidation,capabilities}.ts`, `lib/core/capture/checkpointRegistration.ts`, `lib/core/fork/restorability.ts` |
 | Owner of the truth | `assessCheckpoint` |
-| Public contract | `ReeprovHostAdapter`; `reeprov host-replay`, `host-fork` |
+| Public contract | `ReeprovHostAdapter`, host contract 1.0; `reeprov host-replay`, `host-fork`, `host-describe` |
 | Internal contract | `host_execution.kind`: `HOST_REEXECUTED` or `RECORDED_SELF_CHECK` |
 | Depends on | 6, 8, 17 |
 | Persists | Through 6 and 8 |
-| Verified by | `tests/s13/externalReplayFork.test.ts`, golden lifecycle |
+| Verified by | `tests/s13/externalReplayFork.test.ts`, `tests/s28`, `scripts/qualify-replay.mjs`, golden lifecycle |
 | Fails when | State hash, cursor or adapter does not match: refused |
 | Duplicates and inconsistencies | None found |
 | Security boundary | Agent code runs on the developer's machine only. No OS isolation. The server cannot prove that the runner told the truth (D2) |

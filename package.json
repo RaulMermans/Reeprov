@@ -25,6 +25,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "fixtures:regenerate": "REEPROV_WRITE_FIXTURES=1 vitest run lib/core/capture/__tests__/verticalSliceAndOfflineProof.test.ts lib/core/contracts/__tests__/sprint5EvidencePlane.test.ts",
+    "test:replay": "node scripts/qualify-replay.mjs",
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "test:qualify": "node scripts/qualify-three-agents.mjs",

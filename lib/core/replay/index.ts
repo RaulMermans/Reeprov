@@ -4,6 +4,7 @@
 
 export * from "./contracts";
 export * from "./planner";
+export * from "./eligibility";
 export * from "./resolver";
 export * from "./stateRestorer";
 export * from "./divergenceDetector";

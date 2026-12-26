@@ -108,7 +108,7 @@ Checkpoints are two different operations:
 | `checkpointObserved({ run_id, checkpoint_id })` | The agent reached a checkpoint. **Never restorable.** (`checkpointSaved` is a deprecated alias.) |
 | `registerCheckpoint({ run_id, checkpoint_id, step_id, resume_step_index, state, adapter })` | Restorable-checkpoint capture: state snapshot + canonical hash + boundary cursor + resume adapter identity. Reeprov advertises it as restorable only after a compatible host resume is verified. |
 
-To make an agent replayable and forkable, write its steps against injected `HostDependencies` and expose a `ReeprovHostAdapter`. Live runs use `createCapturingDependencies(client, runId, liveImpls)`. `npx reeprov host-replay` and `host-fork` re-execute the same step code on your machine against recorded evidence; Reeprov never runs your code in its server. See `examples/external-agents/incident-triage` in the Reeprov repository.
+To make an agent replayable and forkable, write its steps against injected `HostDependencies` and expose a `ReeprovHostAdapter`. Live runs use `createCapturingDependencies(client, runId, liveImpls)`. `npx reeprov host-replay` and `host-fork` re-execute the same step code on your machine against recorded evidence; Reeprov never runs your code in its server. A failed call reaches your agent as `HostCallError`, live and in replay; streamed answers go through `deps.streamModel`. The whole contract is `docs/replay/host-contract.md` in the Reeprov repository; start from `examples/external-agents/minimal-host-adapter`.
 
 `startRun({ contentMode })` selects `STRUCTURE_ONLY`, `SAFE_CONTENT` (default) or `FULL_CONTENT` for every record of the run. `completeRun({ output })` stores the final output as outcome evidence.
 
