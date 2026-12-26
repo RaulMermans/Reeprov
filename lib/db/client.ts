@@ -24,12 +24,32 @@ export function hasDatabaseUrl(): boolean {
 }
 
 /**
+ * An explicit `sslmode` in the URL wins, so a Postgres container on a private
+ * network works with `?sslmode=disable`. Without one, loopback hosts use no SSL
+ * and every other host requires it.
+ */
+export function sslModeFor(url: string): false | "require" | "verify-full" | "prefer" {
+  let host = "";
+  let mode: string | null = null;
+  try {
+    const parsed = new URL(url);
+    host = parsed.hostname.replace(/^\[|\]$/g, "");
+    mode = parsed.searchParams.get("sslmode");
+  } catch {
+    return "require";
+  }
+  if (mode === "disable") return false;
+  if (mode === "verify-full" || mode === "verify-ca") return "verify-full";
+  if (mode === "prefer" || mode === "allow") return "prefer";
+  if (mode === "require") return "require";
+  return host === "localhost" || host === "127.0.0.1" || host === "::1" ? false : "require";
+}
+
+/**
  * Returns the shared postgres.js client.
  * Throws if DATABASE_URL is not configured.
  *
- * SSL handling:
- *   - Localhost/127.0.0.1 URLs: no SSL (local dev Postgres).
- *   - All other URLs: ssl='require' (Neon, Vercel Postgres, etc.).
+ * SSL handling: see sslModeFor.
  */
 export function getDb(): Sql {
   if (_sql) return _sql;
@@ -43,11 +63,8 @@ export function getDb(): Sql {
     );
   }
 
-  const isLocalhost =
-    url.includes("localhost") || url.includes("127.0.0.1");
-
   _sql = postgres(url, {
-    ssl: isLocalhost ? false : "require",
+    ssl: sslModeFor(url),
     max: 5,
     idle_timeout: 20,
     max_lifetime: 60 * 30,

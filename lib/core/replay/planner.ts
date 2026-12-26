@@ -109,7 +109,7 @@ export async function buildReplayPlan(
       }
 
       // Check external blob existence if content_ref is specified
-      if (b.output.content_ref && verifyBlobs) {
+      if (b.output.content_ref && b.output.content === undefined && verifyBlobs) {
         const hasBlob = await contentStore.has(b.output.content_ref);
         if (!hasBlob) {
           missingEvidence.push(

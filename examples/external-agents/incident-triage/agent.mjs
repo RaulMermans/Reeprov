@@ -46,7 +46,11 @@ export function createLiveDependencies(outbox) {
     async callTool({ name, args }) {
       switch (name) {
         case "get_incident": return INCIDENTS[args.incident_id];
-        case "query_metrics": return METRICS[args.service];
+        case "query_metrics": {
+          // TRIAGE_METRIC_SAMPLES adds raw samples, for a payload of realistic size.
+          const samples = Array.from({ length: Number(process.env.TRIAGE_METRIC_SAMPLES ?? 0) }, (_, i) => ({ minute: i, latency_ms: 200 + (i * 37) % 900 }));
+          return { ...METRICS[args.service], ...(samples.length > 0 ? { samples } : {}) };
+        }
         case "get_runbook": return RUNBOOKS[args.service];
         case "create_ticket": {
           await mkdir(outbox, { recursive: true });

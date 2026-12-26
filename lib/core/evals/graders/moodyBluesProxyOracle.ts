@@ -70,6 +70,10 @@ export class MoodyBluesProxyOracleAdapter implements EvaluatorAdapter {
         ...describeFidelity(verdict),
       ],
       metadata: {
+        // Moody Blues asserted this verdict. Reeprov checked that the bundle is
+        // consistent; it did not reproduce the run or authenticate the sender.
+        evidence_origin: "externally_observed",
+        evidence_authority: "asserted",
         proxy_verdict: verdict.verdict,
         checks: verdict.checks,
         claim_reading: verdict.claim_reading,

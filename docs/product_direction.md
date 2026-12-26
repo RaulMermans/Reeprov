@@ -1,5 +1,7 @@
 # Product Direction
 
+> Historical. The current direction is in the [roadmap](ROADMAP.md).
+
 ## What Reeprov Is
 
 Reeprov is a **black-box recorder and proof layer for agentic AI workflows**.

@@ -9,6 +9,7 @@
  *   produces a new EvaluationRun without mutating historical records.
  */
 
+import { randomUUID } from "node:crypto";
 import {
   type RegressionBaseline,
   regressionBaselineSchema,
@@ -19,6 +20,7 @@ import { type EvalSuite, type EvalDataset, type EvaluationRun } from "../contrac
 import { evaluateRun, evaluateDataset } from "../evals/runner";
 import { getCanonicalRun } from "../capture/persistence";
 import { saveRegressionBaseline, getRegressionBaseline } from "./persistence";
+import { withRunWriteLock } from "@/lib/runs/runStore";
 
 export interface CreateBaselineOptions {
   baselineId?: string;
@@ -45,7 +47,7 @@ export class BaselineManager {
     const approvedAt = new Date().toISOString();
     const baselineId =
       options.baselineId ??
-      `base_${options.projectId}_${options.agentId ?? "agent"}_${Date.now()}`;
+      `base_${options.projectId}_${options.agentId ?? "agent"}_${Date.now()}_${randomUUID().slice(0, 8)}`;
 
     const partialBaseline = {
       baseline_id: baselineId,
@@ -88,36 +90,38 @@ export class BaselineManager {
     newBaselineOptions: Omit<CreateBaselineOptions, "baselineId">,
     reason?: string
   ): Promise<{ previous: RegressionBaseline; next: RegressionBaseline }> {
-    const existing = await getRegressionBaseline(previousBaselineId);
-    if (!existing) {
-      throw new Error(`Baseline "${previousBaselineId}" not found; cannot supersede.`);
-    }
+    return withRunWriteLock(`baseline:${previousBaselineId}`, async () => {
+      const existing = await getRegressionBaseline(previousBaselineId);
+      if (!existing) {
+        throw new Error(`Baseline "${previousBaselineId}" not found; cannot supersede.`);
+      }
+      if (existing.status !== "ACTIVE") {
+        throw new Error(`Baseline "${previousBaselineId}" is ${existing.status}; only an ACTIVE baseline can be superseded.`);
+      }
 
-    // Mark previous as SUPERSEDED
-    const updatedPrevious: RegressionBaseline = {
-      ...existing,
-      status: "SUPERSEDED",
-      metadata: {
-        ...existing.metadata,
-        superseded_at: new Date().toISOString(),
-        superseded_reason: reason ?? "New baseline approved",
-      },
-    };
-    await saveRegressionBaseline(updatedPrevious);
+      const versionMatch = previousBaselineId.match(/_v(\d+)$/);
+      const nextVersion = versionMatch ? parseInt(versionMatch[1]!, 10) + 1 : 2;
+      const nextId = versionMatch
+        ? previousBaselineId.replace(/_v\d+$/, `_v${nextVersion}`)
+        : `${previousBaselineId}_v${nextVersion}`;
+      if (await getRegressionBaseline(nextId)) {
+        throw new Error(`Baseline "${nextId}" already exists; refusing to overwrite an approved baseline.`);
+      }
 
-    // Create next baseline version
-    const versionMatch = previousBaselineId.match(/_v(\d+)$/);
-    const nextVersion = versionMatch ? parseInt(versionMatch[1]!, 10) + 1 : 2;
-    const nextId = versionMatch
-      ? previousBaselineId.replace(/_v\d+$/, `_v${nextVersion}`)
-      : `${previousBaselineId}_v${nextVersion}`;
-
-    const nextBaseline = await this.createBaseline({
-      ...newBaselineOptions,
-      baselineId: nextId,
+      // Successor first: a crash in between leaves two usable baselines, never none.
+      const nextBaseline = await this.createBaseline({ ...newBaselineOptions, baselineId: nextId });
+      const updatedPrevious: RegressionBaseline = {
+        ...existing,
+        status: "SUPERSEDED",
+        metadata: {
+          ...existing.metadata,
+          superseded_at: new Date().toISOString(),
+          superseded_reason: reason ?? "New baseline approved",
+        },
+      };
+      await saveRegressionBaseline(updatedPrevious);
+      return { previous: updatedPrevious, next: nextBaseline };
     });
-
-    return { previous: updatedPrevious, next: nextBaseline };
   }
 
   /**

@@ -45,7 +45,7 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     schemaVersions: ["reeprov-langgraph-1.0.0"],
     frameworkVersions: ["langgraph>=0.2 (Python)"],
     authentication: "project_ingest_key",
-    verification: "verified",
+    verification: "experimental",
     limitations: [
       "Checkpoint ids are metadata only; restoration is deferred",
       "Host replay is not granted from graph observation",
@@ -61,7 +61,7 @@ export const INGESTION_ADAPTERS: AdapterRegistryEntry[] = [
     schemaVersions: ["reeprov-openai-agents-1.0.0"],
     frameworkVersions: ["openai-agents Python tracing processor"],
     authentication: "project_ingest_key",
-    verification: "verified",
+    verification: "experimental",
     limitations: [
       "Uses the public TracingProcessor interface; no custom orchestrator",
       "Processor interface compatibility does not prove full Runner execution",

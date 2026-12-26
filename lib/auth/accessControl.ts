@@ -78,6 +78,11 @@ export function extractProvidedKey(request: Request): string | null {
   return null;
 }
 
+/** The key that a headless_ci server requires, if one is configured. */
+export function headlessAccessKey(): string | undefined {
+  return getReeprovEnv("REEPROV_ACCESS_KEY") ?? getReeprovEnv("REEPROV_CI_TOKEN");
+}
+
 /**
  * Authorizes an incoming request based on operating mode, target capability, and project scope.
  * Throws AccessControlError (401 or 403) on failure.
@@ -257,11 +262,10 @@ export async function authorizeRequest(
   }
 
   if (mode === "headless_ci") {
-    // In headless_ci mode: loopback or explicit access key / CI token
-    const isLocal = isLoopbackRequest(request);
-    const accessKey = process.env.AGENTPULSE_ACCESS_KEY || process.env.AGENTPULSE_CI_TOKEN;
+    // A configured key is always required. Without one, only local requests pass.
+    const accessKey = headlessAccessKey();
 
-    if (isLocal) {
+    if (!accessKey && isLoopbackRequest(request)) {
       return {
         authorized: true,
         mode,

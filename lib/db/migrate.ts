@@ -169,6 +169,27 @@ async function runMigrations(): Promise<void> {
   `);
   await sql.unsafe(`CREATE INDEX IF NOT EXISTS ap_eval_results_run_id_idx ON ap_eval_results(run_id)`);
 
+  // ── Sprint 26: parity with the file store ──────────────────────────────────
+  // Additive columns only. Older releases ignore them, so rolling back needs no
+  // down migration. ingest_seq keeps arrival order, which timestamps cannot.
+  await sql.unsafe(`
+    ALTER TABLE ap_trace_events ADD COLUMN IF NOT EXISTS agent_id TEXT;
+    ALTER TABLE ap_trace_events ADD COLUMN IF NOT EXISTS parent_event_id TEXT;
+    ALTER TABLE ap_trace_events ADD COLUMN IF NOT EXISTS ingest_seq BIGSERIAL;
+    ALTER TABLE ap_tool_calls ADD COLUMN IF NOT EXISTS metadata JSONB;
+    ALTER TABLE ap_tool_calls ADD COLUMN IF NOT EXISTS ingest_seq BIGSERIAL;
+    ALTER TABLE ap_eval_results ADD COLUMN IF NOT EXISTS metadata JSONB;
+    ALTER TABLE ap_eval_results ADD COLUMN IF NOT EXISTS ingest_seq BIGSERIAL;
+  `);
+  // NUMERIC(6,4) rejected scores of 100 and above that the file store accepts.
+  const [score] = await sql`
+    SELECT data_type FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'ap_eval_results' AND column_name = 'score'
+  `;
+  if (score?.["data_type"] === "numeric") {
+    await sql.unsafe(`ALTER TABLE ap_eval_results ALTER COLUMN score TYPE DOUBLE PRECISION`);
+  }
+
   // ── Reports ──────────────────────────────────────────────────────────────────
   await sql.unsafe(`
     CREATE TABLE IF NOT EXISTS ap_reports (

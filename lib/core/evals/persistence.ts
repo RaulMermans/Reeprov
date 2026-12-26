@@ -14,8 +14,6 @@
  * .reeprov/evals/runs/
  */
 
-import { access, mkdir, readFile, writeFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
 import {
   evalDefinitionSchema,
   evalSuiteSchema,
@@ -28,278 +26,109 @@ import {
   type EvalCase,
   type EvaluationRun,
 } from "../contracts/evalDefinitions";
-import { getDb, hasDatabaseUrl } from "../../db/client";
-import { ensureSchema } from "../../db/migrate";
+import { ApiError } from "@/lib/api/errors";
+import { canonicalJsonStringify } from "../capture/hashing";
 import { getCanonicalRun } from "../capture/persistence";
-
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
-
-function baseEvalsDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "evals");
-}
-
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_@-]/gi, "");
-}
-
-async function ensureDir(dirPath: string): Promise<void> {
-  try {
-    await access(dirPath);
-  } catch {
-    await mkdir(dirPath, { recursive: true });
-  }
-}
+import { fileKey } from "@/lib/storage/fileKey";
+import { recordCollection, wholeNumber } from "@/lib/storage/recordCollection";
 
 // ── 1. Eval Definitions ──────────────────────────────────────────────────────
 
-function definitionsDir(): string {
-  return join(baseEvalsDir(), "definitions");
-}
+const definitions = recordCollection<EvalDefinition>({
+  dir: ["evals", "definitions"],
+  table: "ap_eval_definitions",
+  dataColumn: "definition_data",
+  key: ["eval_definition_id", "version"],
+  schema: evalDefinitionSchema,
+  orderBy: "created_at",
+  fileId: (c) => `${c["eval_definition_id"]}@${c["version"]}`,
+  columns: (d) => ({
+    eval_definition_id: d.eval_definition_id,
+    version: d.version,
+    name: d.name,
+    family: d.family,
+    target_scope: d.target_scope,
+    grader_type: d.grader_type,
+    severity: d.severity,
+    required: d.required,
+    content_hash: d.content_hash,
+    created_at: d.created_at,
+  }),
+});
 
-export async function saveEvalDefinition(definition: EvalDefinition): Promise<void> {
-  const parsed = evalDefinitionSchema.parse(definition);
-  await ensureDir(definitionsDir());
-  const filePath = join(definitionsDir(), `${safeId(parsed.eval_definition_id)}@${parsed.version}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_eval_definitions (
-          eval_definition_id,
-          version,
-          name,
-          family,
-          target_scope,
-          grader_type,
-          severity,
-          required,
-          content_hash,
-          definition_data,
-          created_at
-        ) VALUES (
-          ${parsed.eval_definition_id},
-          ${parsed.version},
-          ${parsed.name},
-          ${parsed.family},
-          ${parsed.target_scope},
-          ${parsed.grader_type},
-          ${parsed.severity},
-          ${parsed.required},
-          ${parsed.content_hash},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at}
-        )
-        ON CONFLICT (eval_definition_id, version) DO NOTHING
-      `;
-    } catch {
-      // Non-fatal if DB unavailable
-    }
-  }
-}
-
-export async function getEvalDefinition(id: string, version: number = 1): Promise<EvalDefinition | null> {
-  const filePath = join(definitionsDir(), `${safeId(id)}@${version}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return evalDefinitionSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listEvalDefinitions(): Promise<EvalDefinition[]> {
-  try {
-    await ensureDir(definitionsDir());
-    const files = await readdir(definitionsDir());
-    const results: EvalDefinition[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(definitionsDir(), f), "utf8");
-          results.push(evalDefinitionSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore corrupted files
-        }
-      }
-    }
-    return results;
-  } catch {
-    return [];
-  }
-}
+export const saveEvalDefinition = (definition: EvalDefinition): Promise<void> => definitions.save(definition);
+export const getEvalDefinition = (id: string, version = 1): Promise<EvalDefinition | null> =>
+  definitions.get({ eval_definition_id: id, version });
+export const listEvalDefinitions = (): Promise<EvalDefinition[]> => definitions.list();
 
 // ── 2. Eval Suites ──────────────────────────────────────────────────────────
 
-function suitesDir(): string {
-  return join(baseEvalsDir(), "suites");
-}
+const suites = recordCollection<EvalSuite>({
+  dir: ["evals", "suites"],
+  table: "ap_eval_suites",
+  dataColumn: "suite_data",
+  key: ["suite_id", "version"],
+  schema: evalSuiteSchema,
+  orderBy: "created_at",
+  fileId: (c) => `${c["suite_id"]}@${c["version"]}`,
+  columns: (s) => ({
+    suite_id: s.suite_id, version: s.version, name: s.name, content_hash: s.content_hash, created_at: s.created_at,
+  }),
+});
 
+/** What a suite measures; names and timestamps do not change a verdict. */
+const suiteContent = (suite: EvalSuite) => canonicalJsonStringify({
+  definitions: suite.definitions.map(({ created_at: _created, content_hash: _hash, ...definition }) => definition),
+  required: suite.required_eval_ids,
+  optional: suite.optional_eval_ids,
+  policy: suite.pass_policy,
+});
+
+/**
+ * A suite version is immutable. Baselines and verification records name it by
+ * id and version, so changing it in place would change what they proved.
+ */
 export async function saveEvalSuite(suite: EvalSuite): Promise<void> {
   const parsed = evalSuiteSchema.parse(suite);
-  await ensureDir(suitesDir());
-  const filePath = join(suitesDir(), `${safeId(parsed.suite_id)}@${parsed.version}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_eval_suites (
-          suite_id,
-          version,
-          name,
-          content_hash,
-          suite_data,
-          created_at
-        ) VALUES (
-          ${parsed.suite_id},
-          ${parsed.version},
-          ${parsed.name},
-          ${parsed.content_hash},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at}
-        )
-        ON CONFLICT (suite_id, version) DO NOTHING
-      `;
-    } catch {
-      // Non-fatal
-    }
+  const existing = await getEvalSuite(parsed.suite_id, parsed.version);
+  if (existing && suiteContent(existing) !== suiteContent(parsed)) {
+    throw new ApiError(409, "suite_version_conflict",
+      `EvalSuite '${parsed.suite_id}@${parsed.version}' already exists with other content. Save the change as a new version.`, true);
   }
+  await suites.save(parsed);
 }
-
-export async function getEvalSuite(id: string, version: number = 1): Promise<EvalSuite | null> {
-  const filePath = join(suitesDir(), `${safeId(id)}@${version}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return evalSuiteSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listEvalSuites(): Promise<EvalSuite[]> {
-  try {
-    await ensureDir(suitesDir());
-    const files = await readdir(suitesDir());
-    const results: EvalSuite[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(suitesDir(), f), "utf8");
-          results.push(evalSuiteSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore corrupted files
-        }
-      }
-    }
-    return results;
-  } catch {
-    return [];
-  }
-}
+export const getEvalSuite = (id: string, version = 1): Promise<EvalSuite | null> => suites.get({ suite_id: id, version });
+export const listEvalSuites = (): Promise<EvalSuite[]> => suites.list();
 
 // ── 3. Eval Datasets & Cases ────────────────────────────────────────────────
 
-function datasetsDir(): string {
-  return join(baseEvalsDir(), "datasets");
-}
-
-export async function saveEvalDataset(dataset: EvalDataset): Promise<void> {
-  const parsed = evalDatasetSchema.parse(dataset);
-  await ensureDir(datasetsDir());
-  const filePath = join(datasetsDir(), `${safeId(parsed.dataset_id)}@${parsed.version}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
+const datasets = recordCollection<EvalDataset>({
+  dir: ["evals", "datasets"],
+  table: "ap_eval_datasets",
+  dataColumn: "dataset_data",
+  key: ["dataset_id", "version"],
+  schema: evalDatasetSchema,
+  orderBy: "created_at",
+  fileId: (c) => `${c["dataset_id"]}@${c["version"]}`,
+  columns: (d) => ({
+    dataset_id: d.dataset_id, version: d.version, name: d.name, content_hash: d.content_hash,
+    case_count: d.cases.length, created_at: d.created_at,
+  }),
+  children: async (sql, d) => {
+    for (const c of d.cases) {
       await sql`
-        INSERT INTO ap_eval_datasets (
-          dataset_id,
-          version,
-          name,
-          content_hash,
-          case_count,
-          dataset_data,
-          created_at
-        ) VALUES (
-          ${parsed.dataset_id},
-          ${parsed.version},
-          ${parsed.name},
-          ${parsed.content_hash},
-          ${parsed.cases.length},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at}
-        )
-        ON CONFLICT (dataset_id, version) DO NOTHING
+        INSERT INTO ap_eval_cases (case_id, dataset_id, dataset_version, name, source_run_id, case_data)
+        VALUES (${c.case_id}, ${d.dataset_id}, ${d.version}, ${c.name}, ${c.source_run_id ?? null}, ${sql.json(c as never)})
+        ON CONFLICT (case_id, dataset_id, dataset_version) DO UPDATE SET
+          name = EXCLUDED.name, source_run_id = EXCLUDED.source_run_id, case_data = EXCLUDED.case_data
       `;
-
-      for (const c of parsed.cases) {
-        await sql`
-          INSERT INTO ap_eval_cases (
-            case_id,
-            dataset_id,
-            dataset_version,
-            name,
-            source_run_id,
-            case_data
-          ) VALUES (
-            ${c.case_id},
-            ${parsed.dataset_id},
-            ${parsed.version},
-            ${c.name},
-            ${c.source_run_id ?? null},
-            ${JSON.stringify(c)}
-          )
-          ON CONFLICT (case_id, dataset_id, dataset_version) DO NOTHING
-        `;
-      }
-    } catch {
-      // Non-fatal
     }
-  }
-}
+  },
+});
 
-export async function getEvalDataset(id: string, version: number = 1): Promise<EvalDataset | null> {
-  const filePath = join(datasetsDir(), `${safeId(id)}@${version}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return evalDatasetSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listEvalDatasets(): Promise<EvalDataset[]> {
-  try {
-    await ensureDir(datasetsDir());
-    const files = await readdir(datasetsDir());
-    const results: EvalDataset[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(datasetsDir(), f), "utf8");
-          results.push(evalDatasetSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return results;
-  } catch {
-    return [];
-  }
-}
+export const saveEvalDataset = (dataset: EvalDataset): Promise<void> => datasets.save(dataset);
+export const getEvalDataset = (id: string, version = 1): Promise<EvalDataset | null> => datasets.get({ dataset_id: id, version });
+export const listEvalDatasets = (): Promise<EvalDataset[]> => datasets.list();
 
 export async function getEvalCase(
   datasetId: string,
@@ -331,7 +160,7 @@ export async function saveRunAsEvalCase(
     throw new Error(`Run ${runId} not found; cannot create eval case`);
   }
 
-  const caseId = `case_run_${safeId(runId)}_${Date.now()}`;
+  const caseId = `case_run_${fileKey(runId)}_${Date.now()}`;
   const evalCase: EvalCase = evalCaseSchema.parse({
     case_id: caseId,
     name: options.caseName,
@@ -372,90 +201,33 @@ export async function saveRunAsEvalCase(
 
 // ── 4. Evaluation Runs ──────────────────────────────────────────────────────
 
-function runsDir(): string {
-  return join(baseEvalsDir(), "runs");
-}
+const evaluationRuns = recordCollection<EvaluationRun>({
+  dir: ["evals", "runs"],
+  table: "ap_evaluation_runs",
+  dataColumn: "run_data",
+  key: ["evaluation_run_id"],
+  schema: evaluationRunSchema,
+  orderBy: "started_at",
+  columns: (r) => ({
+    evaluation_run_id: r.evaluation_run_id,
+    suite_id: r.suite_id,
+    suite_version: r.suite_version,
+    dataset_id: r.dataset_id,
+    dataset_version: r.dataset_version,
+    status: r.status,
+    started_at: r.started_at,
+    completed_at: r.completed_at,
+    verdict: r.summary.suite_verdict,
+    pass_rate: r.summary.pass_rate,
+    total_evals: r.summary.total,
+    cost_usd: r.cost_usd,
+    duration_ms: wholeNumber(r.duration_ms),
+  }),
+});
 
-export async function saveEvaluationRun(evalRun: EvaluationRun): Promise<void> {
-  const parsed = evaluationRunSchema.parse(evalRun);
-  await ensureDir(runsDir());
-  const filePath = join(runsDir(), `${safeId(parsed.evaluation_run_id)}.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_evaluation_runs (
-          evaluation_run_id,
-          suite_id,
-          suite_version,
-          dataset_id,
-          dataset_version,
-          status,
-          started_at,
-          completed_at,
-          verdict,
-          pass_rate,
-          total_evals,
-          cost_usd,
-          duration_ms,
-          run_data
-        ) VALUES (
-          ${parsed.evaluation_run_id},
-          ${parsed.suite_id},
-          ${parsed.suite_version},
-          ${parsed.dataset_id ?? null},
-          ${parsed.dataset_version ?? null},
-          ${parsed.status},
-          ${parsed.started_at},
-          ${parsed.completed_at ?? null},
-          ${parsed.summary.suite_verdict},
-          ${parsed.summary.pass_rate},
-          ${parsed.summary.total},
-          ${parsed.cost_usd},
-          ${parsed.duration_ms},
-          ${JSON.stringify(parsed)}
-        )
-        ON CONFLICT (evaluation_run_id) DO UPDATE SET
-          status = EXCLUDED.status,
-          completed_at = EXCLUDED.completed_at,
-          run_data = EXCLUDED.run_data
-      `;
-    } catch {
-      // Non-fatal
-    }
-  }
-}
-
-export async function getEvaluationRun(id: string): Promise<EvaluationRun | null> {
-  const filePath = join(runsDir(), `${safeId(id)}.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return evaluationRunSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listEvaluationRuns(): Promise<EvaluationRun[]> {
-  try {
-    await ensureDir(runsDir());
-    const files = await readdir(runsDir());
-    const results: EvaluationRun[] = [];
-    for (const f of files) {
-      if (f.endsWith(".json")) {
-        try {
-          const raw = await readFile(join(runsDir(), f), "utf8");
-          results.push(evaluationRunSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return results.sort((a, b) => b.started_at.localeCompare(a.started_at));
-  } catch {
-    return [];
-  }
-}
+export const saveEvaluationRun = (run: EvaluationRun): Promise<void> => evaluationRuns.save(run);
+export const getEvaluationRun = (id: string): Promise<EvaluationRun | null> => evaluationRuns.get({ evaluation_run_id: id });
+export const listEvaluationRuns = (): Promise<EvaluationRun[]> => evaluationRuns.list();
+/** Deletes the evaluations that graded any of these runs. */
+export const deleteEvaluationRunsFor = (runIds: ReadonlySet<string>): Promise<number> =>
+  evaluationRuns.removeWhere({}, (run) => run.target_run_ids.some((id) => runIds.has(id)));

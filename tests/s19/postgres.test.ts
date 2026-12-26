@@ -13,21 +13,10 @@ import { getInvestigation, saveInvestigation, InvestigationConcurrencyError } fr
 import { _resetDbClient, closeDb } from "@/lib/db/client";
 import { _resetMigrationFlag, ensureSchema } from "@/lib/db/migrate";
 
-const DATABASE_URL = process.env["S19_DATABASE_URL"] ?? "postgres://postgres:reeprov@127.0.0.1:55432/reeprov";
+const DATABASE_URL = process.env["S19_DATABASE_URL"] ?? process.env["REEPROV_TEST_DATABASE_URL"];
 
-async function postgresUp() {
-  try {
-    process.env["DATABASE_URL"] = DATABASE_URL;
-    _resetDbClient();
-    _resetMigrationFlag();
-    await ensureSchema();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-describe("PostgreSQL investigation persistence", () => {
+// Without a database this is reported as skipped. With one that is down, it fails.
+describe.skipIf(!DATABASE_URL)("PostgreSQL investigation persistence", () => {
   let tmpDir: string;
 
   beforeEach(async () => {
@@ -47,7 +36,10 @@ describe("PostgreSQL investigation persistence", () => {
   });
 
   it("migrates, persists, and rejects concurrent versions", async () => {
-    if (!(await postgresUp())) return;
+    process.env["DATABASE_URL"] = DATABASE_URL!;
+    _resetDbClient();
+    _resetMigrationFlag();
+    await ensureSchema();
     try { await ProjectStore.createProject({ id: "p19pg", name: "PG" }); } catch { /* leftover from a prior PG run */ }
     await fileRunStore.createRun(runRecordSchema.parse({
       run_id: "run_pg", workflow_id: "w", project_id: "p19pg", project_name: "PG", status: "completed",

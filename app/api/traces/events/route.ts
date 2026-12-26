@@ -12,8 +12,9 @@
  *   { ok, accepted, duplicates, rejected, results: [{ index, event_id, status, code?, message? }], errors }
  *   200 all succeeded · 207 some rejected · 422 all rejected.
  *
- * Idempotency: an event with an existing event_id is reported as DUPLICATE
- * and not stored again. A storage write that fails is REJECTED
+ * Idempotency: an event resent with the same event_id and content is a
+ * DUPLICATE and not stored again. The same event_id with other content is
+ * REJECTED (EVENT_ID_CONFLICT). A storage write that fails is REJECTED
  * (PERSISTENCE_FAILED), never reported as accepted.
  *
  * Eval pass-through: when an `eval_completed` event has well-formed metadata,
@@ -33,6 +34,7 @@ import { classifyZodIssues } from "@/lib/diagnostics/classifyIngestError";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import { applyPolicyToTraceEvent, capturePolicyForRun } from "@/lib/core/capture/runPolicy";
 import { ingestHttpStatus } from "@/lib/core/capture/ingestBoundaries";
+import { eventFingerprint } from "@/lib/ingest/identity";
 import type { CapturePolicy } from "@/lib/core/capture/types";
 import { agentIdFromMetadata, resolveExplicitAgentId } from "@/lib/core/contracts/identity";
 
@@ -48,6 +50,15 @@ interface EventResult {
   code?: string;
   message?: string;
   warnings?: string[];
+}
+
+/**
+ * An optional field sent as null is absent. The Python SDK published as
+ * 0.1.0b1 sends every unset field that way.
+ */
+function withoutNulls(raw: unknown): unknown {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return raw;
+  return Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== null));
 }
 
 export async function POST(request: Request) {
@@ -72,7 +83,7 @@ export async function POST(request: Request) {
       results.push({ index, event_id, status: "REJECTED", code, message });
 
     for (const [index, raw] of rawEvents.entries()) {
-      const parseResult = traceEventSchema.safeParse(raw);
+      const parseResult = traceEventSchema.safeParse(withoutNulls(raw));
       if (!parseResult.success) {
         const eventId =
           typeof raw === "object" && raw !== null && typeof (raw as Record<string, unknown>)["event_id"] === "string"
@@ -145,6 +156,14 @@ export async function POST(request: Request) {
         continue;
       }
 
+      if (!appended.appended) {
+        const prior = (await getRunStore().getRun(event.run_id))?.traceEvents.find((e) => e.event_id === event.event_id);
+        if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
+          reject(index, event.event_id, "EVENT_ID_CONFLICT", "This event_id already holds different content; the first record is kept.");
+          continue;
+        }
+      }
+
       // If this is an eval_completed event with well-formed metadata, also
       // append an EvalResult record via the shared helper. Duplicate events
       // retry this idempotent append so a lost eval write can be repaired.
@@ -153,6 +172,9 @@ export async function POST(request: Request) {
         if (evalAppend.warning) {
           reject(index, event.event_id, "EVAL_PERSISTENCE_FAILED", evalAppend.warning);
           continue;
+        }
+        if (appended.appended && !evalAppend.appended) {
+          warnings.push(`EVAL_ID_ALREADY_RECORDED: "${evalResult.eval_id}" already has a result in this run; the first result is kept.`);
         }
       } else if (event.event_type === "eval_completed") {
         warnings.push("EVAL_NOT_RECORDED: eval_completed requires eval_id, eval_name and a boolean passed verdict; no EvalResult was stored.");

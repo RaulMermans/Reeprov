@@ -49,6 +49,8 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
       const parsed = traceEventSchema.safeParse(raw);
       if (parsed.success) events.push(parsed.data);
     }
+    // Losing records silently would present a partial run as a complete one.
+    const dropped = body.events.length - events.length;
     const runId = body.run_id ?? events[0]?.run_id ?? `import_${context.projectId}`;
     return {
       adapterId: "artifact-import",
@@ -58,9 +60,9 @@ export function normalizeArtifact(payload: unknown, context: IngestionContext): 
       workflowId: body.workflow_id ?? events[0]?.workflow_id ?? "imported",
       summary: "Imported Reeprov events",
       events,
-      completeness: "complete",
+      completeness: dropped > 0 ? "partial" : "complete",
       imported: true,
-      warnings: [],
+      warnings: dropped > 0 ? [`events_rejected:${dropped}`] : [],
       unsupportedFields: [],
       source: { spanIds: [] },
       provenance: { source_adapter: "artifact-import", imported: true, replay_from_telemetry: false },

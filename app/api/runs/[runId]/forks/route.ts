@@ -15,6 +15,7 @@ import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getCanonicalRun, saveCanonicalRun } from "@/lib/core/capture/persistence";
+import { splitPayloads } from "@/lib/core/capture/payloads";
 import { capturePolicyForRun } from "@/lib/core/capture/runPolicy";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { canonicalJsonStringify } from "@/lib/core/capture/hashing";
@@ -44,7 +45,7 @@ export async function POST(request: Request, { params }: RouteParams) {
 
     const existing = await getCanonicalRun(child.identity.run_id);
     if (existing) {
-      if (canonicalJsonStringify(existing) === canonicalJsonStringify(child)) {
+      if (canonicalJsonStringify(existing) === canonicalJsonStringify(splitPayloads(child).artifact)) {
         return NextResponse.json({ status: "DUPLICATE", derived_run_id: child.identity.run_id }, { status: 200 });
       }
       return NextResponse.json(

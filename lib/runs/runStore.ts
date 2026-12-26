@@ -10,19 +10,23 @@
  * Fails gracefully if the filesystem is read-only (e.g. Vercel production).
  *
  * Safety:
- * - Run IDs are sanitized before use as file names (path traversal prevention).
+ * - Run IDs map to file names through fileKey (no path traversal, no collisions).
  * - Duplicate trace event IDs (event_id) are deduplicated on append.
  */
 
-import { access, mkdir, readFile, unlink } from "node:fs/promises";
+import { access, mkdir, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { TraceEvent, ToolCallRecord, EvalResult, RunRecord } from "@/lib/proof-layer/schemas";
 import type { AppendResult, RunStore, RunSummary, SavedRun, SaveRunResult } from "./runTypes";
 import { buildRunSummary } from "./runSummary";
 
+import { hasDatabaseUrl } from "@/lib/db/client";
 import { getReeprovEnv } from "@/lib/config/env";
 import { getReeprovHome } from "@/lib/storage/dataPath";
 import { withRunLock, writeFileAtomic } from "@/lib/storage/runLock";
+import { fileKey, readOwnedJson, removeOwnedJson } from "@/lib/storage/fileKey";
+import { contentHashesIn, releaseFileContent } from "@/lib/core/capture/contentStore";
+import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
@@ -38,13 +42,8 @@ function indexPath(): string {
   return join(storeDir(), "index.json");
 }
 
-function safeId(id: string): string {
-  // Only allow safe ID characters to prevent path traversal.
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
 function runPath(runId: string): string {
-  return join(storeDir(), `${safeId(runId)}.json`);
+  return join(storeDir(), `${fileKey(runId)}.json`);
 }
 
 /**
@@ -52,7 +51,7 @@ function runPath(runId: string): string {
  * canonical artifact share this lock). Re-entrant within one call chain.
  */
 export function withRunWriteLock<T>(runId: string, fn: () => Promise<T>): Promise<T> {
-  return withRunLock(join(storeDir(), ".locks"), `run_${safeId(runId)}`, fn);
+  return withRunLock(join(storeDir(), ".locks"), `run_${fileKey(runId)}`, fn);
 }
 
 /** Like withRunWriteLock, but a lock failure becomes the method's failure result. */
@@ -82,26 +81,53 @@ async function ensureStoreDir(): Promise<void> {
 
 async function readIndex(): Promise<RunSummary[]> {
   try {
-    const raw = await readFile(indexPath(), "utf8");
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed = JSON.parse(await readFile(indexPath(), "utf8")) as unknown;
     if (Array.isArray(parsed)) return parsed as RunSummary[];
-    return [];
   } catch {
-    return [];
+    // missing or damaged: the run files are the record, the index is derived
   }
+  return rebuildIndex();
+}
+
+/** Lists stored runs from their own files, so a lost index never hides evidence. */
+async function rebuildIndex(): Promise<RunSummary[]> {
+  const names = await readdir(storeDir()).catch(() => [] as string[]);
+  const summaries: RunSummary[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".json") || name.endsWith(".canonical.json") || name === "index.json") continue;
+    try {
+      summaries.push(buildRunSummary(JSON.parse(await readFile(join(storeDir(), name), "utf8")) as SavedRun));
+    } catch {
+      // not a saved run
+    }
+  }
+  return summaries.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
 }
 
 async function writeIndex(entries: RunSummary[]): Promise<void> {
   await writeFileAtomic(indexPath(), JSON.stringify(entries, null, 2));
 }
 
+const savedRunId = (saved: SavedRun) => saved?.runRecord?.run_id;
+
 async function readSavedRun(runId: string): Promise<SavedRun | null> {
-  try {
-    const raw = await readFile(runPath(runId), "utf8");
-    return JSON.parse(raw) as SavedRun;
-  } catch {
-    return null;
-  }
+  return readOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
+}
+
+/** Removes the saved run, its canonical artifact and its index entry. */
+export async function removeRunFiles(runId: string): Promise<boolean> {
+  return withRunWriteLock(runId, async () => {
+    const artifact = await readOwnedJson<RunArtifact>(storeDir(), runId, ".canonical.json", (a) => a?.identity?.run_id);
+    const canonical = await removeOwnedJson<RunArtifact>(storeDir(), runId, ".canonical.json", (a) => a?.identity?.run_id);
+    const saved = await removeOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
+    await withRunIndexLock(async () => {
+      const existing = await readIndex();
+      if (existing.some((e) => e.run_id === runId)) await writeIndex(existing.filter((e) => e.run_id !== runId));
+    });
+    // With a database, the database decides which payloads are free.
+    if (artifact && !hasDatabaseUrl()) await releaseFileContent(contentHashesIn(JSON.stringify(artifact)));
+    return canonical || saved;
+  });
 }
 
 async function writeSavedRun(saved: SavedRun): Promise<void> {
@@ -115,6 +141,11 @@ export async function upsertIndex(summary: RunSummary): Promise<void> {
     // Prepend so newest/most-recently-updated is first.
     await writeIndex([summary, ...filtered]);
   });
+}
+
+/** A finished run keeps a failed or degraded verdict; anything else is completed. */
+export function terminalStatus(status: RunRecord["status"] | undefined): RunRecord["status"] {
+  return status === "failed" || status === "degraded" ? status : "completed";
 }
 
 // ── File-backed implementation ────────────────────────────────────────────────
@@ -234,11 +265,7 @@ export const fileRunStore: RunStore = {
         const saved = await readSavedRun(runId);
         if (!saved) return false;
 
-        // Allow "degraded" status to pass through — a run that completed but has
-        // failing evals is "degraded", not "completed". Any other status provided
-        // (e.g. null, "running") defaults to "completed".
-        const finalStatus =
-          patch.status === "degraded" ? "degraded" : "completed";
+        const finalStatus = terminalStatus(patch.status);
 
         saved.runRecord = {
           ...saved.runRecord,
@@ -309,12 +336,7 @@ export const fileRunStore: RunStore = {
 
   async deleteRun(runId: string): Promise<boolean> {
     try {
-      await withRunWriteLock(runId, () => unlink(runPath(runId)));
-      await withRunIndexLock(async () => {
-        const existing = await readIndex();
-        await writeIndex(existing.filter((e) => e.run_id !== runId));
-      });
-      return true;
+      return await removeRunFiles(runId);
     } catch {
       return false;
     }

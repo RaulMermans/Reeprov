@@ -43,8 +43,8 @@ export async function GET(request: Request, { params }: RouteParams) {
     // 3. Compute deterministic memory intelligence report
     const report = analyzeRunMemory(canonical);
 
-    // 4. Persist for future fast lookup
-    await saveMemoryIntelligenceReport(report);
+    // 4. Keep the report once the run is finished; an open run still changes
+    if (canonical.execution.status !== "running") await saveMemoryIntelligenceReport(report);
 
     return NextResponse.json(report);
   } catch (error) {

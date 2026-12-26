@@ -102,6 +102,15 @@ function isApprovedCodeHit(relPath, line) {
     return true;
   }
 
+  // Links to the migration guide, whose file name carries the old name
+  if (/^docs\/(README|CAPABILITIES)\.md$|^docs\/capabilities\.json$/.test(relPath) && line.includes("migration/agentpulse-to-reeprov.md")) {
+    return true;
+  }
+  // The golden lifecycle clears both generations of environment variables
+  if (relPath === "scripts/qualify-golden-lifecycle.mjs" && line.includes("REEPROV|AGENTPULSE")) {
+    return true;
+  }
+
   // README migration section & env var fallback table
   if (relPath === "README.md" && (line.includes("AGENTPULSE_") || line.includes("AgentPulse") || line.includes("migrate-brand") || line.includes("agentpulse"))) {
     return true;

@@ -22,6 +22,7 @@ import { pathToFileURL } from "node:url";
 import { runArtifactSchema, type RunArtifact } from "../lib/core/contracts/runArtifact";
 import type { ExperimentMutation } from "../lib/core/contracts/lineage";
 import { getCanonicalRun, saveCanonicalRun } from "../lib/core/capture/persistence";
+import { inlinePayloads } from "../lib/core/capture/payloads";
 import { saveReplayResult } from "../lib/core/replay/persistence";
 import { getReeprovEnv } from "../lib/config/env";
 import { runHostFork, runHostReplay, replayClaimErrors, validateUploadedFork } from "../lib/core/external/hostRunner";
@@ -66,7 +67,7 @@ async function serverRequest(server: string, path: string, init?: RequestInit): 
 async function loadSource(run: string, server?: string): Promise<RunArtifact> {
   if (run.endsWith(".json")) return runArtifactSchema.parse(JSON.parse(await readFile(resolve(run), "utf8")));
   if (server) {
-    const res = await serverRequest(server, `/api/runs/${encodeURIComponent(run)}/canonical`);
+    const res = await serverRequest(server, `/api/runs/${encodeURIComponent(run)}/canonical?content=inline`);
     if (res.status !== 200) throw new Error(`Could not load run ${run} from ${server}: HTTP ${res.status}`);
     return runArtifactSchema.parse(res.body);
   }
@@ -147,7 +148,7 @@ export async function runHostRunnerCli(argv: string[]): Promise<number> {
     if (flags["upload"] && fork.child_artifact && fork.status === "COMPLETED") {
       if (server) {
         const res = await serverRequest(server, `/api/runs/${encodeURIComponent(source.identity.run_id)}/forks`, {
-          method: "POST", body: JSON.stringify({ child_artifact: fork.child_artifact }),
+          method: "POST", body: JSON.stringify({ child_artifact: await inlinePayloads(fork.child_artifact) }),
         });
         if (res.status !== 201 && res.status !== 200) throw new Error(`Fork upload rejected: HTTP ${res.status} ${JSON.stringify(res.body)}`);
       } else {

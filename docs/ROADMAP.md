@@ -1,6 +1,150 @@
 # Roadmap
 
-## V0 — Static Proof UI
+This is the only roadmap. It says how Reeprov gets from here to V1.0. Current maturity is in [CAPABILITIES.md](CAPABILITIES.md), open problems in [TECHNICAL_DEBT.md](TECHNICAL_DEBT.md), and what earlier sprints did under [History](#history).
+
+Reeprov is an open-source, framework-independent reliability platform for AI agents: **connect, capture, observe, reproduce, diagnose, experiment, verify, prevent regression**. It does not orchestrate agents, inject faults, approve business actions, or act as a general observability dashboard.
+
+## Rules
+
+- A sprint ends when its mandatory evidence exists, not when its code does.
+- A capability changes class only in [capabilities.json](capabilities.json), with the test that proves it.
+- Everything mandatory runs on a laptop and in GitHub Actions, without a GPU, a local model or a paid API.
+- Publishing, deploying and releasing each need the owner's approval.
+
+## Overview
+
+| Sprint | Theme | For V1.0 | Depends on |
+| --- | --- | --- | --- |
+| 26 | Architecture consolidation | Done | None |
+| 27 | Universal agent connectivity qualification | Mandatory | S26 |
+| 28 | Replay and checkpoint engineering | Mandatory | S27 |
+| 29 | Evidence integrity and verification | Mandatory | S28 |
+| 30 | Multi-agent execution intelligence | Optional | S27, S29 |
+| 31 | Advanced failure diagnosis | Optional | S28 |
+| 32 | Continuous reliability engineering | Mandatory | S29 |
+| 33 | Moody Blues interoperability qualification | Mandatory for the claim | S29, S32 |
+| 34 | External developer experience and distribution | Mandatory | S27, S29 |
+| 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
+
+Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
+
+## Sprint 27: Universal agent connectivity qualification
+
+Every method that onboarding offers works from a clean install.
+
+- **Deliverables:** Framework tests in hosted CI; compatibility test for the published 0.1.0 SDKs; D10, D15, D17, D18.
+- **Not included:** New adapters.
+- **Accepted when:** Each offered method captures a run from a clean install in hosted CI, or is no longer offered.
+- **Evidence required:** CI jobs per method; registry classes raised only by them.
+- **Hardware and providers:** Package registries at install time; scripted models.
+- **Release effect:** Decides which adapters V1 names.
+
+## Sprint 28: Replay and checkpoint engineering
+
+Replay that holds for more than one agent.
+
+- **Deliverables:** A second and third TypeScript reference agent (branching, retries, streaming); Python host replay, or a decision that V1 has none; D8, D19.
+- **Not included:** OS-level sandbox; process snapshots.
+- **Accepted when:** Each agent replays with matching state, and an injected change is found at the right step.
+- **Evidence required:** Replay reports of all agents; a divergence corpus.
+- **Hardware and providers:** None.
+- **Release effect:** `replay-host-typescript` may become QUALIFIED.
+
+## Sprint 29: Evidence integrity and verification
+
+Evidence that is complete, attributable and deletable.
+
+- **Deliverables:** One transaction per run; runner results signed with a registered key; recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16.
+- **Not included:** Proof that an agent's own statement is true.
+- **Accepted when:** Killing the server at any write loses no acknowledged evidence; unsigned results are labelled.
+- **Evidence required:** Crash and two-server test results.
+- **Hardware and providers:** PostgreSQL in CI.
+- **Release effect:** Schema migration; restore rehearsal required.
+
+## Sprint 30: Multi-agent execution intelligence
+
+Runs of several agents are legible.
+
+- **Deliverables:** Handoffs and delegation in the graph, checked with one external multi-agent framework; large-run limits measured; D9.
+- **Not included:** SwarmGuard detection; blame scores.
+- **Accepted when:** Recorded handoffs of the reference system appear with correct attribution, and unknown ones as unknown.
+- **Evidence required:** Browser tests; measured graph size limit.
+- **Hardware and providers:** None.
+- **Release effect:** Optional for V1 beyond correct display.
+
+## Sprint 31: Advanced failure diagnosis
+
+Shorten the way from failure to hypothesis.
+
+- **Deliverables:** First divergence, context and memory findings linked to evidence, measured on failures with known causes.
+- **Not included:** LLM root-cause claims; automatic fixes.
+- **Accepted when:** Published hit and false-alarm rates on a frozen set; findings below the bar stay experimental.
+- **Evidence required:** The frozen set and its results.
+- **Hardware and providers:** None; model-graded parts optional.
+- **Release effect:** Optional for V1.
+
+## Sprint 32: Continuous reliability engineering
+
+The gate becomes part of a team's CI.
+
+- **Deliverables:** A CI recipe that runs suites and gates; versioned datasets; one meaning of "experiment"; D7, D11.
+- **Not included:** Hosted scheduling; alerting.
+- **Accepted when:** A sample repository's CI blocks a regressed agent and passes a fixed one.
+- **Evidence required:** Public CI run of the sample.
+- **Hardware and providers:** GitHub Actions.
+- **Release effect:** Freezes the evaluation and gate API.
+
+## Sprint 33: Moody Blues interoperability qualification
+
+The contract holds with the real producer.
+
+- **Deliverables:** Pinned Moody Blues release pushes PASS, VIOLATION and INCONCLUSIVE bundles to a real server; contract version policy.
+- **Not included:** Fault injection in Reeprov; a hard dependency.
+- **Accepted when:** All three verdicts gate correctly, and stay asserted.
+- **Evidence required:** CI run with the pinned release.
+- **Hardware and providers:** Read access to a Moody Blues release.
+- **Release effect:** `moody-blues-evidence` may become QUALIFIED.
+
+## Sprint 34: External developer experience and distribution
+
+A stranger succeeds without help.
+
+- **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; D13, D21.
+- **Not included:** Hosted service.
+- **Accepted when:** Three people outside the project connect an agent and gate a regression from the documentation alone.
+- **Evidence required:** Their notes; install tests from the registries.
+- **Hardware and providers:** Registry accounts; **owner approval to publish**.
+- **Release effect:** First release after 0.1.0 on npm and PyPI.
+
+## Sprint 35: V1.0 qualification and release readiness
+
+Decide, on evidence, whether to ship.
+
+- **Deliverables:** The full [release matrix](testing/S26-acceptance.md#release-qualification-matrix) run on the release candidate; API freeze; security review; upgrade from 0.2.
+- **Not included:** New features.
+- **Accepted when:** No open debt marked "Blocks V1"; every V1 claim QUALIFIED.
+- **Evidence required:** Signed-off matrix with commit and CI links.
+- **Hardware and providers:** PostgreSQL, Docker, hosted CI.
+- **Release effect:** V1.0, **with owner approval**.
+
+## After V1.0, or research
+
+None of this blocks V1.0.
+
+- SwarmGuard detection and other multi-agent research (`research/swarmguard-testbed`)
+- Model-graded evaluation with live providers, and LLM auditors
+- Several users, roles and audit per user
+- OTLP/gRPC, metrics and logs
+- Operating-system isolation for replayed code
+- Host replay in languages other than TypeScript, if Sprint 28 decides against it for V1
+
+---
+
+## History
+
+Everything below was written by earlier sprints and is kept as it was. Its "current focus", "next" and test counts are of their time.
+
+### V0 — Static Proof UI
 
 Current focus. Reeprov proves the inspection layer using local example data only.
 
@@ -17,7 +161,7 @@ Current focus. Reeprov proves the inspection layer using local example data only
 
 V0 intentionally does not add a workflow runtime, no-code builder, marketplace, database, external APIs, autonomous execution engine, deployment automation, or real LLM calls.
 
-## Task 4 — Durable Reports, Diff, and Regression Candidates ✓
+### Task 4 — Durable Reports, Diff, and Regression Candidates ✓
 
 Reeprov moves from "scan and display" to "persist, compare, and regression-track."
 
@@ -35,7 +179,7 @@ Reeprov moves from "scan and display" to "persist, compare, and regression-track
 - Golden report fixtures in `tests/fixtures/reports/`
 - 81 new tests; all 491 tests pass
 
-## Task 5 — Real Trace Ingestion + Proof-Layer Client ✓
+### Task 5 — Real Trace Ingestion + Proof-Layer Client ✓
 
 Reeprov moves from "static proof prototype" to "real trace receiver."
 
@@ -60,11 +204,11 @@ Reeprov moves from "static proof prototype" to "real trace receiver."
 - TraceEvent status enum extended: `running`, `degraded`, `blocked` added
 - 66 new tests (run store, ingest auth, trace contracts, schemas); all 557 tests pass
 
-## Task 5A + Task 6 — Stabilize Trace Ingestion + Static-to-Proof Reconstruction ✓
+### Task 5A + Task 6 — Stabilize Trace Ingestion + Static-to-Proof Reconstruction ✓
 
 Reeprov adds a zero-instrumentation path: scan any repo and immediately get a suggested WorkflowSpec, AI system graph, mapping summary, and optional instrumentation plan — without requiring code changes in the target project.
 
-### Task 5A — Trace Ingestion Stability
+#### Task 5A — Trace Ingestion Stability
 
 - `eval_completed` trace events now create `EvalResult` records automatically during ingestion
 - `POST /api/runs/start` returns `503` if persistence fails (was silently swallowing the error)
@@ -72,7 +216,7 @@ Reeprov adds a zero-instrumentation path: scan any repo and immediately get a su
 - `/dashboard/runs/[runId]` converted to client component (removes server-only `fs` imports from browser bundle); falls back to `/api/runs/examples/[runId]` for example data
 - Duplicate example files cleaned up
 
-### Task 6 — Static Proof Reconstruction
+#### Task 6 — Static Proof Reconstruction
 
 - `lib/reconstruction/types.ts` — full TypeScript types: `StaticProofReconstruction`, `SuggestedWorkflowSpec`, `MappingSummary`, `MissingLink`, `InstrumentationPlan`, `ReconstructedSystemGraph`
 - `lib/reconstruction/reconstructWorkflowSpec.ts` — deterministic engine that reads a `ScanReport` and returns a `StaticProofReconstruction`; no external API calls, no code execution
@@ -90,7 +234,7 @@ Reeprov adds a zero-instrumentation path: scan any repo and immediately get a su
 - `tests/fixtures/reports/campaign-sandbox-scan.json` — fixture with 12 workflow stages, evals, tools, no model — used for reconstruction tests
 - 54 new tests (reconstruction engine, suggested files, instrumentation plan, type well-formedness, campaign sandbox fixture, cleanup regression); all 649 tests pass
 
-## Task 6A — Reconstruction Correctness + Schema Hardening ✓
+### Task 6A — Reconstruction Correctness + Schema Hardening ✓
 
 Task 6A tightens Static Proof Reconstruction to stop overclaiming and adds runtime validation.
 
@@ -102,7 +246,7 @@ Task 6A tightens Static Proof Reconstruction to stop overclaiming and adds runti
 - **UI empty states** — `StaticProofReconstructionPanel` renders a "No AI workflow reconstruction generated" callout when `workflowSpecs.length === 0`, hides the Inferred Workflow Specs and Suggested Files sections in that case, and labels low-confidence reconstructions explicitly.
 - New tests: no-evidence regression, schema validation, `/api/reconstruct` body validation (401/400/404), `/api/reports/[reportId]/reconstruction` GET behavior, eval helper unit tests using the production helper.
 
-### Static reconstruction principles (clarified in Task 6A)
+#### Static reconstruction principles (clarified in Task 6A)
 
 1. **Static reconstruction requires evidence.** Repos without AI artifacts get no WorkflowSpec.
 2. **Unmapped is not broken.** A missing link only means Reeprov cannot confirm a relationship from static evidence.
@@ -110,7 +254,7 @@ Task 6A tightens Static Proof Reconstruction to stop overclaiming and adds runti
 4. **Suggested manifests are starting points.** They are not verified truth and should be reviewed before adoption.
 5. **Reeprov never invents structure.** Non-AI repos are reported as "no reconstruction generated" — not as a fake AI workflow.
 
-## Task 7 — Global Dashboard Access + Overview IA Polish ✓
+### Task 7 — Global Dashboard Access + Overview IA Polish ✓
 
 - All `/dashboard/*` routes protected by a global `REEPROV_ACCESS_KEY` gate
 - `DashboardShell` client component manages auth state at layout level
@@ -123,7 +267,7 @@ Task 6A tightens Static Proof Reconstruction to stop overclaiming and adds runti
 - WorkflowGallery and WorkflowCard overflow/text-collision fixes
 - README and docs updated with dual-key access model and operating modes
 
-## Task 7A — Access Completion Patch ✓
+### Task 7A — Access Completion Patch ✓
 
 Task 7A closes the remaining gaps in the global access model.
 
@@ -134,7 +278,7 @@ Task 7A closes the remaining gaps in the global access model.
 - **Stale copy removed** — all "Go to the Scanner and unlock first" and "Unlock the dashboard from Repository Scanner" messages replaced with global dashboard language.
 - 38 new tests (DashboardShell revalidation, centralised unauthorized handling, overview structure, stale copy); all pass.
 
-## Task 8 — Create Demo Run + Runtime Run Detail UX ✓
+### Task 8 — Create Demo Run + Runtime Run Detail UX ✓
 
 Task 8 makes the runtime proof layer testable from the deployed UI without requiring any external project integration.
 
@@ -147,7 +291,7 @@ Task 8 makes the runtime proof layer testable from the deployed UI without requi
 - 34 new tests (demo run API auth, run quality, trace contract, runs page UI, run detail structure, overview integration); all pass.
 - Total new tests in Task 7A + 8: 72. All 781 tests pass.
 
-## Task 9 — Workflow Registry Unification ✓
+### Task 9 — Workflow Registry Unification ✓
 
 Task 9 bridges the two previously disconnected product worlds: static scan/reconstruction and workflow inspection. The Workflows tab is now a live registry, not just a demo gallery.
 
@@ -162,7 +306,7 @@ Task 9 bridges the two previously disconnected product worlds: static scan/recon
 - **`RegistryWorkflowCard` component** — reusable card for registry workflow summaries with source/status/confidence badges, node/edge counts, and link to detail page.
 - 60 new tests (workflow store, promotion API, registry CRUD, demo link, UI smoke); all 841 tests pass.
 
-## V1 — Trace SDK
+### V1 — Trace SDK
 
 Projects emit Reeprov-compatible traces without Reeprov executing the project.
 
@@ -173,7 +317,7 @@ Projects emit Reeprov-compatible traces without Reeprov executing the project.
 - Zero-instrumentation static reconstruction path ✓ (Task 6)
 - No network-dependent default CI tests ✓
 
-## V2 — Eval and Assertion Layer
+### V2 — Eval and Assertion Layer
 
 The proof layer becomes stricter and more useful for regression discovery.
 
@@ -184,7 +328,7 @@ The proof layer becomes stricter and more useful for regression discovery.
 - Approval gate records
 - Regression candidate generation
 
-## V3 — Project Integrations
+### V3 — Project Integrations
 
 Connect real projects to the proof layer after local ingestion is stable.
 
@@ -193,7 +337,7 @@ Connect real projects to the proof layer after local ingestion is stable.
 - Content Trend Analyzer
 - Blog Agent
 
-## V4 — Workflow Spec + Validator
+### V4 — Workflow Spec + Validator
 
 Workflow specs become a durable contract for expected behavior.
 
@@ -204,7 +348,7 @@ Workflow specs become a durable contract for expected behavior.
 - Approval gate validation
 - Spec-vs-trace comparison
 
-## V5 — Thin Runtime Only If Justified Later
+### V5 — Thin Runtime Only If Justified Later
 
 Runtime behavior remains out of scope unless the proof layer demonstrates a clear need.
 
@@ -215,7 +359,7 @@ Runtime behavior remains out of scope unless the proof layer demonstrates a clea
 
 ---
 
-## Scanner Roadmap History
+### Scanner Roadmap History
 
 The static repository scanner remains useful and should not be removed. It inspects repository files without executing them, redacts secrets, classifies AI system artifacts, builds scanner reports, and feeds the existing scanner dashboard components.
 
@@ -228,7 +372,7 @@ Future scanner work can continue after the proof UI is stable:
 
 ---
 
-## Task 10 — Product Stabilization + UX Polish Sprint ✓
+### Task 10 — Product Stabilization + UX Polish Sprint ✓
 
 Task 10 makes Reeprov feel like a coherent, polished internal V0 product before external project integrations are added.
 
@@ -244,7 +388,7 @@ Task 10 makes Reeprov feel like a coherent, polished internal V0 product before 
 
 ---
 
-## Good-to-go V0 Test Path
+### Good-to-go V0 Test Path
 
 Before connecting real external projects, verify Reeprov end-to-end using the following path:
 
@@ -263,7 +407,7 @@ Before connecting real external projects, verify Reeprov end-to-end using the fo
 13. **Return to run detail** — Navigate to the demo run. Confirm "Registered spec: Website Auditor" is linked. Confirm no contradiction.
 14. **Lock and re-unlock** — Click "Lock dashboard". Confirm the access gate re-appears. Re-enter the key. Confirm stored key is revalidated.
 
-### Current Limitations
+#### Current Limitations
 
 - **File-backed storage** is local/demo-grade. Data is stored under `.reeprov/` (local) or `/tmp/reeprov` (Vercel). On Vercel, data is wiped on redeployment.
 - **Runtime proof from external projects** requires a trace-emitting bridge. The Integration Kit is not yet built.
@@ -274,7 +418,7 @@ Before connecting real external projects, verify Reeprov end-to-end using the fo
 
 ---
 
-## Task 11 — Repeatable Project Integration Kit ✓
+### Task 11 — Repeatable Project Integration Kit ✓
 
 Task 11 makes live-pulse integration repeatable. The goal: connect Blog Agent, Website Auditor, Campaign Sandbox, and future projects using the same standard path — without bespoke work per project.
 
@@ -289,7 +433,7 @@ Task 11 makes live-pulse integration repeatable. The goal: connect Blog Agent, W
 - **Runs + Overview updated** — Empty states now link to Integrations as the primary CTA for connecting real projects.
 - **"Env vars alone do not send events"** — Troubleshooting copy is explicit: the adapter must be imported and called.
 
-### Standard Integration Path
+#### Standard Integration Path
 
 ```
 1. Add integration in Reeprov.
@@ -301,7 +445,7 @@ Task 11 makes live-pulse integration repeatable. The goal: connect Blog Agent, W
 7. Check integration status in /dashboard/integrations.
 ```
 
-### Updated Current Limitations
+#### Updated Current Limitations
 
 - **File-backed storage** is local/demo-grade.
 - **Shared ingest key** — V0 uses one global `REEPROV_INGEST_KEY` for all projects. Project-specific keys are not yet implemented.
@@ -309,7 +453,7 @@ Task 11 makes live-pulse integration repeatable. The goal: connect Blog Agent, W
 
 ---
 
-## Task 12 — Visual Execution Canvas ✓
+### Task 12 — Visual Execution Canvas ✓
 
 Task 12 replaces the card-row workflow view with a real, read-only, n8n-style run graph.
 
@@ -323,7 +467,7 @@ Task 12 replaces the card-row workflow view with a real, read-only, n8n-style ru
 - **Docs** — `docs/production-qa-checklist.md` added for manual production QA of the canvas against the primary fixture run.
 - Read-only boundary preserved: no edit, run, execute, or drag-to-connect controls.
 
-## What Comes Next — Real External Project Connections
+### What Comes Next — Real External Project Connections
 
 Now that the integration path and Visual Execution Canvas are in place, the next steps are:
 
@@ -335,7 +479,7 @@ Now that the integration path and Visual Execution Canvas are in place, the next
 - Multi-project pulse on the Overview
 - Artifact preview proof and portfolio packaging (tracked as future work, not started)
 
-## Sprint 13 — External Replay, Checkpoint Integrity & SDK Contract ✓
+### Sprint 13 — External Replay, Checkpoint Integrity & SDK Contract ✓
 
 Verdict `EXTERNAL_REPLAY_AND_FORK_VERIFIED` (see `docs/sprints/S13-external-replay.md`):
 - Checkpoint observation separated from restorable registration; restorability requires valid state and a verified host.
@@ -348,33 +492,33 @@ Verdict `EXTERNAL_REPLAY_AND_FORK_VERIFIED` (see `docs/sprints/S13-external-repl
 
 Still open: Python host replay, OS-level isolation for untrusted host code, a live Postgres concurrency test, an SDK release (version decision pending owner approval), and a live LLM leg.
 
-## Sprint 14 — Reeprov OS Foundation
+### Sprint 14 — Reeprov OS Foundation
 
 Studio chrome becomes Reeprov OS: debugging workspace shell, Connect Agent entry, capability profiles, and route aliases. Replay/eval/regression engines are unchanged. Details: `docs/sprints/S14-os-foundation.md`.
 
-## Sprint 15 — Universal Agent Connectivity & Developer Experience
+### Sprint 15 — Universal Agent Connectivity & Developer Experience
 
 One Connect Agent flow, integration method registry, Python/TypeScript/REST examples, evidence-backed capability profiles, public demo walkthrough without credentials. Details: `docs/sprints/S15-universal-agent-connectivity.md`.
 
-## Sprint 15.1 — Connectivity Qualification
+### Sprint 15.1 — Connectivity Qualification
 
 Prove Python, TypeScript, and REST ingest against a running Studio; repair browser CI; correct checkpoint/regression capability claims; race-safe first-run polling. Details: `docs/sprints/S15.1-connectivity-qualification.md`.
 
-## Sprint 16 — Universal Ingestion & Framework Interoperability
+### Sprint 16 — Universal Ingestion & Framework Interoperability
 
 OTLP/HTTP traces, LangGraph and OpenAI Agents adapters, JSON artifact import, webhook-compatible REST. Details: `docs/sprints/S16-universal-ingestion.md`.
 
-## Sprint 17 — Persistent Investigation Workspace
+### Sprint 17 — Persistent Investigation Workspace
 
 Cases, hypotheses, evidence references, and activity over canonical executions. Details: `docs/sprints/S17-investigation-workspace.md`.
 
-## Sprint 18 — Integrated Experimentation & Verification
+### Sprint 18 — Integrated Experimentation & Verification
 
 Investigation-scoped experiments over existing replay, host-fork, comparison, evaluation, and regression engines. Authoritative verification is server-derived. Details: `docs/sprints/S18-experimentation-verification.md`.
 
 Next: Sprint 19 product qualification and public beta.
 
-## Sprint P1 — Runtime & Evidence Readiness
+### Sprint P1 — Runtime & Evidence Readiness
 
 Establishes experimental readiness for later multi-agent research without implementing SwarmGuard.
 
@@ -386,7 +530,7 @@ Establishes experimental readiness for later multi-agent research without implem
 - Two-agent harness: `examples/external-agents/two-agent-handoff/` (in addition to the Sprint 13 single-agent incident-triage example).
 - Proof: `docs/testing/p1-runtime-evidence-readiness.md`.
 
-## Sprint P2 — Universal Multi-Agent Research Testbed
+### Sprint P2 — Universal Multi-Agent Research Testbed
 
 Minimal domain-independent laboratory for later SwarmGuard research. SwarmGuard detection/attribution is **not** implemented.
 
@@ -396,7 +540,7 @@ Minimal domain-independent laboratory for later SwarmGuard research. SwarmGuard 
 - Controlled fault injection with evaluator-only ground truth; detector-visible export is the canonical Reeprov artifact + evidence bundle.
 - Docs: `research/swarmguard-testbed/README.md`, `docs/sprints/P2-universal-multi-agent-testbed.md`, `docs/testing/p2-multi-agent-testbed.md`.
 
-## Sprint P3 — Research Infrastructure, Baselines & Experimental Readiness
+### Sprint P3 — Research Infrastructure, Baselines & Experimental Readiness
 
 Makes the P2 laboratory scientifically trustworthy for H1/H2 without implementing SwarmGuard.
 

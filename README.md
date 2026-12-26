@@ -144,11 +144,10 @@ Open **Connect Agent** in Studio (`/dashboard/connect`) or copy the snippets bel
 
 OpenTelemetry exporters can POST traces to `/v1/traces` with `x-reeprov-key` (see `docs/integrations/opentelemetry.md`). Telemetry is not replay.
 
-Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [official Node OTLP exporter](examples/connect/otel-node), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); the package is not on PyPI. LangGraph and OpenAI Agents adapters are experimental.
+Runnable examples: [Python](examples/connect/python-agent), [TypeScript](examples/connect/typescript-agent), [REST](examples/connect/http-agent), [official Node OTLP exporter](examples/connect/otel-node), [LangGraph](examples/connect/langgraph-agent). Python install from this repo (`pip install ./packages/client-python`); PyPI has only the older 0.1.0b1, without checkpoints. LangGraph and OpenAI Agents adapters are experimental.
 
 ~~~bash
-# Prefer the in-repo package until a public npm release is authorized:
-#   npm install ./packages/client-typescript
+# npm has 0.1.0-beta.1: capture only. Checkpoints, replay and forks need the package in this repository.
 npm install @reeprov/client
 ~~~
 
@@ -191,7 +190,7 @@ await client.completeRun({
 <details>
 <summary><strong>Python SDK and package availability</strong></summary>
 
-The Python client is source-installable and supports evidence capture, but **is not published to PyPI**. The JavaScript/TypeScript host replay/fork runner does not execute Python host code.
+The Python client supports evidence capture. Install it from this repository: PyPI has only the older **0.1.0b1**. The JavaScript/TypeScript host replay/fork runner does not execute Python host code.
 
 ~~~bash
 pip install ./packages/client-python
@@ -258,6 +257,7 @@ For private deployments, keep the access password distinct from the ingest key. 
 | :-- | :-- |
 | **Automated CI** | Rename and private-path audits, lint, typecheck, deterministic tests and Next.js production build |
 | **Replay proofs** | Boundary divergence, side-effect blocking, checkpoint integrity and run differences |
+| **Golden lifecycle** | An external agent process, a server killed and restarted, files and PostgreSQL: connect, capture, replay, fork, verify, gate ([Sprint 26](docs/testing/S26-acceptance.md)) |
 | **Sprint 13 acceptance** | Synthetic external SDK run, strict host replay, resumed fork, evaluation, Docker persistence and Playwright walkthrough |
 | **Research testbed** | Separate matched offline cross-agent verification study; **not** a production-effectiveness benchmark |
 
@@ -286,13 +286,14 @@ The standard CI pipeline runs without requiring live calls to external model pro
 
 ## Status & documentation
 
-**Public beta · local-first developer tooling.** Studio and CLI run from the repository; the TypeScript SDK has an npm package, while the Python SDK is source-installable. No claim of independent security certification, unattended production readiness or universal replay support.
+**Public beta · local-first developer tooling.** Studio and CLI run from the repository; npm and PyPI carry only the older 0.1.0-beta.1 SDKs (capture without checkpoints); the current SDKs install from this repository. No claim of independent security certification, unattended production readiness or universal replay support.
 
 | Explore | Documentation |
 | :-- | :-- |
+| Maturity | [Capabilities and their evidence](docs/CAPABILITIES.md) · [Roadmap to V1.0](docs/ROADMAP.md) · [Known debt](docs/TECHNICAL_DEBT.md) |
 | Product | [Studio navigation](docs/product/studio-navigation.md) · [Connect an agent](docs/product/connect-agent.md) |
 | Engineering | [Architecture](docs/ARCHITECTURE.md) · [API stability](docs/architecture/api-stability.md) · [Data model](docs/DATA_MODEL.md) |
-| Evidence | [Acceptance](docs/testing/S13-acceptance.md) · [Research](docs/research/karma-police-h2-results.md) |
+| Evidence | [Golden lifecycle and release matrix](docs/testing/S26-acceptance.md) · [Research](docs/research/karma-police-h2-results.md) |
 | Operations | [Deployment](docs/DEPLOYMENT.md) · [AgentPulse migration](docs/migration/agentpulse-to-reeprov.md) |
 | Collaboration | [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) |
 

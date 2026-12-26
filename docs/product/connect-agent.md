@@ -12,10 +12,10 @@ Canonical onboarding lives in `components/projects/ConnectAgentWizard.tsx` and `
 
 ## Methods
 
-See `lib/studio/connectMethods.ts` and [integration capability matrix](integration-capability-matrix.md).
+See `lib/studio/connectMethods.ts` and [capabilities](../CAPABILITIES.md#connect-and-capture).
 
 - TypeScript: `npm install @reeprov/client`
-- Python: `pip install ./packages/client-python` (not on PyPI)
+- Python: `pip install ./packages/client-python` (PyPI has only the older 0.1.0b1)
 - REST: `POST /api/runs/start` with `x-reeprov-key`
 - OTLP/HTTP traces, webhook REST, LangGraph and OpenAI Agents Python adapters: implemented in Sprint 16
 - CrewAI / Claude Agent SDK / hosted n8n: compatible in principle, unverified

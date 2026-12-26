@@ -6,7 +6,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 
 ## 1. Getting Started
 - [Quick Start Guide](../README.md#quick-start) — Local clone, installation, and first launch.
-- [Migration Guide](migration/reeprov-to-reeprov.md) — Upgrading from Reeprov to Reeprov.
+- [Migration Guide](migration/agentpulse-to-reeprov.md) — Upgrading from AgentPulse to Reeprov.
 - [Connect Your Agent](product/connect-agent.md) — unified five-stage onboarding.
 - [Onboarding ADR](architecture/os-onboarding.md)
 - [Connection diagnostics](product/connection-diagnostics.md)
@@ -15,6 +15,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 16 universal ingestion](sprints/S16-universal-ingestion.md)
 - [Sprint 17 persistent investigations](sprints/S17-investigation-workspace.md)
 - [Sprint 18 experimentation](sprints/S18-experimentation-verification.md)
+- [Sprint 26 V1 foundation](sprints/S26-v1-foundation.md) · [acceptance](testing/S26-acceptance.md)
 - [Investigation architecture](architecture/investigations.md)
 - [Integrated experimentation](architecture/experimentation.md)
 - [OpenTelemetry](integrations/opentelemetry.md)
@@ -27,7 +28,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Studio Navigation](product/studio-navigation.md) — Reeprov OS domains and workspace structure.
 - [OS routes](product/os-routes.md) — Canonical paths and legacy aliases.
 - [OS design tokens](product/os-design-system.md)
-- [Integration capability matrix](product/integration-capability-matrix.md)
+- [Capabilities](CAPABILITIES.md) — What works, how it was proven, and its limits.
 - [OS shell ADR](architecture/os-shell.md)
 - [Run Debugger](product/run-debugger.md) — Trajectory inspection, step graphs, token usage, and boundary analysis.
 - [Eval Studio](product/eval-studio.md) — Test suites, evaluation datasets, and automated model benchmarks.
@@ -51,9 +52,10 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md) · [Moody Blues MCP proxy](integrations/moody-blues-mcp-proxy.md)
 
 ## 5. Architecture Specifications
+- [Architecture map](architecture/architecture-map.md) — Subsystems, contract ownership, persistence guarantees, neighbouring systems.
+- [Technical debt](TECHNICAL_DEBT.md) — Known problems and what blocks V1.
 - [System Architecture](ARCHITECTURE.md) — Core component overview and data flows.
 - [Data Model & Entities](DATA_MODEL.md) — Projects, runs, steps, boundaries, evals, and baselines.
-- [Product Specification](PRODUCT_SPEC.md) — Product definition and requirements.
 - [Execution Boundary Model](architecture/boundary-model.md) — Canonical boundary structure and classification tiers.
 - [Replay-Grade Capture](architecture/replay-grade-capture.md) — Content deduplication and server-side secret scrubbing.
 - [Offline Replay Runtime](architecture/offline-replay-runtime.md) — Deterministic boundary substitution without live APIs.
@@ -76,7 +78,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 ## 7. Contributing & Maintenance
 - [Contributing Guide](../CONTRIBUTING.md) — Dev environment, quality gates (`npm run ci`), and PR conventions.
 - [Code of Conduct](../CODE_OF_CONDUCT.md) — Contributor Covenant v2.1.
-- [Governance](GOVERNANCE.md) — Project governance model.
+- [Scanner governance score](GOVERNANCE.md) — How the repository scanner classifies and scores.
 - [Release Process](maintainers/release-process.md) — Maintainer instructions for packaging and releasing.
 - [Production QA Checklist](production-qa-checklist.md) — Manual verification procedures.
 
@@ -85,7 +87,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Workflow Specification](workflow_spec.md) — Declarative agent workflow schemas.
 - [Evaluation Plan](evaluation_plan.md) — Evaluation framework design.
 - [Deployment Guide](DEPLOYMENT.md) — Infrastructure deployment options.
-- [Roadmap](ROADMAP.md) — Project roadmap and priorities.
+- [Roadmap](ROADMAP.md) — The way to V1.0, and history.
 - [Sprint P2 Multi-Agent Testbed](sprints/P2-universal-multi-agent-testbed.md) — Research laboratory (not SwarmGuard).
 - [P2 verification](testing/p2-multi-agent-testbed.md) — Offline / live-guard reproduction.
 - [Sprint P3 Research Infrastructure](sprints/P3-research-infrastructure.md) — Capture, isolation, baselines, evaluation (not SwarmGuard).
@@ -93,6 +95,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [SwarmGuard methodology](research/swarmguard-methodology.md) — Frozen experimental protocol.
 
 ## 9. Historical & Internal
+- [Product Specification](PRODUCT_SPEC.md) — The original repository scanner.
 - [North Star Vision](architecture/reeprov-north-star.md) — Initial project vision.
 - [North Star Reconciliation](architecture/north-star-reconciliation.md) — Milestone reconciliation.
 - [Capability History](architecture/capability-history.md) — Sprint-by-sprint development history.

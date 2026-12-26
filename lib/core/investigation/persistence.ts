@@ -1,37 +1,29 @@
-import { access, mkdir, readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+/**
+ * Investigation persistence (file or Postgres, see recordCollection) with
+ * optimistic concurrency on `version`.
+ */
+
 import { investigationSchema, type Investigation } from "../contracts/investigation";
-import { getDb, hasDatabaseUrl } from "../../db/client";
-import { ensureSchema } from "../../db/migrate";
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
+import { hasDatabaseUrl } from "../../db/client";
 import { withRunWriteLock } from "@/lib/runs/runStore";
-import { writeFileAtomic } from "@/lib/storage/runLock";
+import { recordCollection } from "@/lib/storage/recordCollection";
 
-function investigationsDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "investigations");
-}
-
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
-function investigationFilePath(id: string): string {
-  return join(investigationsDir(), `${safeId(id)}.json`);
-}
-
-async function ensureDir(): Promise<void> {
-  const dir = investigationsDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
-  }
-}
+const investigations = recordCollection<Investigation>({
+  dir: ["investigations"],
+  table: "ap_investigations",
+  dataColumn: "investigation_data",
+  key: ["investigation_id"],
+  schema: investigationSchema,
+  orderBy: "updated_at",
+  columns: (i) => ({
+    investigation_id: i.id,
+    project_id: i.projectId,
+    baseline_run_id: i.baselineRunId,
+    status: i.status,
+    version: i.version,
+    updated_at: i.updatedAt,
+  }),
+});
 
 export class InvestigationConcurrencyError extends Error {
   constructor(public readonly currentVersion: number) {
@@ -40,29 +32,8 @@ export class InvestigationConcurrencyError extends Error {
   }
 }
 
-export async function getInvestigation(id: string): Promise<Investigation | null> {
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = await sql`SELECT investigation_data FROM ap_investigations WHERE investigation_id = ${id}`;
-      if (rows.length > 0) {
-        const raw = typeof rows[0].investigation_data === "string"
-          ? JSON.parse(rows[0].investigation_data)
-          : rows[0].investigation_data;
-        return investigationSchema.parse(raw);
-      }
-    } catch {
-      // file fallback
-    }
-  }
-  try {
-    const raw = await readFile(investigationFilePath(id), "utf8");
-    return investigationSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
+export const getInvestigation = (id: string): Promise<Investigation | null> => investigations.get({ investigation_id: id });
+export const deleteProjectInvestigations = (projectId: string): Promise<number> => investigations.removeWhere({ project_id: projectId });
 
 export async function listInvestigations(filter?: {
   projectId?: string;
@@ -70,38 +41,7 @@ export async function listInvestigations(filter?: {
   baselineRunId?: string;
   q?: string;
 }): Promise<Investigation[]> {
-  const items: Investigation[] = [];
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = filter?.projectId
-        ? await sql`SELECT investigation_data FROM ap_investigations WHERE project_id = ${filter.projectId} ORDER BY updated_at DESC`
-        : await sql`SELECT investigation_data FROM ap_investigations ORDER BY updated_at DESC`;
-      for (const row of rows) {
-        const raw = typeof row.investigation_data === "string" ? JSON.parse(row.investigation_data) : row.investigation_data;
-        items.push(investigationSchema.parse(raw));
-      }
-      return applyListFilter(items, filter);
-    } catch {
-      // file
-    }
-  }
-  try {
-    const files = await readdir(investigationsDir());
-    for (const file of files) {
-      if (!file.endsWith(".json")) continue;
-      try {
-        const raw = await readFile(join(investigationsDir(), file), "utf8");
-        items.push(investigationSchema.parse(JSON.parse(raw)));
-      } catch {
-        // skip
-      }
-    }
-  } catch {
-    // missing dir
-  }
-  return applyListFilter(items, filter);
+  return applyListFilter(await investigations.list({ project_id: filter?.projectId }), filter);
 }
 
 function applyListFilter(items: Investigation[], filter?: {
@@ -125,65 +65,24 @@ function applyListFilter(items: Investigation[], filter?: {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
+/**
+ * Saves the next version. With `expectedVersion`, a writer that read an older
+ * version is refused: on one host by the lock, across hosts by the database.
+ */
 export async function saveInvestigation(investigation: Investigation, expectedVersion?: number): Promise<Investigation> {
-  const parsed = investigationSchema.parse(investigation);
-  return withRunWriteLock(`investigation:${parsed.id}`, async () => {
-    const current = await getInvestigation(parsed.id);
+  const next = { ...investigationSchema.parse(investigation), updatedAt: new Date().toISOString() };
+  return withRunWriteLock(`investigation:${next.id}`, async () => {
     if (expectedVersion !== undefined) {
-      if (!current || current.version !== expectedVersion) {
-        throw new InvestigationConcurrencyError(current?.version ?? -1);
-      }
+      const current = await getInvestigation(next.id);
+      if (current?.version !== expectedVersion) throw new InvestigationConcurrencyError(current?.version ?? -1);
     }
-    const next = { ...parsed, updatedAt: new Date().toISOString() };
-    if (hasDatabaseUrl()) {
-      try {
-        await ensureSchema();
-        const sql = getDb();
-        if (expectedVersion !== undefined) {
-          const updated = await sql`
-            UPDATE ap_investigations
-            SET status = ${next.status},
-                version = ${next.version},
-                updated_at = ${next.updatedAt},
-                investigation_data = ${JSON.stringify(next)}
-            WHERE investigation_id = ${next.id}
-              AND version = ${expectedVersion}
-            RETURNING investigation_id
-          `;
-          if (updated.length === 0) {
-            const existing = await sql`SELECT version FROM ap_investigations WHERE investigation_id = ${next.id}`;
-            if (existing.length > 0) {
-              throw new InvestigationConcurrencyError(Number(existing[0]?.["version"] ?? -1));
-            }
-            await sql`
-              INSERT INTO ap_investigations (
-                investigation_id, project_id, baseline_run_id, status, version, updated_at, investigation_data
-              ) VALUES (
-                ${next.id}, ${next.projectId}, ${next.baselineRunId}, ${next.status}, ${next.version}, ${next.updatedAt}, ${JSON.stringify(next)}
-              )
-            `;
-          }
-        } else {
-          await sql`
-            INSERT INTO ap_investigations (
-              investigation_id, project_id, baseline_run_id, status, version, updated_at, investigation_data
-            ) VALUES (
-              ${next.id}, ${next.projectId}, ${next.baselineRunId}, ${next.status}, ${next.version}, ${next.updatedAt}, ${JSON.stringify(next)}
-            )
-            ON CONFLICT (investigation_id) DO UPDATE SET
-              status = EXCLUDED.status,
-              version = EXCLUDED.version,
-              updated_at = EXCLUDED.updated_at,
-              investigation_data = EXCLUDED.investigation_data
-          `;
+    await investigations.save(next, hasDatabaseUrl() && expectedVersion !== undefined
+      ? async (sql) => {
+          await sql`SELECT pg_advisory_xact_lock(hashtext(${`reeprov:investigation:${next.id}`}))`;
+          const [row] = await sql`SELECT version FROM ap_investigations WHERE investigation_id = ${next.id}`;
+          if (row && Number(row["version"]) !== expectedVersion) throw new InvestigationConcurrencyError(Number(row["version"]));
         }
-      } catch (error) {
-        if (error instanceof InvestigationConcurrencyError) throw error;
-        // file remains authoritative when the database is unavailable
-      }
-    }
-    await ensureDir();
-    await writeFileAtomic(investigationFilePath(next.id), JSON.stringify(next, null, 2));
+      : undefined);
     return next;
   });
 }

@@ -128,8 +128,11 @@ describe("S18 incident-triage qualification", () => {
       note: "Sanitized identifiers from the incident-triage host harness. Scores are whatever the current harness produced.",
     };
     console.info(JSON.stringify(demoEvidence));
-    await mkdir("docs/testing", { recursive: true });
-    await writeFile("docs/testing/s19-incident-triage-demo.json", `${JSON.stringify(demoEvidence, null, 2)}\n`);
+    // Tracked evidence changes only on request, never as a side effect of a test run.
+    if (process.env["REEPROV_WRITE_EVIDENCE"] === "1") {
+      await mkdir("docs/testing", { recursive: true });
+      await writeFile("docs/testing/s19-incident-triage-demo.json", `${JSON.stringify(demoEvidence, null, 2)}\n`);
+    }
 
     const probe = spawnSync(process.execPath, ["--import", "tsx", "-e", `
       import { getInvestigation } from "./lib/core/investigation/persistence.ts";

@@ -4,7 +4,7 @@ Minimal existing-agent style program: input → mock model → tool lookup → s
 
 ## Install
 
-PyPI is not published. From the repository root:
+PyPI has only the older 0.1.0b1. From the repository root:
 
 ```bash
 pip install ./packages/client-python

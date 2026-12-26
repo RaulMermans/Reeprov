@@ -263,7 +263,10 @@ export async function auditStoredResolution(inv: Investigation): Promise<{
   }
   if (last && last.decision === "VERIFIED_IMPROVEMENT") {
     const stale = current.decision !== "VERIFIED_IMPROVEMENT"
-      || current.evidenceRefs.some((ref, i) => last.evidenceRefs[i] && last.evidenceRefs[i]?.fingerprint && last.evidenceRefs[i]?.fingerprint !== ref.fingerprint);
+      || current.evidenceRefs.some((ref) => {
+        const recorded = last.evidenceRefs.find((r) => r.kind === ref.kind && r.id === ref.id);
+        return recorded?.fingerprint !== undefined && recorded.fingerprint !== ref.fingerprint;
+      });
     if (stale) return { classification: "stale", current: { ...current, decision: "STALE_VERIFICATION" } };
   }
   return { classification: "current", current };

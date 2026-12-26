@@ -1,5 +1,7 @@
 # Architecture
 
+> Who owns which contract, and how the subsystems fit together today: [architecture map](architecture/architecture-map.md). This document describes the layers and the scanner as they were built.
+
 Reeprov is structured in six layers. Each layer has a single responsibility.
 
 ## Layer 1: Workflow Spec

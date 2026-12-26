@@ -11,232 +11,85 @@
  * .reeprov/experiments/${id}.result.json
  */
 
-import { access, mkdir, readFile, writeFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
 import {
   experimentDefinitionSchema,
   experimentResultSchema,
   type ExperimentDefinition,
   type ExperimentResult,
 } from "../contracts/experiment";
-import { getDb, hasDatabaseUrl } from "../../db/client";
-import { ensureSchema } from "../../db/migrate";
+import { recordCollection, wholeNumber } from "@/lib/storage/recordCollection";
 
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
+const definitions = recordCollection<ExperimentDefinition>({
+  dir: ["experiments"],
+  suffix: ".definition.json",
+  table: "ap_experiments",
+  dataColumn: "experiment_data",
+  key: ["experiment_id"],
+  schema: experimentDefinitionSchema,
+  orderBy: "created_at",
+  columns: (e) => ({
+    experiment_id: e.experiment_id,
+    name: e.name,
+    hypothesis: e.hypothesis,
+    baseline_run_id: e.baseline_run_id,
+    eval_suite_id: e.eval_suite_id,
+    status: e.status,
+    arms_count: e.arms.length,
+    repetitions: e.repetitions,
+    created_at: e.created_at,
+  }),
+});
 
-function experimentsDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "experiments");
-}
+export const saveExperimentDefinition = (definition: ExperimentDefinition): Promise<void> => definitions.save(definition);
+export const getExperimentDefinition = (id: string): Promise<ExperimentDefinition | null> => definitions.get({ experiment_id: id });
+export const listExperimentDefinitions = (): Promise<ExperimentDefinition[]> => definitions.list();
 
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
-async function ensureExperimentsDir(): Promise<void> {
-  const dir = experimentsDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
-  }
-}
-
-export async function saveExperimentDefinition(
-  definition: ExperimentDefinition
-): Promise<void> {
-  const parsed = experimentDefinitionSchema.parse(definition);
-  await ensureExperimentsDir();
-  const filePath = join(experimentsDir(), `${safeId(parsed.experiment_id)}.definition.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
+const results = recordCollection<ExperimentResult>({
+  dir: ["experiments"],
+  suffix: ".result.json",
+  table: "ap_experiment_results",
+  dataColumn: "result_data",
+  key: ["experiment_id"],
+  schema: experimentResultSchema,
+  orderBy: "completed_at",
+  columns: (r) => ({
+    experiment_id: r.experiment_id,
+    status: r.status,
+    baseline_arm_id: r.baseline_arm_id,
+    recommended_candidate: r.recommended_candidate,
+    recommendation_basis: r.recommendation_basis,
+    trials_executed: r.trial_summaries.length,
+    total_cost_usd: r.budget_consumed.cost_usd,
+    created_at: r.created_at,
+    completed_at: r.completed_at,
+  }),
+  children: async (sql, r) => {
+    for (const t of r.trial_summaries) {
       await sql`
-        INSERT INTO ap_experiments (
-          experiment_id,
-          name,
-          hypothesis,
-          baseline_run_id,
-          eval_suite_id,
-          status,
-          arms_count,
-          repetitions,
-          experiment_data,
-          created_at
+        INSERT INTO ap_experiment_trials (
+          trial_id, experiment_id, arm_id, repetition_index, derived_run_id, status,
+          candidate_cost_usd, grader_cost_usd, duration_ms, trial_data, started_at, completed_at
         ) VALUES (
-          ${parsed.experiment_id},
-          ${parsed.name},
-          ${parsed.hypothesis ?? null},
-          ${parsed.baseline_run_id},
-          ${parsed.eval_suite_id},
-          ${parsed.status},
-          ${parsed.arms.length},
-          ${parsed.repetitions},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at}
+          ${t.trial_id}, ${r.experiment_id}, ${t.arm_id}, ${t.repetition_index}, ${t.derived_run_id}, ${t.status},
+          ${t.candidate_cost_usd}, ${t.grader_cost_usd}, ${wholeNumber(t.duration_ms)}, ${sql.json(t as never)},
+          ${t.started_at}, ${t.completed_at ?? null}
         )
-        ON CONFLICT (experiment_id) DO UPDATE SET
-          status = EXCLUDED.status,
-          experiment_data = EXCLUDED.experiment_data
+        ON CONFLICT (trial_id) DO NOTHING
       `;
-    } catch {
-      // Non-fatal
     }
+  },
+});
+
+export const saveExperimentResult = (result: ExperimentResult): Promise<void> => results.save(result);
+export const getExperimentResult = (id: string): Promise<ExperimentResult | null> => results.get({ experiment_id: id });
+export const listExperimentResults = (): Promise<ExperimentResult[]> => results.list();
+
+/** Deletes the experiments whose baseline is one of these runs, with their results. */
+export async function deleteExperimentsFor(runIds: ReadonlySet<string>): Promise<number> {
+  const owned = (await definitions.list()).filter((e) => runIds.has(e.baseline_run_id));
+  for (const { experiment_id } of owned) {
+    await results.remove({ experiment_id });
+    await definitions.remove({ experiment_id });
   }
-}
-
-export async function getExperimentDefinition(
-  experimentId: string
-): Promise<ExperimentDefinition | null> {
-  const filePath = join(experimentsDir(), `${safeId(experimentId)}.definition.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return experimentDefinitionSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listExperimentDefinitions(): Promise<ExperimentDefinition[]> {
-  try {
-    await ensureExperimentsDir();
-    const files = await readdir(experimentsDir());
-    const results: ExperimentDefinition[] = [];
-    for (const f of files) {
-      if (f.endsWith(".definition.json")) {
-        try {
-          const raw = await readFile(join(experimentsDir(), f), "utf8");
-          results.push(experimentDefinitionSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore corrupted files
-        }
-      }
-    }
-    return results.sort((a, b) => b.created_at.localeCompare(a.created_at));
-  } catch {
-    return [];
-  }
-}
-
-export async function saveExperimentResult(
-  result: ExperimentResult
-): Promise<void> {
-  const parsed = experimentResultSchema.parse(result);
-  await ensureExperimentsDir();
-  const filePath = join(experimentsDir(), `${safeId(parsed.experiment_id)}.result.json`);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2), "utf8");
-
-  if (hasDatabaseUrl()) {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      await sql`
-        INSERT INTO ap_experiment_results (
-          experiment_id,
-          status,
-          baseline_arm_id,
-          recommended_candidate,
-          recommendation_basis,
-          trials_executed,
-          total_cost_usd,
-          result_data,
-          created_at,
-          completed_at
-        ) VALUES (
-          ${parsed.experiment_id},
-          ${parsed.status},
-          ${parsed.baseline_arm_id},
-          ${parsed.recommended_candidate ?? null},
-          ${parsed.recommendation_basis},
-          ${parsed.trial_summaries.length},
-          ${parsed.budget_consumed.cost_usd},
-          ${JSON.stringify(parsed)},
-          ${parsed.created_at},
-          ${parsed.completed_at}
-        )
-        ON CONFLICT (experiment_id) DO UPDATE SET
-          status = EXCLUDED.status,
-          recommended_candidate = EXCLUDED.recommended_candidate,
-          recommendation_basis = EXCLUDED.recommendation_basis,
-          result_data = EXCLUDED.result_data,
-          completed_at = EXCLUDED.completed_at
-      `;
-
-      // Persist individual trials
-      for (const t of parsed.trial_summaries) {
-        await sql`
-          INSERT INTO ap_experiment_trials (
-            trial_id,
-            experiment_id,
-            arm_id,
-            repetition_index,
-            derived_run_id,
-            status,
-            candidate_cost_usd,
-            grader_cost_usd,
-            duration_ms,
-            trial_data,
-            started_at,
-            completed_at
-          ) VALUES (
-            ${t.trial_id},
-            ${parsed.experiment_id},
-            ${t.arm_id},
-            ${t.repetition_index},
-            ${t.derived_run_id},
-            ${t.status},
-            ${t.candidate_cost_usd},
-            ${t.grader_cost_usd},
-            ${t.duration_ms},
-            ${JSON.stringify(t)},
-            ${t.started_at},
-            ${t.completed_at ?? null}
-          )
-          ON CONFLICT (trial_id) DO NOTHING
-        `;
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
-}
-
-export async function getExperimentResult(
-  experimentId: string
-): Promise<ExperimentResult | null> {
-  const filePath = join(experimentsDir(), `${safeId(experimentId)}.result.json`);
-  try {
-    const raw = await readFile(filePath, "utf8");
-    return experimentResultSchema.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export async function listExperimentResults(): Promise<ExperimentResult[]> {
-  try {
-    await ensureExperimentsDir();
-    const files = await readdir(experimentsDir());
-    const results: ExperimentResult[] = [];
-    for (const f of files) {
-      if (f.endsWith(".result.json")) {
-        try {
-          const raw = await readFile(join(experimentsDir(), f), "utf8");
-          results.push(experimentResultSchema.parse(JSON.parse(raw)));
-        } catch {
-          // ignore
-        }
-      }
-    }
-    return results.sort((a, b) => b.completed_at.localeCompare(a.completed_at));
-  } catch {
-    return [];
-  }
+  return owned.length;
 }

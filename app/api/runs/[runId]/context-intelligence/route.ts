@@ -43,8 +43,8 @@ export async function GET(request: Request, { params }: RouteParams) {
     // 3. Compute deterministic context intelligence report
     const report = analyzeRunContext(canonical);
 
-    // 4. Persist for future fast lookup
-    await saveContextIntelligenceReport(report);
+    // 4. Keep the report once the run is finished; an open run still changes
+    if (canonical.execution.status !== "running") await saveContextIntelligenceReport(report);
 
     return NextResponse.json(report);
   } catch (error) {
