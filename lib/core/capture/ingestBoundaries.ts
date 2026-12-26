@@ -23,7 +23,8 @@ import { hashPayload } from "./hashing";
 import { sanitizePayload, sanitizeCanonicalRecord } from "./redaction";
 import { mutateCanonicalRun } from "./persistence";
 import { capturePolicyForRun, refreshCanonicalFromLegacy } from "./runPolicy";
-import type { SavedRun } from "../../runs/runTypes";
+import { ApiError } from "../../api/errors";
+import { getRunStore } from "../../db/getStores";
 
 export type BoundaryIngestStatus = "ACCEPTED" | "DUPLICATE" | "OBSERVATION_RECORDED" | "REJECTED";
 
@@ -65,10 +66,6 @@ function observationFingerprint(observation: CheckpointObservation): string {
   return hashPayload(rest);
 }
 
-export interface IngestRunContext {
-  legacyRun: SavedRun;
-}
-
 /**
  * Applies one run's records, already read by `parseBoundaryRecord`.
  * `records` keep their original batch index.
@@ -76,10 +73,11 @@ export interface IngestRunContext {
 export async function ingestBoundariesForRun(
   runId: string,
   records: Array<{ index: number; raw: RawBoundaryInput }>,
-  context: IngestRunContext,
 ): Promise<BoundaryIngestResult[]> {
   return mutateCanonicalRun(runId, async (current) => {
-    const artifact: RunArtifact = refreshCanonicalFromLegacy(current, context.legacyRun);
+    const saved = await getRunStore().getRun(runId);
+    if (!saved) throw new ApiError(404, "run_not_found", `Run "${runId}" not found.`, true);
+    const artifact: RunArtifact = refreshCanonicalFromLegacy(current, saved);
     const policy = capturePolicyForRun(current);
     const results: BoundaryIngestResult[] = [];
     let changed = false;

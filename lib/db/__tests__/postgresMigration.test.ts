@@ -9,6 +9,7 @@ type MockSql = {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<MockRow[]>;
   unsafe(query: string): Promise<MockRow[]>;
   end(options?: { timeout?: number }): Promise<void>;
+  begin<T>(work: (tx: MockSql) => Promise<T>): Promise<T>;
 };
 
 let createdTables = new Set<string>();
@@ -46,7 +47,7 @@ describe("Postgres store migration", () => {
     expect([...createdTables].sort()).toEqual([...REEPROV_TABLES].sort());
     expect(executedQueries.some((query) => query.includes("SELECT * FROM ap_integrations"))).toBe(true);
     expect(console.info).toHaveBeenCalledWith("Reeprov using Postgres store");
-    expect(console.info).toHaveBeenCalledWith("Running Postgres migration");
+    expect(console.info).toHaveBeenCalledWith(expect.stringContaining("Running Postgres migration"));
     expect(console.info).toHaveBeenCalledWith("Postgres migration complete");
   });
 });
@@ -82,15 +83,13 @@ function createMockSql(createdTables: Set<string>, executedQueries: string[]): M
   sql.unsafe = async (query: string): Promise<MockRow[]> => {
     executedQueries.push(query);
     if (query.includes("CREATE TABLE IF NOT EXISTS")) {
-      const match = query.match(/CREATE TABLE IF NOT EXISTS\s+(?:public\.)?(\w+)/i);
-      if (match?.[1]) {
-        createdTables.add(match[1]);
-      }
+      for (const match of query.matchAll(/CREATE TABLE IF NOT EXISTS\s+(?:public\.)?(\w+)/gi)) createdTables.add(match[1]!);
     }
     return [];
   };
 
   sql.end = async (): Promise<void> => {};
+  sql.begin = (work) => work(sql);
 
   return sql;
 }

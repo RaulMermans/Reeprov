@@ -14,7 +14,7 @@ interface StoredReplay {
   result: ReplayResult;
 }
 
-/** Files hold `{ plan, result }`; the database column and the oldest files hold the bare result. */
+/** `{ plan, result }`, or the bare result: without a plan, and in databases and files of earlier releases. */
 const storedReplaySchema = z.preprocess(
   (value) => (value && typeof value === "object" && "result" in value ? value : { result: value }),
   z.object({ plan: z.custom<ReplayPlan>().optional(), result: replayResultSchema }),
@@ -26,7 +26,7 @@ const replays = recordCollection<StoredReplay>({
   dataColumn: "result_data",
   key: ["replay_id"],
   schema: storedReplaySchema,
-  dbData: (r) => r.result,
+  dbData: (r) => (r.plan ? r : r.result),
   orderBy: "completed_at",
   columns: ({ result: r }) => ({
     replay_id: r.replay_id,
@@ -43,34 +43,12 @@ const replays = recordCollection<StoredReplay>({
     started_at: r.started_at,
     completed_at: r.completed_at,
   }),
-  children: async (sql, { plan, result }) => {
-    if (plan) await sql`UPDATE ap_replay_runs SET plan_data = ${sql.json(plan as never)} WHERE replay_id = ${result.replay_id}`;
-    for (const evt of result.replay_events) {
-      await sql`
-        INSERT INTO ap_replay_events (event_id, replay_id, source_run_id, event_type, step_id, boundary_id, timestamp, data)
-        VALUES (${evt.event_id}, ${evt.replay_id}, ${evt.source_run_id}, ${evt.event_type}, ${evt.step_id ?? null},
-          ${evt.boundary_id ?? null}, ${evt.timestamp}, ${evt.data ? sql.json(evt.data as never) : null})
-        ON CONFLICT (event_id) DO NOTHING
-      `;
-    }
-    for (const div of result.divergences) {
-      await sql`
-        INSERT INTO ap_replay_divergences (
-          divergence_id, replay_id, source_run_id, divergence_type, step_index, boundary_sequence,
-          severity, message, expected, actual, timestamp
-        ) VALUES (
-          ${div.divergence_id}, ${div.replay_id}, ${div.source_run_id}, ${div.divergence_type}, ${div.step_index ?? null},
-          ${div.boundary_sequence ?? null}, ${div.severity}, ${div.message}, ${sql.json((div.expected ?? null) as never)},
-          ${sql.json((div.actual ?? null) as never)}, ${div.timestamp}
-        )
-        ON CONFLICT (divergence_id) DO NOTHING
-      `;
-    }
-  },
 });
 
 /** Saves a ReplayResult and, when given, the plan it executed. */
 export const saveReplayResult = (result: ReplayResult, plan?: ReplayPlan): Promise<void> => replays.save({ plan, result });
+
+export const replayLock = (replayId: string): string => replays.lockKey(replayId);
 
 export async function getReplayResult(replayId: string): Promise<ReplayResult | null> {
   return (await replays.get({ replay_id: replayId }))?.result ?? null;

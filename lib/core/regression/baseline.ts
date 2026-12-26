@@ -108,7 +108,6 @@ export class BaselineManager {
         throw new Error(`Baseline "${nextId}" already exists; refusing to overwrite an approved baseline.`);
       }
 
-      // Successor first: a crash in between leaves two usable baselines, never none.
       const nextBaseline = await this.createBaseline({ ...newBaselineOptions, baselineId: nextId });
       const updatedPrevious: RegressionBaseline = {
         ...existing,
@@ -132,24 +131,27 @@ export class BaselineManager {
     revokedBy: string,
     reason: string
   ): Promise<RegressionBaseline> {
-    const existing = await getRegressionBaseline(baselineId);
-    if (!existing) {
-      throw new Error(`Baseline "${baselineId}" not found; cannot revoke.`);
-    }
+    // The same lock as superseding: neither may overwrite the other's decision.
+    return withRunWriteLock(`baseline:${baselineId}`, async () => {
+      const existing = await getRegressionBaseline(baselineId);
+      if (!existing) {
+        throw new Error(`Baseline "${baselineId}" not found; cannot revoke.`);
+      }
 
-    const revoked: RegressionBaseline = {
-      ...existing,
-      status: "REVOKED",
-      metadata: {
-        ...existing.metadata,
-        revoked_at: new Date().toISOString(),
-        revoked_by: revokedBy,
-        revoke_reason: reason,
-      },
-    };
+      const revoked: RegressionBaseline = {
+        ...existing,
+        status: "REVOKED",
+        metadata: {
+          ...existing.metadata,
+          revoked_at: new Date().toISOString(),
+          revoked_by: revokedBy,
+          revoke_reason: reason,
+        },
+      };
 
-    await saveRegressionBaseline(revoked);
-    return revoked;
+      await saveRegressionBaseline(revoked);
+      return revoked;
+    });
   }
 
   /**

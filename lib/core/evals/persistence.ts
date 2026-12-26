@@ -114,16 +114,6 @@ const datasets = recordCollection<EvalDataset>({
     dataset_id: d.dataset_id, version: d.version, name: d.name, content_hash: d.content_hash,
     case_count: d.cases.length, created_at: d.created_at,
   }),
-  children: async (sql, d) => {
-    for (const c of d.cases) {
-      await sql`
-        INSERT INTO ap_eval_cases (case_id, dataset_id, dataset_version, name, source_run_id, case_data)
-        VALUES (${c.case_id}, ${d.dataset_id}, ${d.version}, ${c.name}, ${c.source_run_id ?? null}, ${sql.json(c as never)})
-        ON CONFLICT (case_id, dataset_id, dataset_version) DO UPDATE SET
-          name = EXCLUDED.name, source_run_id = EXCLUDED.source_run_id, case_data = EXCLUDED.case_data
-      `;
-    }
-  },
 });
 
 export const saveEvalDataset = (dataset: EvalDataset): Promise<void> => datasets.save(dataset);

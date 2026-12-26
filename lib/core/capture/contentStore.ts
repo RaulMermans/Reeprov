@@ -6,19 +6,13 @@
  * is written with the run that names it, and goes when the last such run goes.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type postgres from "postgres";
-import { getReeprovEnv } from "@/lib/config/env";
 import { getDb, hasDatabaseUrl } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/db/migrate";
-import { getReeprovHome } from "@/lib/storage/dataPath";
-import { withRunLock, writeFileAtomic } from "@/lib/storage/runLock";
+import { readStored, removeStored, storeRoot, transactionScope, withStoreTransaction, writeStored } from "@/lib/storage/storeTransaction";
 import { computeSha256 } from "./hashing";
 import type { ContentBlob, ContentStore, ContentStorePutResult, ContentStoreStats } from "./types";
-
-type SqlHandle = postgres.Sql | postgres.TransactionSql;
 
 const hashOf = (hashOrRef: string) => (hashOrRef.startsWith("blob:") ? hashOrRef.slice(5) : hashOrRef);
 
@@ -63,8 +57,6 @@ export class InMemoryContentStore implements ContentStore {
 
 // ── File Content Store ──────────────────────────────────────────────────────
 
-const storeRoot = () => getReeprovEnv("REEPROV_STORE_DIR") ?? getReeprovEnv("REEPROV_HOME") ?? getReeprovHome();
-
 export class FileContentStore implements ContentStore {
   private readonly baseDir: string;
   private dedupeSavingsBytes = 0;
@@ -73,18 +65,17 @@ export class FileContentStore implements ContentStore {
     this.baseDir = join(baseDir ?? storeRoot(), "blobs");
   }
 
-  private path(hash: string): string {
+  path(hash: string): string {
     return join(this.baseDir, `${hash.replace(/[^a-z0-9_-]/gi, "_")}.json`);
   }
 
   async put(content: string, mimeType = "application/json"): Promise<ContentStorePutResult> {
     const sizeBytes = Buffer.byteLength(content, "utf8");
     const hash = computeSha256(content);
-    writes.getStore()?.files.set(hash, () => this.put(content, mimeType));
     const isNew = !(await this.has(hash));
     if (isNew) {
       const blob: ContentBlob = { hash, content, sizeBytes, mimeType, createdAt: new Date().toISOString() };
-      await writeFileAtomic(this.path(hash), JSON.stringify(blob, null, 2));
+      await writeStored(this.path(hash), JSON.stringify(blob, null, 2));
     } else {
       this.dedupeSavingsBytes += sizeBytes;
     }
@@ -95,7 +86,7 @@ export class FileContentStore implements ContentStore {
   async get(hashOrRef: string): Promise<string | null> {
     const hash = hashOf(hashOrRef);
     try {
-      const { content } = JSON.parse(await readFile(this.path(hash), "utf8")) as ContentBlob;
+      const { content } = JSON.parse(await readStored(this.path(hash))) as ContentBlob;
       return computeSha256(content) === hash ? content : null;
     } catch {
       return null;
@@ -107,7 +98,13 @@ export class FileContentStore implements ContentStore {
   }
 
   async delete(hash: string): Promise<void> {
-    await rm(this.path(hash), { force: true });
+    await removeStored(this.path(hash));
+  }
+
+  /** Hashes of the stored blobs, by file name. */
+  async list(): Promise<string[]> {
+    const names = await readdir(this.baseDir).catch(() => [] as string[]);
+    return names.filter((name) => /^sha256_[0-9a-f]{64}\.json$/.test(name)).map((name) => name.slice(0, -5).replace("_", ":"));
   }
 
   async getStats(): Promise<ContentStoreStats> {
@@ -120,21 +117,18 @@ export class FileContentStore implements ContentStore {
 
 // ── PostgreSQL Content Store ────────────────────────────────────────────────
 
-const CONTENT_LOCK = "reeprov:content";
-
 /** Reads fall back to files: releases before Sprint 26 kept blobs only there. */
 class PgContentStore implements ContentStore {
   async put(content: string, mimeType = "application/json"): Promise<ContentStorePutResult> {
     await ensureSchema();
     const sizeBytes = Buffer.byteLength(content, "utf8");
     const hash = computeSha256(content);
-    const tx = writes.getStore()?.tx;
-    // Shared with other writers, excludes a deletion until the run is committed.
-    if (tx) await tx`SELECT pg_advisory_xact_lock_shared(hashtext(${CONTENT_LOCK}))`;
-    const rows = await (tx ?? getDb())`
+    // A damaged row is repaired: this is the content that its name promises.
+    const rows = await getDb()`
       INSERT INTO ap_content_blobs (hash, content, size_bytes, mime_type)
       VALUES (${hash}, ${content}, ${sizeBytes}, ${mimeType})
-      ON CONFLICT (hash) DO NOTHING
+      ON CONFLICT (hash) DO UPDATE SET content = EXCLUDED.content, size_bytes = EXCLUDED.size_bytes
+        WHERE ap_content_blobs.content <> EXCLUDED.content
       RETURNING hash
     `;
     return { hash, sizeBytes, isNew: rows.length > 0, contentRef: `blob:${hash}` };
@@ -143,8 +137,10 @@ class PgContentStore implements ContentStore {
   async get(hashOrRef: string): Promise<string | null> {
     await ensureSchema();
     const hash = hashOf(hashOrRef);
-    const rows = await (writes.getStore()?.tx ?? getDb())`SELECT content FROM ap_content_blobs WHERE hash = ${hash}`;
-    return rows.length > 0 ? String(rows[0]!["content"]) : new FileContentStore().get(hash);
+    const [row] = await getDb()`SELECT content FROM ap_content_blobs WHERE hash = ${hash}`;
+    if (!row) return new FileContentStore().get(hash);
+    const content = String(row["content"]);
+    return computeSha256(content) === hash ? content : null;
   }
 
   async has(hashOrRef: string): Promise<boolean> {
@@ -160,62 +156,89 @@ class PgContentStore implements ContentStore {
 
 // ── Writing with a run, deleting with the last run ──────────────────────────
 
-const writes = new AsyncLocalStorage<{ tx?: SqlHandle; files: Map<string, () => Promise<unknown>> }>();
-
-const withContentLock = <T>(fn: () => Promise<T>) => withRunLock(join(storeRoot(), "runs", ".locks"), "content", fn);
+/** Excludes a deletion that decides whether a payload is still in use. Taken last, after any run's lock. */
+export const CONTENT_KEY = "content";
+const PENDING = "content.pending";
+type Pending = Map<string, { content: string; mimeType: string }>;
 
 /**
- * Runs `fn`, which stores blobs and then the run that names them. With a
- * transaction both commit together. With files, a blob that a concurrent
- * deletion removed before the run was visible is written again.
+ * Inside a store transaction a payload waits here until a stored run names it.
+ * What belongs to a rejected record is therefore never written.
  */
-export async function withContentWrites<T>(tx: SqlHandle | undefined, fn: () => Promise<T>): Promise<T> {
-  const files = new Map<string, () => Promise<unknown>>();
-  const value = await writes.run({ tx, files }, fn);
-  if (files.size > 0) {
-    await withContentLock(async () => {
-      for (const write of [...files.values()]) await write();
-    });
+class PendingContentStore implements ContentStore {
+  constructor(private readonly pending: Pending, private readonly store: ContentStore) {}
+
+  async put(content: string, mimeType = "application/json"): Promise<ContentStorePutResult> {
+    const hash = computeSha256(content);
+    const isNew = !this.pending.has(hash);
+    this.pending.set(hash, { content, mimeType });
+    return { hash, sizeBytes: Buffer.byteLength(content, "utf8"), isNew, contentRef: `blob:${hash}` };
   }
-  return value;
+
+  async get(hashOrRef: string): Promise<string | null> {
+    return this.pending.get(hashOf(hashOrRef))?.content ?? this.store.get(hashOrRef);
+  }
+
+  async has(hashOrRef: string): Promise<boolean> {
+    return (await this.get(hashOrRef)) !== null;
+  }
+
+  getStats(): Promise<ContentStoreStats> {
+    return this.store.getStats();
+  }
 }
 
-/** Deletes those of a deleted run's blobs that no stored run still names. */
-export async function releaseFileContent(hashes: string[]): Promise<void> {
-  if (hashes.length === 0) return;
-  await withContentLock(async () => {
-    const free = new Set(hashes);
-    const dir = join(storeRoot(), "runs");
-    for (const name of await readdir(dir)) {
-      if (!name.endsWith(".canonical.json")) continue;
-      // Deleted meanwhile is fine; any other failure must not free a blob.
-      const text = await readFile(join(dir, name), "utf8").catch((error: NodeJS.ErrnoException) => {
-        if (error.code === "ENOENT") return "";
-        throw error;
-      });
-      for (const hash of contentHashesIn(text)) free.delete(hash);
+/** Writes the waiting payloads that this record names. Part of the current store transaction. */
+export async function storeNamedContent(serialized: string): Promise<void> {
+  const pending = transactionScope()?.get(PENDING) as Pending | undefined;
+  if (!pending) return;
+  const named = contentHashesIn(serialized).filter((hash) => pending.has(hash));
+  if (named.length === 0) return;
+  await withStoreTransaction([CONTENT_KEY], async () => {
+    for (const hash of named) {
+      const { content, mimeType } = pending.get(hash)!;
+      await activeStore().put(content, mimeType);
+      pending.delete(hash);
     }
-    await deleteFileContent([...free]);
   });
 }
 
-export async function deleteFileContent(hashes: string[]): Promise<void> {
-  const store = new FileContentStore();
-  await Promise.all(hashes.map((hash) => store.delete(hash)));
+/** Deletes those of these payloads that no stored run names any more. Part of the current store transaction. */
+export async function releaseContent(hashes: string[]): Promise<string[]> {
+  if (hashes.length === 0) return [];
+  return withStoreTransaction([CONTENT_KEY], async () => {
+    const used = hasDatabaseUrl() ? await namedInDatabase(hashes) : await namedInFiles();
+    const free = hashes.filter((hash) => !used.has(hash));
+    if (hasDatabaseUrl() && free.length > 0) await getDb()`DELETE FROM ap_content_blobs WHERE hash = ANY(${free}::text[])`;
+    for (const hash of free) await new FileContentStore().delete(hash);
+    return free;
+  });
 }
 
-/** The same in PostgreSQL, inside the transaction that deleted the run. Returns what it deleted. */
-export async function releaseDbContent(tx: SqlHandle, hashes: string[]): Promise<string[]> {
-  if (hashes.length === 0) return [];
-  await tx`SELECT pg_advisory_xact_lock(hashtext(${CONTENT_LOCK}))`;
-  const used = await tx`
+export async function namedInDatabase(hashes: string[]): Promise<Set<string>> {
+  const rows = await getDb()`
     SELECT h.hash FROM unnest(${hashes}::text[]) AS h(hash)
     WHERE EXISTS (SELECT 1 FROM ap_canonical_runs c WHERE strpos(c.artifact_data::text, h.hash) > 0)
+       OR EXISTS (SELECT 1 FROM ap_quarantined_records q WHERE strpos(q.data, h.hash) > 0)
   `;
-  const kept = new Set(used.map((row) => String(row["hash"])));
-  const free = hashes.filter((hash) => !kept.has(hash));
-  if (free.length > 0) await tx`DELETE FROM ap_content_blobs WHERE hash = ANY(${free}::text[])`;
-  return free;
+  return new Set(rows.map((row) => String(row["hash"])));
+}
+
+/** Every payload that a stored run names, damaged and quarantined runs included. */
+export async function namedInFiles(): Promise<Set<string>> {
+  const used = new Set<string>();
+  for (const dir of [join(storeRoot(), "runs"), join(storeRoot(), "quarantine")]) {
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      if (!name.includes(".canonical.json")) continue;
+      // Deleted meanwhile, or by this transaction, is fine; any other failure must not free a payload.
+      const text = await readStored(join(dir, name)).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      });
+      for (const hash of contentHashesIn(text)) used.add(hash);
+    }
+  }
+  return used;
 }
 
 // ── Active store ────────────────────────────────────────────────────────────
@@ -223,11 +246,18 @@ export async function releaseDbContent(tx: SqlHandle, hashes: string[]): Promise
 let override: ContentStore | null = null;
 let testStore: ContentStore | null = null;
 
-export function getContentStore(): ContentStore {
+function activeStore(): ContentStore {
   if (override) return override;
   if (hasDatabaseUrl()) return new PgContentStore();
   if (process.env.NODE_ENV === "test" && !process.env.FORCE_FILE_STORE) return (testStore ??= new InMemoryContentStore());
   return new FileContentStore();
+}
+
+export function getContentStore(): ContentStore {
+  const scope = transactionScope();
+  if (!scope) return activeStore();
+  if (!scope.has(PENDING)) scope.set(PENDING, new Map());
+  return new PendingContentStore(scope.get(PENDING) as Pending, activeStore());
 }
 
 export function setContentStore(store: ContentStore): void {

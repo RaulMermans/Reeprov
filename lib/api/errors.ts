@@ -1,18 +1,9 @@
 import { NextResponse } from "next/server";
 import { AccessKeyError } from "@/lib/auth/requireAccessKey";
-import { AccessControlError } from "@/lib/auth/accessControl";
+import { AccessControlError } from "@/lib/auth/accessControlError";
+import { ApiError } from "./apiError";
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public error: string,
-    message: string,
-    public recoverable: boolean,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+export { ApiError };
 
 export function apiErrorResponse(error: unknown) {
   const apiError = normalizeApiError(error);

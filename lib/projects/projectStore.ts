@@ -6,6 +6,7 @@
  */
 
 import { getIntegrationStore, getRunStore } from "@/lib/db/getStores";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
 import type { ProjectIntegration } from "@/lib/integrations/integrationTypes";
 import type {
   CreateProjectInput,
@@ -138,28 +139,32 @@ export class ProjectStore {
     const integrationStore = getIntegrationStore();
     const projectId = input.id ? slugify(input.id) : slugify(input.name);
 
-    // Verify uniqueness
-    const existing = await integrationStore.getIntegrationByProjectId(projectId);
-    if (existing) {
-      throw new Error(`Project with ID '${projectId}' already exists.`);
-    }
+    // One change: two servers must not both find the id free.
+    const keyResult = await withStoreTransaction([`integration:${projectId}`, `project:${projectId}`], async () => {
+      // Verify uniqueness
+      const existing = await integrationStore.getIntegrationByProjectId(projectId);
+      if (existing) {
+        throw new Error(`Project with ID '${projectId}' already exists.`);
+      }
 
-    const integration = await integrationStore.createIntegration({
-      projectId,
-      projectName: input.name,
-      description: input.description,
-      language: input.language ?? "typescript",
-      framework: input.framework,
-      defaultWorkflowId: input.defaultWorkflowId,
-      repositoryUrl: input.repositoryUrl,
-      mode: "trace_sdk",
+      const integration = await integrationStore.createIntegration({
+        projectId,
+        projectName: input.name,
+        description: input.description,
+        language: input.language ?? "typescript",
+        framework: input.framework,
+        defaultWorkflowId: input.defaultWorkflowId,
+        repositoryUrl: input.repositoryUrl,
+        mode: "trace_sdk",
+      });
+
+      // Generate initial scoped ingest key
+      const issued = await integrationStore.generateIngestKey(integration.integrationId);
+      if (!issued) {
+        throw new Error(`Failed to generate scoped ingest key for project '${projectId}'.`);
+      }
+      return issued;
     });
-
-    // Generate initial scoped ingest key
-    const keyResult = await integrationStore.generateIngestKey(integration.integrationId);
-    if (!keyResult) {
-      throw new Error(`Failed to generate scoped ingest key for project '${projectId}'.`);
-    }
 
     const project = mapIntegrationToProject(keyResult.integration, { totalRuns: 0 });
     return { project, rawIngestKey: keyResult.rawKey };

@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     });
     if (isMoodyBluesPayload(json)) {
       const owner = await ProjectStore.getProject(projectId);
-      const { status, receipt } = await ingestProxyEvidence(json, projectId, owner?.name ?? projectId);
+      const { status, receipt } = await ingestProxyEvidence(json, projectId, owner?.name ?? projectId, auth);
       return NextResponse.json(receipt, { status });
     }
 
@@ -72,7 +72,7 @@ export async function POST(request: Request) {
       projectName,
       completeHint,
     });
-    const outcomes = await persistNormalizedBatch(batch.traces, projectId, projectName);
+    const outcomes = await persistNormalizedBatch(batch.traces, projectId, projectName, auth);
     const rejectedSpans = outcomes.reduce((n, o) => n + o.rejected + o.conflicts.length, 0)
       + batch.rejectedGroups.length;
     const response = {

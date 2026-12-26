@@ -7,7 +7,13 @@
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { type ResponseCookie } from "next/dist/compiled/@edge-runtime/cookies";
+import { stat } from "node:fs/promises";
+import { join } from "node:path";
 import { getReeprovEnv } from "@/lib/config/env";
+import { getDb, hasDatabaseUrl } from "@/lib/db/client";
+import { ensureSchema } from "@/lib/db/migrate";
+import { writeFileAtomic } from "@/lib/storage/runLock";
+import { storeRoot } from "@/lib/storage/storeTransaction";
 
 export const SESSION_COOKIE_NAME = "reeprov_session";
 export const DEFAULT_SESSION_TTL_HOURS = 24;
@@ -19,7 +25,7 @@ interface SessionPayload {
   expiresAt: number;
 }
 
-// In-memory invalidation set for explicit locks/logouts during server lifetime
+// This process's own locks, effective at once. `verifySession` also asks the store, where every server's are.
 const revokedSessionIds = new Set<string>();
 
 let runtimeSigningSecret: string | null = null;
@@ -102,8 +108,37 @@ export function verifySessionToken(token: string | null | undefined): SessionPay
   }
 }
 
+const revokedDir = () => join(storeRoot(), "access", "revoked-sessions");
+
+/** Validates a session token, and that no server that shares this store has revoked it. */
+export async function verifySession(token: string | null | undefined): Promise<SessionPayload | null> {
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+  if (hasDatabaseUrl()) {
+    await ensureSchema();
+    const [revoked] = await getDb()`SELECT 1 FROM ap_revoked_sessions WHERE session_id = ${payload.sessionId}`;
+    return revoked ? null : payload;
+  }
+  return (await stat(join(revokedDir(), payload.sessionId)).catch(() => null)) ? null : payload;
+}
+
+/** Revokes a session on every server that shares this store, and after a restart. */
+export async function revokeSession(token: string | null | undefined): Promise<void> {
+  const payload = verifySessionToken(token);
+  if (!payload) return;
+  revokeSessionToken(token);
+  if (hasDatabaseUrl()) {
+    await ensureSchema();
+    const sql = getDb();
+    await sql`INSERT INTO ap_revoked_sessions (session_id, expires_at) VALUES (${payload.sessionId}, ${new Date(payload.expiresAt)}) ON CONFLICT DO NOTHING`;
+    await sql`DELETE FROM ap_revoked_sessions WHERE expires_at < NOW()`;
+    return;
+  }
+  await writeFileAtomic(join(revokedDir(), payload.sessionId), new Date(payload.expiresAt).toISOString());
+}
+
 /**
- * Revokes a session token so it cannot be used again before natural expiry.
+ * Revokes a session token in this process so it cannot be used again before natural expiry.
  */
 export function revokeSessionToken(token: string | null | undefined): void {
   const payload = verifySessionToken(token);

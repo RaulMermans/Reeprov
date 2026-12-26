@@ -1,14 +1,82 @@
 /**
- * Idempotent database schema migration.
+ * Versioned database migrations.
  *
- * All statements use CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS,
- * so this is safe to run on every cold start. Tables are prefixed with `ap_`
- * to avoid collision with other schemas.
+ * Each version runs once, in one transaction, while other servers wait. A
+ * migration that is interrupted leaves the previous version. Versions only add;
+ * see docs/operations/migration-and-recovery.md for backup and rollback.
  *
- * Run order matters: ap_runs must exist before ap_trace_events (FK dependency).
+ * Version 1 is the schema up to Sprint 28, which had no version. Its statements
+ * are idempotent, so it also brings any older database up to date.
  */
 
-import { getDb } from "./client";
+import { ApiError } from "@/lib/api/apiError";
+import { faultPoint } from "@/lib/storage/faultPoint";
+import { getDb, leaveTransaction, runInTransaction } from "./client";
+
+interface Migration { version: number; name: string; up: () => Promise<void> }
+
+const MIGRATIONS: Migration[] = [
+  { version: 1, name: "baseline", up: baseline },
+  {
+    version: 2,
+    name: "evidence-integrity",
+    up: async () => {
+      await getDb().unsafe(`
+        CREATE TABLE IF NOT EXISTS ap_deleted_records (
+          kind        TEXT NOT NULL,
+          id          TEXT NOT NULL,
+          deleted_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (kind, id)
+        );
+        CREATE TABLE IF NOT EXISTS ap_quarantined_records (
+          kind            TEXT NOT NULL,
+          id              TEXT NOT NULL,
+          data            TEXT NOT NULL,
+          reason          TEXT NOT NULL,
+          quarantined_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (kind, id, quarantined_at)
+        );
+        CREATE TABLE IF NOT EXISTS ap_revoked_sessions (
+          session_id  TEXT PRIMARY KEY,
+          expires_at  TIMESTAMPTZ NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ap_project_credentials (
+          credential_id    TEXT PRIMARY KEY,
+          project_id       TEXT NOT NULL,
+          key_hash         TEXT NOT NULL UNIQUE,
+          created_at       TIMESTAMPTZ NOT NULL,
+          credential_data  JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ap_project_credentials_project_idx ON ap_project_credentials(project_id);
+        CREATE TABLE IF NOT EXISTS ap_runner_keys (
+          registration_id  TEXT PRIMARY KEY,
+          project_id       TEXT NOT NULL,
+          key_id           TEXT NOT NULL,
+          created_at       TIMESTAMPTZ NOT NULL,
+          key_data         JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ap_runner_keys_project_idx ON ap_runner_keys(project_id);
+        CREATE TABLE IF NOT EXISTS ap_result_challenges (
+          nonce           TEXT PRIMARY KEY,
+          project_id      TEXT NOT NULL,
+          run_id          TEXT NOT NULL,
+          expires_at      TIMESTAMPTZ NOT NULL,
+          challenge_data  JSONB NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ap_result_challenges_run_idx ON ap_result_challenges(run_id);
+      `);
+    },
+  },
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;
+
+/** A newer release has migrated this database. Writing to it could lose what that release added. */
+export class SchemaTooNewError extends ApiError {
+  constructor(found: number) {
+    super(503, "schema_too_new", `The database has schema version ${found}; this release knows ${SCHEMA_VERSION}. Run the newer release, or restore the backup made before the upgrade.`, false);
+  }
+}
 
 let _migrated = false;
 let _migrationPromise: Promise<void> | null = null;
@@ -18,10 +86,9 @@ export async function ensureSchema(): Promise<void> {
 
   if (!_migrationPromise) {
     _migrationPromise = (async () => {
-      console.info("Running Postgres migration");
-      await runMigrations();
+      // Not part of whatever transaction happens to need the schema first.
+      await leaveTransaction(runMigrations);
       _migrated = true;
-      console.info("Postgres migration complete");
     })();
   }
 
@@ -40,7 +107,37 @@ export function _resetMigrationFlag(): void {
   _migrationPromise = null;
 }
 
+async function appliedVersion(): Promise<number> {
+  const [table] = await getDb()`SELECT to_regclass('ap_schema_migrations') AS name`;
+  if (!table?.["name"]) return 0;
+  const [row] = await getDb()`SELECT COALESCE(MAX(version), 0)::int AS version FROM ap_schema_migrations`;
+  return Number(row!["version"]);
+}
+
 async function runMigrations(): Promise<void> {
+  const found = await appliedVersion();
+  if (found > SCHEMA_VERSION) throw new SchemaTooNewError(found);
+  if (found === SCHEMA_VERSION) return;
+  console.info(`Running Postgres migration from version ${found} to ${SCHEMA_VERSION}`);
+  for (const migration of MIGRATIONS) {
+    await runInTransaction(async () => {
+      const sql = getDb();
+      await sql`SELECT pg_advisory_xact_lock(hashtext('reeprov:schema'))`;
+      const current = await appliedVersion(); // another server may have been first
+      if (current > SCHEMA_VERSION) throw new SchemaTooNewError(current);
+      if (current >= migration.version) return;
+      await sql.unsafe(`CREATE TABLE IF NOT EXISTS ap_schema_migrations (
+        version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`);
+      await migration.up();
+      await sql`INSERT INTO ap_schema_migrations (version, name) VALUES (${migration.version}, ${migration.name})`;
+    });
+    faultPoint("migration.between");
+  }
+  console.info("Postgres migration complete");
+}
+
+async function baseline(): Promise<void> {
   const sql = getDb();
 
   // ── Integrations ────────────────────────────────────────────────────────────

@@ -30,7 +30,8 @@ import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { DEFAULT_CAPTURE_POLICY } from "@/lib/core/capture/policy";
 import { mutateCanonicalRun } from "@/lib/core/capture/persistence";
 import { parseContentMode, refreshCanonicalFromLegacy } from "@/lib/core/capture/runPolicy";
-import { withRunWriteLock } from "@/lib/runs/runStore";
+import { PersistenceError, mustStore, requireLiveKey, storing } from "@/lib/ingest/storeRunEvidence";
+import { faultPoint } from "@/lib/storage/faultPoint";
 import { uniqueAgentIds } from "@/lib/core/contracts/identity";
 
 export async function POST(request: Request) {
@@ -90,17 +91,7 @@ export async function POST(request: Request) {
       ? body["agent_id"].trim()
       : undefined;
 
-    return await withRunWriteLock(run_id, async () => {
-    const existing = await getRunStore().getRun(run_id);
-    if (existing) {
-      if (existing.runRecord.project_id !== project_id) {
-        throw new ApiError(409, "run_id_conflict", `run_id "${run_id}" already exists for a different project.`, true);
-      }
-      return NextResponse.json({ ...existing.runRecord, idempotent_replay: true }, { status: 200 });
-    }
-
     const started_at = new Date().toISOString();
-
     const runRecord = runRecordSchema.parse({
       run_id,
       workflow_id,
@@ -115,28 +106,6 @@ export async function POST(request: Request) {
       artifact_refs: [],
       summary,
     } satisfies RunRecord);
-
-    const result = await getRunStore().createRun(runRecord);
-
-    if (!result.saved) {
-      console.error(`[runs/start] Run persistence failed: ${result.warning}`);
-      await recordIngestDiagnostic({
-        projectId: project_id,
-        category: "persistence_unavailable",
-        errorCode: "503",
-        message: "Run could not be persisted on POST /api/runs/start.",
-      });
-      return NextResponse.json(
-        {
-          code: "persistence_unavailable",
-          message: "Run could not be persisted. Check server storage configuration.",
-          details: result.warning ?? "Unknown storage error",
-        },
-        { status: 503 },
-      );
-    }
-
-    // Auto-emit a run_started trace event.
     const startedEvent: TraceEvent = traceEventSchema.parse({
       event_id: `${run_id}::run_started`,
       run_id,
@@ -146,12 +115,24 @@ export async function POST(request: Request) {
       status: "running",
       ...(agent_id ? { agent_id } : {}),
     });
-    await getRunStore().appendTraceEvent(run_id, startedEvent);
 
-    const savedRun = await getRunStore().getRun(run_id);
-    if (savedRun) {
+    const existing = await storing([`project:${project_id}`, `run:${run_id}`], async () => {
+      await requireLiveKey(auth);
+      const store = getRunStore();
+      const known = await store.getRun(run_id);
+      if (known) {
+        if (known.runRecord.project_id !== project_id) {
+          throw new ApiError(409, "run_id_conflict", `run_id "${run_id}" already exists for a different project.`, true);
+        }
+        return known.runRecord;
+      }
+      faultPoint("run.before_create");
+      mustStore(await store.createRun(runRecord));
+      mustStore(await store.appendTraceEvent(run_id, startedEvent));
+      const saved = await store.getRun(run_id);
+      if (!saved) throw new Error(`Run ${run_id} is missing after it was created.`);
       await mutateCanonicalRun(run_id, (current) => {
-        const artifact = refreshCanonicalFromLegacy(current, savedRun);
+        const artifact = refreshCanonicalFromLegacy(current, saved);
         artifact.provenance = {
           capture_method: "http_api",
           adapter_version: typeof sdk?.["version"] === "string" ? sdk["version"] : undefined,
@@ -171,13 +152,23 @@ export async function POST(request: Request) {
         }
         return { artifact, value: undefined };
       });
-    }
+      return null;
+    }).catch(async (error: unknown) => {
+      if (error instanceof PersistenceError) {
+        await recordIngestDiagnostic({
+          projectId: project_id,
+          category: "persistence_unavailable",
+          errorCode: "503",
+          message: "Run could not be persisted on POST /api/runs/start.",
+        });
+      }
+      throw error;
+    });
+    if (existing) return NextResponse.json({ ...existing, idempotent_replay: true }, { status: 200 });
 
     // Mark integration as receiving events (non-fatal).
-    void touchIntegrationForProject(project_id, { runId: run_id });
-
+    await touchIntegrationForProject(project_id, { runId: run_id });
     return NextResponse.json({ ...runRecord, capture_policy: { content_mode: contentMode } }, { status: 201 });
-    });
   } catch (error) {
     return apiErrorResponse(error);
   }

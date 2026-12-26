@@ -23,6 +23,7 @@ import type { SavedRun } from "../../runs/runTypes";
 import { getRunStore } from "../../db/getStores";
 import { hashPayload } from "./hashing";
 import { sanitizeCanonicalRecord, sanitizePayload } from "./redaction";
+import { faultPoint } from "../../storage/faultPoint";
 import { mutateCanonicalRun } from "./persistence";
 import { capturePolicyForRun, refreshCanonicalFromLegacy } from "./runPolicy";
 import { storeObservation } from "./ingestBoundaries";
@@ -101,10 +102,6 @@ export async function registerCheckpoint(
         ),
       };
     }
-    if (legacyRun.runRecord.status !== "running") {
-      return { value: reject("RUN_NOT_RUNNING", `Run is ${legacyRun.runRecord.status}; checkpoints can only be registered while it runs.`) };
-    }
-
     // Integrity in transit: the client hash is over the state it sent.
     const receivedHash = hashPayload(input.state);
     if (input.state_hash && input.state_hash !== receivedHash) {
@@ -169,6 +166,11 @@ export async function registerCheckpoint(
       };
     }
 
+    // After the duplicate check: a client that lost the answer may ask again when the run has ended.
+    if (legacyRun.runRecord.status !== "running") {
+      return { value: reject("RUN_NOT_RUNNING", `Run is ${legacyRun.runRecord.status}; checkpoints can only be registered while it runs.`) };
+    }
+
     // The checkpoint step must exist in the event-derived trajectory so it
     // survives run completion; record it as a trace event first.
     const stepEvent: TraceEvent = {
@@ -182,7 +184,8 @@ export async function registerCheckpoint(
       metadata: { checkpoint_id: input.checkpoint_id, checkpoint_registered: true },
     };
     const appended = await getRunStore().appendTraceEvent(runId, stepEvent);
-    if (appended.warning) return { value: reject("PERSISTENCE_FAILED", appended.warning) };
+    if (appended.warning) throw new Error(appended.warning);
+    faultPoint("checkpoint.before_store");
     const refreshedLegacy = (await getRunStore().getRun(runId)) ?? legacyRun;
 
     const artifact: RunArtifact = refreshCanonicalFromLegacy(current, refreshedLegacy);

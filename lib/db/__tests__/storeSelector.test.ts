@@ -15,6 +15,7 @@ import { getIntegrationStore, getRunStore, getReportStore, getWorkflowStore } fr
 import { fileIntegrationStore } from "@/lib/integrations/integrationStore";
 import { pgIntegrationStore } from "@/lib/integrations/pgIntegrationStore";
 import { fileRunStore } from "@/lib/runs/runStore";
+import { runRecordSchema } from "@/lib/proof-layer/schemas";
 import { pgRunStore } from "@/lib/runs/pgRunStore";
 import { fileReportStore } from "@/lib/reports/reportStore";
 import { pgReportStore } from "@/lib/reports/pgReportStore";
@@ -202,12 +203,24 @@ describe("touchIntegrationForProject via getStores", () => {
 
   it("increments runCount for new runIds", async () => {
     const { touchIntegrationForProject } = await import("@/lib/db/getStores");
+    for (const run_id of ["run_1", "run_2"]) {
+      await fileRunStore.createRun(runRecordSchema.parse({
+        run_id, workflow_id: "main", project_id: "count-test-project", project_name: "Count", status: "running",
+        started_at: "2026-01-01T00:00:00.000Z", model_calls_count: 0, tool_calls_count: 0, evals_passed: 0, evals_failed: 0, artifact_refs: [], summary: "",
+      }));
+    }
     await touchIntegrationForProject("count-test-project", { runId: "run_1" });
     await touchIntegrationForProject("count-test-project", { runId: "run_2" });
     const integration = await fileIntegrationStore.getIntegrationByProjectId("count-test-project");
     expect(integration).not.toBeNull();
     expect(integration!.runCount).toBe(2);
     expect(integration!.status).toBe("receiving_events");
+  });
+
+  it("does not bring back a project whose run was deleted meanwhile", async () => {
+    const { touchIntegrationForProject } = await import("@/lib/db/getStores");
+    await touchIntegrationForProject("deleted-project", { runId: "run_gone" });
+    expect(await fileIntegrationStore.getIntegrationByProjectId("deleted-project")).toBeNull();
   });
 });
 

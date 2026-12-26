@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
     if (isMoodyBluesPayload(payload)) {
       const owner = await ProjectStore.getProject(projectId);
-      const { status, receipt } = await ingestProxyEvidence(payload, projectId, owner?.name ?? projectId);
+      const { status, receipt } = await ingestProxyEvidence(payload, projectId, owner?.name ?? projectId, auth);
       return NextResponse.json(receipt, { status });
     }
 
@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       }, { status: 409 });
     }
 
-    const outcome = await persistNormalizedResult(normalized, projectId, project?.name ?? projectId);
+    const outcome = await persistNormalizedResult(normalized, projectId, project?.name ?? projectId, auth);
     return NextResponse.json({
       ok: true,
       format,

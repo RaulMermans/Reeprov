@@ -20,6 +20,7 @@ import { ReplayRuntime } from "../lib/core/replay/runtime";
 import type { ReplayMode } from "../lib/core/replay/contracts";
 import { ForkRuntime } from "../lib/core/fork/runtime";
 import { HOST_RUNNER_COMMANDS, runHostRunnerCli } from "./host-runner-cli";
+import { ACCESS_COMMANDS, runAccessCli } from "./access-cli";
 import type { ExperimentMutation } from "../lib/core/contracts/lineage";
 import { computeEvidenceCompleteness, type EvidencePolicy } from "../lib/core/contracts/evidence";
 import { diffConfiguration } from "../lib/core/contracts/configuration";
@@ -722,6 +723,14 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
       return 1;
     }
   }
+  if ((ACCESS_COMMANDS as readonly string[]).includes(argv[0] ?? "")) {
+    try {
+      return await runAccessCli(argv);
+    } catch (err) {
+      console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      return 1;
+    }
+  }
   const options = parseArgs(argv);
 
   if (!options || options.command === "help") {
@@ -735,6 +744,10 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
                                             Resume host code after a registered checkpoint
     reeprov host-describe --adapter <module>
                                             Show what a host adapter supports
+    reeprov runner-key create|import|show|register|list|revoke
+                                            Manage keys that sign replay and fork results
+    reeprov credentials issue|list|revoke   Manage read-only and runner credentials of a project
+    reeprov storage verify|gc|quarantine    Check and clean the store
     reeprov data-path [--json]              Inspect storage data root and privacy posture
     reeprov migrate-brand [opts]            Safely migrate ~/.agentpulse data to ~/.reeprov
     reeprov projects list [--json]          List configured projects and ingest keys

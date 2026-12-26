@@ -5,6 +5,7 @@
  */
 
 import { z } from "zod";
+import { resultAttributionSchema } from "../attestation/attribution";
 import { checkpointReferenceSchema, resumeAdapterIdentitySchema } from "../contracts/lineage";
 
 export const CANONICAL_REPLAY_SCHEMA_VERSION = "1.0.0-alpha";
@@ -241,6 +242,8 @@ export const replayResultSchema = z.object({
   boundary_matches: z.array(boundaryMatchSchema).optional(),
   output_check: replayOutputCheckSchema.optional(),
   state_checks: z.array(replayStateCheckSchema).optional(),
+  /** Set by the server when it stores an uploaded result. */
+  attribution: resultAttributionSchema.optional(),
 });
 
 export type ReplayResult = z.infer<typeof replayResultSchema>;
