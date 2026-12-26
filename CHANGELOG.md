@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Security
+- An uploaded replay or fork is compared with the stored recording. One that names calls, state, output or an adapter that the recording does not have is refused (422). Before, a made-up "verified" replay was stored.
 - `personal_local` trusts the network connection, not the `Host` header. A server started without the launcher on a public address no longer lets in remote callers who forge one. Requests from other sites in a local browser are refused.
 - `DELETE /api/projects/{id}` requires `?confirmation=<project id>`. Without it the answer is 400 `confirmation_required`; with another value, 400 `confirmation_mismatch`.
 - OTLP and import refuse a project-scoped key that is sent with another project's id (403). It used to be filed under the key's project.
@@ -18,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PostgreSQL connections follow `sslmode`; remote hosts use TLS by default.
 
 ### Changed
+- `POST /api/traces/boundaries` reads every field in camelCase and snake_case. Contradictory names, unknown fields and a missing type are refused with a code. A boundary without input or outcome is stored as not replayable, with a warning.
+- A replay that is refused before the host starts reports its reasons in `limitations` and no divergence.
+- A replay self-check of a recording reports 0 executed steps: no host ran.
+- `HostDependencies` has `streamModel`. A failed call throws `HostCallError`, live and in replay.
 - A regression gate does not pass on a baseline that is revoked, superseded, altered, without its run, or of another project. Creating a baseline for a missing or foreign run is refused.
 - An evaluation suite version cannot change once stored (409 `suite_version_conflict`). Save a new version instead.
 - Comparing runs of two projects answers 409.
@@ -27,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The evidence panel labels a passing verdict that nobody observed as "asserted".
 
 ### Added
+- [Replay contracts](docs/replay/host-contract.md) 1.0, `GET /api/contracts`, `GET /api/runs/{id}/replay-eligibility` and `reeprov host-describe`.
+- Host replay and forks handle failed calls, retries, streams and interrupted runs. An adapter module can export `createCandidateDependencies()` for model calls that only a fork makes.
+- Three example agents: `branching-recovery`, `streaming-interrupted` and `minimal-host-adapter`.
+- `npm run test:replay`: three external agents through capture, replay, restoration, fork, evaluation and gate, without Studio, on files or PostgreSQL.
+- `npm run fixtures:regenerate`. Test runs no longer write checked-in fixtures, and fail if one changes.
 - `npm run test:connectivity`: every connection method that onboarding offers, from a clean install, against a production server. `npm run test:local-trust` probes local access from the network.
 - `docs/capabilities.json` with [CAPABILITIES.md](docs/CAPABILITIES.md), the one statement of what is qualified; an architecture map, a debt list and a roadmap to V1.0.
 - `npm run test:golden`: the whole lifecycle against a production server, on files or PostgreSQL. `npm run test:sdk` runs both SDK test suites.
@@ -36,6 +46,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sprint 19 public-beta qualification branch: mandatory host experiment correlation, verification fingerprints and scope limitations, official Node OTLP/HTTP exporter example and test.
 
 ### Fixed
+- Replay keeps the first divergence, also when the agent catches the error and goes on.
+- The self-check no longer reports a divergence for runs whose boundaries carry no step id.
+- A tool override in a fork uses up the recorded call, so the calls after it still match.
+- A redacted response no longer counts as fully verified.
 - Onboarding shows scripts that work when pasted into an empty directory, with the published SDKs.
 - The canonical run keeps the error text of a failed tool, every tool call, and every handoff. A model call that reported its start and its end counts once.
 - OTLP and framework telemetry never creates an execution boundary, and tool and model calls known only from events are no longer labelled replayable.

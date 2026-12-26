@@ -44,7 +44,7 @@ On the starting commit, the script stops at host replay: payloads above 4 KB do 
 
 ## Release qualification matrix
 
-For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 27.
+For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 28.
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 2
 | Two servers, one database | Tested, or documented as unsupported | Not tested (S29) |
 | Golden lifecycle | Both stores, hosted | Hosted pass |
 | Connection methods | Each offered method from a clean install | Hosted pass: [Sprint 27](S27-acceptance.md) |
-| Replay | Three reference agents | One (S28) |
+| Replay | Three reference agents, both stores | Hosted pass: [Sprint 28](S28-acceptance.md) |
 | Moody Blues | A pinned release, three verdicts | Fixtures only (S33) |
 | Browser | Chromium, hosted | Hosted pass |
 | Container | Built from the Dockerfile unchanged, upgraded from 0.2 on an existing volume | Hosted build and start pass; no upgrade test |
@@ -62,4 +62,4 @@ For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 2
 | Registry packages | Installed from npm and PyPI | Hosted pass for the 0.1.0 betas. The current versions are not published |
 | Operating systems | Linux and macOS | Linux; macOS for connectivity only |
 | Security review | Independent of the author | Not done |
-| Debt | Nothing marked "Blocks V1" | Eleven entries |
+| Debt | Nothing marked "Blocks V1" | Nine entries |

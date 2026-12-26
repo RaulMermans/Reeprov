@@ -1,0 +1,12 @@
+{
+  "name": "reeprov-example-branching-recovery",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic order-fulfilment agent with branches, retries and a fallback.",
+  "scripts": {
+    "live": "node run-live.mjs"
+  },
+  "dependencies": {
+    "@reeprov/client": "*"
+  }
+}

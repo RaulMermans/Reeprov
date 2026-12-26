@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { normalizeBoundary } from "../normalizeBoundary";
 import { AgentPulseCaptureService } from "../sdk";
 import { classifySideEffect } from "../sideEffectClassifier";
-import { BoundaryReplayHarness, ReplayMismatchError } from "../replayHarness";
+import { BoundaryResolver } from "../../replay/resolver";
 import { InMemoryContentStore, setContentStore } from "../contentStore";
 
 describe("Capture Pipeline Failure Modes & Resilience", () => {
@@ -103,11 +103,11 @@ describe("Capture Pipeline Failure Modes & Resilience", () => {
     expect(partialArtifact.execution.error?.message).toBe("Execution aborted by host process");
   });
 
-  it("replay harness detects replay lookup mismatch on missing boundary", async () => {
-    const harness = new BoundaryReplayHarness([]);
+  it("replay refuses a call that has no recording", async () => {
+    const resolver = new BoundaryResolver([]);
 
     await expect(
-      harness.substituteModel("gpt-4o", { prompt: "test" })
-    ).rejects.toThrow(ReplayMismatchError);
+      resolver.resolve({ expectedType: "model_call", name: "gpt-4o", input: { prompt: "test" } })
+    ).rejects.toMatchObject({ divergenceType: "EXTRA_BOUNDARY" });
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
 
 describe("Sprint 11: Open-Source Beta Release Readiness & Supply Chain Audit", () => {
   const rootDir = process.cwd();
@@ -216,33 +217,21 @@ describe("Sprint 11: Open-Source Beta Release Readiness & Supply Chain Audit", (
     const auditScript = resolve(rootDir, "scripts/audit-rename.mjs");
     expect(existsSync(auditScript)).toBe(true);
 
-    const shippedLicenses = [
-      resolve(rootDir, "LICENSE"),
-      resolve(rootDir, "packages/client-typescript/LICENSE"),
-      resolve(rootDir, "packages/client-python/LICENSE"),
-    ];
-
-    for (const licPath of shippedLicenses) {
-      expect(existsSync(licPath)).toBe(true);
-      const original = readFileSync(licPath, "utf8");
+    const audit = (root: string) => spawnSync("node", [auditScript, "--root", root], { encoding: "utf8" });
+    for (const license of ["LICENSE", "packages/client-typescript/LICENSE", "packages/client-python/LICENSE"]) {
+      const original = readFileSync(resolve(rootDir, license), "utf8");
+      const copy = mkdtempSync(join(tmpdir(), "reeprov-rename-"));
       try {
-        writeFileSync(licPath, original + "\nCopyright 2024 AgentPulse Contributors\n", "utf8");
-        let failed = false;
-        try {
-          execFileSync("node", [auditScript], {
-            cwd: rootDir,
-            encoding: "utf8",
-            stdio: "pipe",
-          });
-        } catch (err: any) {
-          failed = true;
-          const output = (err.stdout?.toString() || "") + (err.stderr?.toString() || "");
-          expect(output).toContain("unapproved active product hits");
-          expect(output).toContain("AgentPulse");
-        }
-        expect(failed).toBe(true);
+        mkdirSync(dirname(join(copy, license)), { recursive: true });
+        writeFileSync(join(copy, license), original, "utf8");
+        expect(audit(copy).status).toBe(0);
+        writeFileSync(join(copy, license), `${original}\nCopyright 2024 AgentPulse Contributors\n`, "utf8");
+        const result = audit(copy);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("unapproved active product hits");
+        expect(result.stderr).toContain("AgentPulse");
       } finally {
-        writeFileSync(licPath, original, "utf8");
+        rmSync(copy, { recursive: true, force: true });
       }
     }
   });

@@ -1,0 +1,793 @@
+{
+  "version": 1,
+  "frozen_at": "2026-12-26",
+  "cases": [
+    {
+      "id": "control-unchanged",
+      "change": "Nothing changed",
+      "control": true,
+      "expected": {
+        "status": "MATCHED",
+        "first": null
+      },
+      "evidence": "all calls, states and output",
+      "ambiguity": "none",
+      "exact_reproduction_possible": true
+    },
+    {
+      "id": "control-from-checkpoint",
+      "change": "Nothing changed, replayed from a checkpoint",
+      "control": true,
+      "checkpoint": "after_fetch",
+      "expected": {
+        "status": "MATCHED",
+        "first": null
+      },
+      "evidence": "calls, states and output after the checkpoint",
+      "ambiguity": "none",
+      "exact_reproduction_possible": true
+    },
+    {
+      "id": "control-late-checkpoint",
+      "change": "Nothing changed, replayed from the last checkpoint",
+      "control": true,
+      "checkpoint": "after_decide",
+      "expected": {
+        "status": "MATCHED",
+        "first": null
+      },
+      "evidence": "calls and output after the checkpoint",
+      "ambiguity": "none",
+      "exact_reproduction_possible": true
+    },
+    {
+      "id": "control-key-order",
+      "change": "The same tool arguments in another key order",
+      "control": true,
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_account",
+              "args": {
+                "fields": [
+                  "balance",
+                  "owner"
+                ],
+                "id": 7
+              }
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "MATCHED",
+        "first": null
+      },
+      "evidence": "canonical input hash",
+      "ambiguity": "none",
+      "exact_reproduction_possible": true
+    },
+    {
+      "id": "model-input",
+      "change": "The model prompt changed",
+      "host": [
+        {
+          "calls": "plan",
+          "to": [
+            {
+              "model": "planner",
+              "args": {
+                "prompt": "Plan the payment."
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "INPUT_HASH_MISMATCH",
+          "sequence": 0,
+          "step": 0
+        }
+      },
+      "evidence": "recorded and actual input hash",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "model-name",
+      "change": "Another model is called",
+      "host": [
+        {
+          "calls": "plan",
+          "to": [
+            {
+              "model": "planner-2",
+              "args": {
+                "prompt": "Plan the transfer."
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_IDENTITY_MISMATCH",
+          "sequence": 0,
+          "step": 0
+        }
+      },
+      "evidence": "recorded and actual call name",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "tool-arguments",
+      "change": "A tool argument changed",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_account",
+              "args": {
+                "id": 8,
+                "fields": [
+                  "balance",
+                  "owner"
+                ]
+              }
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "INPUT_HASH_MISMATCH",
+          "sequence": 1,
+          "step": 1
+        }
+      },
+      "evidence": "recorded and actual input hash",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "tool-arguments-caught",
+      "change": "A tool argument changed and the host catches the refusal",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_account",
+              "args": {
+                "id": 8,
+                "fields": [
+                  "balance",
+                  "owner"
+                ]
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "INPUT_HASH_MISMATCH",
+          "sequence": 1,
+          "step": 1
+        }
+      },
+      "evidence": "recorded and actual input hash",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "tool-result",
+      "change": "The recording holds another tool result, correctly hashed",
+      "recording": [
+        {
+          "result": 1,
+          "to": {
+            "balance": 10,
+            "owner": "synthetic"
+          }
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "STATE_HASH_MISMATCH",
+          "step": 1
+        }
+      },
+      "evidence": "state hash at the next checkpoint",
+      "ambiguity": "The host or the recorded result may have changed: only the state after the step differs.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "tool-result-corrupt",
+      "change": "A recorded tool result no longer matches its hash",
+      "recording": [
+        {
+          "result": 1,
+          "to": {
+            "balance": 10,
+            "owner": "synthetic"
+          },
+          "keep_hash": true
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "OUTPUT_MISMATCH",
+          "sequence": 1,
+          "step": 1
+        }
+      },
+      "evidence": "stored content and its hash",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "missing-call",
+      "change": "A recorded call in the middle is not made",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_IDENTITY_MISMATCH",
+          "sequence": 1,
+          "step": 1,
+          "recorded_later_at": 2
+        }
+      },
+      "evidence": "next recorded call; the actual call is recorded later",
+      "ambiguity": "A skipped call and a changed order look the same at the first difference.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "missing-last-call",
+      "change": "The last recorded call is not made",
+      "host": [
+        {
+          "calls": "explain",
+          "to": []
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "MISSING_BOUNDARY",
+          "sequence": 5
+        }
+      },
+      "evidence": "one recorded call left at the end",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "extra-call",
+      "change": "A call that was never recorded, in the middle",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_account",
+              "args": {
+                "id": 7,
+                "fields": [
+                  "balance",
+                  "owner"
+                ]
+              }
+            },
+            {
+              "tool": "get_history",
+              "args": {
+                "id": 7
+              }
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_IDENTITY_MISMATCH",
+          "sequence": 2,
+          "step": 1
+        }
+      },
+      "evidence": "next recorded call; the actual call is recorded nowhere",
+      "ambiguity": "An inserted call and a replaced call look the same at the first difference.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "extra-last-call",
+      "change": "A call after everything that was recorded",
+      "host": [
+        {
+          "calls": "report",
+          "to": [
+            {
+              "tool": "notify",
+              "args": {}
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "EXTRA_BOUNDARY",
+          "sequence": 6,
+          "step": 5
+        }
+      },
+      "evidence": "no recorded call left",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "order",
+      "change": "Two calls in another order",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            },
+            {
+              "tool": "get_account",
+              "args": {
+                "id": 7,
+                "fields": [
+                  "balance",
+                  "owner"
+                ]
+              }
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 2
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_IDENTITY_MISMATCH",
+          "sequence": 1,
+          "step": 1,
+          "recorded_later_at": 2
+        }
+      },
+      "evidence": "next recorded call; the actual call is recorded later",
+      "ambiguity": "A skipped call and a changed order look the same at the first difference.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "unexpected-retry",
+      "change": "A write is sent twice",
+      "host": [
+        {
+          "calls": "act",
+          "to": [
+            {
+              "tool": "transfer",
+              "args": {
+                "amount": 50
+              },
+              "sideEffect": "external_side_effect"
+            },
+            {
+              "tool": "transfer",
+              "args": {
+                "amount": 50
+              },
+              "sideEffect": "external_side_effect"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_TYPE_MISMATCH",
+          "sequence": 5,
+          "step": 3
+        }
+      },
+      "evidence": "next recorded call is a model call",
+      "ambiguity": "The type and name of the next recorded call decide between a type and an identity mismatch.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "dropped-retry",
+      "change": "The host no longer repeats a failed read",
+      "host": [
+        {
+          "calls": "fetch",
+          "to": [
+            {
+              "tool": "get_account",
+              "args": {
+                "id": 7,
+                "fields": [
+                  "balance",
+                  "owner"
+                ]
+              }
+            },
+            {
+              "tool": "get_limits",
+              "args": {
+                "id": 7,
+                "attempt": 1
+              },
+              "catches": true
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "STATE_HASH_MISMATCH",
+          "step": 1
+        }
+      },
+      "evidence": "state hash at the checkpoint after the step",
+      "ambiguity": "The state shows it first. The missing call would show at the next call.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "changed-branch",
+      "change": "The host takes another branch",
+      "host": [
+        {
+          "calls": "act",
+          "to": [
+            {
+              "tool": "queue_review",
+              "args": {
+                "amount": 50
+              },
+              "sideEffect": "external_side_effect"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_IDENTITY_MISMATCH",
+          "sequence": 4,
+          "step": 3
+        }
+      },
+      "evidence": "recorded and actual call name",
+      "ambiguity": "An inserted call and a replaced call look the same at the first difference.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "changed-state",
+      "change": "The host computes another state without another call",
+      "host": [
+        {
+          "set": "decide",
+          "to": {
+            "route": "reject"
+          }
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "STATE_HASH_MISMATCH",
+          "step": 2
+        }
+      },
+      "evidence": "state hash at the checkpoint after the step",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "changed-output",
+      "change": "Only the final output differs",
+      "host": [
+        {
+          "output": {
+            "decision": "rejected"
+          }
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "OUTPUT_MISMATCH"
+        }
+      },
+      "evidence": "hash of the recorded output",
+      "ambiguity": "The step that changed it is unknown: no checkpoint lies between.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "changed-late-state",
+      "change": "State changes after the last checkpoint and reaches neither a call nor the output",
+      "blind_spot": true,
+      "host": [
+        {
+          "set": "report",
+          "to": {
+            "note": "x"
+          }
+        }
+      ],
+      "expected": {
+        "status": "MATCHED",
+        "first": null
+      },
+      "evidence": "none",
+      "ambiguity": "Invisible to replay: nothing recorded depends on it.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "stream-cut",
+      "change": "The host stops reading a stream early",
+      "host": [
+        {
+          "calls": "explain",
+          "to": [
+            {
+              "stream": "writer",
+              "args": {
+                "prompt": "Explain the transfer."
+              },
+              "take": 1
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "ORDER_MISMATCH",
+          "sequence": 5,
+          "step": 4
+        }
+      },
+      "evidence": "recorded chunks and how the stream ended",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "stream-to-call",
+      "change": "The host asks for one response instead of a stream",
+      "host": [
+        {
+          "calls": "explain",
+          "to": [
+            {
+              "model": "writer",
+              "args": {
+                "prompt": "Explain the transfer."
+              }
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "DIVERGED",
+        "first": {
+          "type": "BOUNDARY_TYPE_MISMATCH",
+          "sequence": 5,
+          "step": 4
+        }
+      },
+      "evidence": "recorded response is a stream",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "live-network",
+      "change": "The host uses the network outside its dependencies",
+      "host": [
+        {
+          "calls": "act",
+          "to": [
+            {
+              "fetch": "http://127.0.0.1:9/transfer"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "BLOCKED",
+        "first": {
+          "type": "NETWORK_ATTEMPT_BLOCKED",
+          "step": 3
+        }
+      },
+      "evidence": "intercepted Node API call",
+      "ambiguity": "Only Node APIs are intercepted. This is not operating-system isolation.",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "incompatible-checkpoint",
+      "change": "The host has another adapter version",
+      "host": [
+        {
+          "version": "2.0.0"
+        }
+      ],
+      "expected": {
+        "status": "UNSUPPORTED",
+        "first": null,
+        "reason": "INCOMPATIBLE_HOST_ADAPTER"
+      },
+      "evidence": "adapter identity on the checkpoint",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "missing-result",
+      "change": "A recorded result is gone",
+      "recording": [
+        {
+          "drop_result": 3
+        }
+      ],
+      "expected": {
+        "status": "UNSUPPORTED",
+        "first": null,
+        "reason": "get_limits"
+      },
+      "evidence": "availability of every payload, checked before the host starts",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "redacted-input",
+      "change": "A recorded input was redacted",
+      "recording": [
+        {
+          "redact_input": 1
+        }
+      ],
+      "expected": {
+        "status": "UNSUPPORTED",
+        "first": {
+          "type": "INPUT_UNVERIFIABLE",
+          "sequence": 1,
+          "step": 1
+        }
+      },
+      "evidence": "redaction status of the input",
+      "ambiguity": "none",
+      "exact_reproduction_possible": false
+    },
+    {
+      "id": "interrupted-run",
+      "change": "The recorded process died before the transfer",
+      "recording": [
+        {
+          "cut_at": 4
+        }
+      ],
+      "expected": {
+        "status": "UNSUPPORTED",
+        "first": {
+          "type": "RECORDING_INCOMPLETE",
+          "sequence": 4,
+          "step": 3
+        }
+      },
+      "evidence": "run status and the calls up to the interruption",
+      "ambiguity": "What the agent would have done next is unknown.",
+      "exact_reproduction_possible": false
+    }
+  ]
+}

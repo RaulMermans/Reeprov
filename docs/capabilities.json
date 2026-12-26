@@ -60,12 +60,13 @@
     "scripts/qualify-connectivity.mjs",
     "tests/s15/connectIngest.route.test.ts",
     "tests/s26/ingestionConvergence.test.ts",
-    "scripts/qualify-three-agents.mjs"
+    "scripts/qualify-three-agents.mjs",
+    "tests/s28/boundaryContract.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Order and content are what the client sends. Reeprov checks consistency, not truth.",
+   "limits": "Order and content are what the client sends. Reeprov checks consistency, not truth. camelCase and snake_case mean the same; an unknown or contradictory field is refused.",
    "connect": [
     "rest"
    ]
@@ -314,7 +315,9 @@
    "class": "QUALIFIED",
    "evidence": [
     "lib/core/replay/__tests__/replayRuntime.test.ts",
-    "lib/core/replay/__tests__/runtimeTrust.test.ts"
+    "lib/core/replay/__tests__/runtimeTrust.test.ts",
+    "lib/core/replay/__tests__/boundaryResolver.test.ts",
+    "tests/s28/sideEffects.test.ts"
    ],
    "runs": [
     "ci"
@@ -325,15 +328,18 @@
    "id": "replay-host-typescript",
    "area": "Reproduce",
    "name": "Host replay (TypeScript agents)",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
     "tests/s13/externalReplayFork.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "scripts/qualify-replay.mjs",
+    "tests/s28/divergenceCorpus.test.ts",
+    "tests/s28/sideEffects.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Qualified on one reference agent. The runner on the developer's machine reports the result; the server checks that it is consistent."
+   "limits": "Qualified on three synthetic reference agents of this repository, with retries, branches, streams and interruptions. No outside integration yet. The server checks that an uploaded result is consistent with the recording; it cannot prove who produced it."
   },
   {
    "id": "replay-host-python",
@@ -341,10 +347,11 @@
    "name": "Host replay (Python agents)",
    "class": "UNSUPPORTED",
    "evidence": [
-    "lib/core/external/hostRunner.ts"
+    "lib/core/external/hostRunner.ts",
+    "docs/adr/0010-python-host-replay.md"
    ],
    "runs": [],
-   "limits": "Answers UNSUPPORTED_HOST_LANGUAGE."
+   "limits": "Answers UNSUPPORTED_HOST_LANGUAGE. Not planned for V1."
   },
   {
    "id": "replay-isolation",
@@ -375,16 +382,18 @@
    "id": "checkpoint-restoration",
    "area": "Reproduce",
    "name": "Checkpoint restoration and fork",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
     "tests/s13/externalReplayFork.test.ts",
     "lib/core/fork/__tests__/forkRuntime.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "scripts/qualify-replay.mjs",
+    "tests/s28/checkpoints.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "TypeScript hosts, one reference agent. A snapshot with redacted state cannot be restored."
+   "limits": "JavaScript and TypeScript hosts, three reference agents, files and PostgreSQL. A snapshot with redacted state cannot be restored. A process is not restored, only the state that the agent registered."
   },
   {
    "id": "comparison",
@@ -591,7 +600,8 @@
    "evidence": [
     "tests/s26/cli.test.ts",
     "lib/core/evals/__tests__/persistenceAndCli.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "scripts/qualify-replay.mjs"
    ],
    "runs": [
     "ci"

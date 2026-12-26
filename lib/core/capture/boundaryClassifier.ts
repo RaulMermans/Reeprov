@@ -74,6 +74,12 @@ export function normalizeBoundaryType(rawType?: string): BoundaryType {
     case "delegate":
       return "subagent_call";
 
+    case "clock":
+      return "clock";
+
+    case "randomness":
+      return "randomness";
+
     default:
       return "custom";
   }

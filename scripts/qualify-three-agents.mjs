@@ -222,7 +222,7 @@ async function main() {
     };
 
     evidence.packaging.typescript = (() => {
-      runSync("npm", ["install"], { cwd: join(root, "packages/client-typescript") });
+      runSync("npm", ["install", "--no-package-lock"], { cwd: join(root, "packages/client-typescript") });
       runSync("npm", ["run", "build"], { cwd: join(root, "packages/client-typescript") });
       runSync("npm", ["pack"], { cwd: join(root, "packages/client-typescript") });
       const tarball = runSync("bash", ["-lc", `ls "${join(root, "packages/client-typescript")}"/reeprov-client-*.tgz | tail -n 1`]).trim();

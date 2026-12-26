@@ -171,4 +171,4 @@ Every boundary contains structured representations of both sides of the boundary
 }
 ```
 
-This complete record enables the [`BoundaryReplayHarness`](../../lib/core/capture/replayHarness.ts) to verify inputs down to the cryptographic hash and substitute recorded outputs without touching the live database.
+This complete record enables the [`BoundaryResolver`](../../lib/core/replay/resolver.ts) to verify inputs down to the cryptographic hash and substitute recorded outputs without touching the live database.

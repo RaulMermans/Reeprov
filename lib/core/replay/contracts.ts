@@ -45,11 +45,13 @@ export const divergenceTypeSchema = z.enum([
   "BOUNDARY_IDENTITY_MISMATCH",
   "INPUT_HASH_MISMATCH",
   "INPUT_UNVERIFIABLE",
+  "OUTPUT_UNVERIFIABLE",    // The recorded response was redacted: it is not what the agent received
   "STATE_HASH_MISMATCH",
   "MISSING_BOUNDARY",
   "EXTRA_BOUNDARY",
   "ORDER_MISMATCH",
   "MISSING_PAYLOAD",
+  "RECORDING_INCOMPLETE",   // The recorded run stopped before it finished; replay reproduced it up to there
   "UNSUPPORTED_BOUNDARY",
   "OUTPUT_MISMATCH",
   "NETWORK_ATTEMPT_BLOCKED",
@@ -151,6 +153,8 @@ export const replayPlanSchema = z.object({
   environment_requirements: z.record(z.string(), z.unknown()).default({}),
   unsupported_features: z.array(z.string()).default([]),
   missing_evidence: z.array(z.string()).default([]),
+  /** Evidence that only a partial verification accepts, such as redacted payloads. */
+  partial_evidence: z.array(z.string()).default([]),
   replayability_verdict: replayabilityVerdictSchema,
   created_at: z.string(),
 });
@@ -179,6 +183,9 @@ export const boundaryMatchSchema = z.object({
   name: z.string(),
   boundary_type: z.string(),
   input_verification: z.enum(["FULL", "PARTIAL"]),
+  output_verification: z.enum(["FULL", "PARTIAL"]).optional(),
+  /** The recorded call failed, and the host received that failure again. */
+  failure_substituted: z.boolean().optional(),
   side_effect_substituted: z.boolean().default(false),
 });
 

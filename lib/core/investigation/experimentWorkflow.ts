@@ -6,7 +6,7 @@ import { evaluateRun } from "@/lib/core/evals/runner";
 import { getEvalSuite } from "@/lib/core/evals/persistence";
 import { assessCheckpoint } from "@/lib/core/fork/restorability";
 import { validateMutation } from "@/lib/core/fork/validation";
-import { buildReplayPlan } from "@/lib/core/replay/planner";
+import { assessReplay } from "@/lib/core/replay/eligibility";
 import { ReplayRuntime } from "@/lib/core/replay/runtime";
 import { RegressionCaseCuration } from "@/lib/core/regression/curation";
 import type { ExperimentMutation } from "@/lib/core/contracts/lineage";
@@ -130,7 +130,7 @@ async function replaceExperiment(inv: Investigation, nextExp: InvestigationExper
 export async function assessReplayEligibility(baselineRunId: string) {
   const source = await getCanonicalRun(baselineRunId);
   if (!source) throw new InvestigationError("unknown_run", "Baseline execution not found.", 404);
-  const plan = await buildReplayPlan(source, { mode: "VALIDATION_ONLY" });
+  const { plan } = await assessReplay(source);
   return {
     verdict: plan.replayability_verdict,
     mode: plan.mode,

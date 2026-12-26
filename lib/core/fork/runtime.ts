@@ -28,7 +28,7 @@ import { normalizeBoundary } from "../capture/normalizeBoundary";
 import { sanitizeCanonicalRecord } from "../capture/redaction";
 import { DEFAULT_CAPTURE_POLICY } from "../capture/policy";
 import { StateRestorer } from "../replay/stateRestorer";
-import { BoundaryResolver } from "../replay/resolver";
+import { BoundaryResolver, outputOrThrow } from "../replay/resolver";
 import { NetworkKillSwitch } from "../replay/networkGuard";
 import { saveCanonicalRun } from "../capture/persistence";
 import {
@@ -473,7 +473,7 @@ export class ForkRuntime {
 
         emitEvent("fork.boundary.recorded", { boundaryId: res.boundary.boundary_id, name: res.boundary.name });
         childBoundaries.push(res.boundary);
-        return res.output as R;
+        return outputOrThrow(res) as R;
       },
 
       callTool: async <R = unknown>(input: {
@@ -482,7 +482,7 @@ export class ForkRuntime {
         sideEffectIntent?: "substitute_recorded" | "execute_live";
       }): Promise<R> => {
         // Safe side effect policy check
-        if (input.sideEffectIntent === "execute_live" || input.name === "send_refund_email") {
+        if (input.sideEffectIntent === "execute_live") {
           blockedActions++;
           emitEvent("fork.side_effect.blocked", { toolName: input.name });
           throw new Error(`SIDE_EFFECT_BLOCKED: Tool '${input.name}' attempted live external execution.`);
@@ -498,7 +498,7 @@ export class ForkRuntime {
 
         emitEvent("fork.boundary.recorded", { boundaryId: res.boundary.boundary_id, name: res.boundary.name });
         childBoundaries.push(res.boundary);
-        return res.output as R;
+        return outputOrThrow(res) as R;
       },
 
       callRetrieval: async <R = unknown>(input: {
@@ -515,7 +515,7 @@ export class ForkRuntime {
 
         emitEvent("fork.boundary.recorded", { boundaryId: res.boundary.boundary_id, name: res.boundary.name });
         childBoundaries.push(res.boundary);
-        const outputAny = res.output as { results?: R } | R;
+        const outputAny = outputOrThrow(res) as { results?: R } | R;
         if (hasMemoryAblation && outputAny && typeof outputAny === "object") {
           if ("results" in outputAny && Array.isArray((outputAny as any).results)) {
             const filtered = (outputAny as any).results.filter(

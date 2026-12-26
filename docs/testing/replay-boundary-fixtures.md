@@ -64,51 +64,19 @@ Generated automatically and located at [`tests/fixtures/canonical/fixture-h-vert
 The test suite in [`verticalSliceAndOfflineProof.test.ts`](../../../lib/core/capture/__tests__/verticalSliceAndOfflineProof.test.ts) provides formal proof of deterministic offline substitution:
 
 ```typescript
-it("PROVES DETERMINISTIC OFFLINE REPLAY: substitutes recorded boundaries with live providers disabled", async () => {
-  // 1. Load captured canonical RunArtifact from disk
-  const recordedArtifact = await getCanonicalRun("run_vertical_slice_ref_001");
-
-  // 2. Instantiate BoundaryReplayHarness in STRICT mode
-  const harness = new BoundaryReplayHarness(recordedArtifact.boundaries, {
-    strict: true,
-    verifyOrder: true,
-    allowSideEffects: false,
-  });
-
-  // 3. Define agent dependencies where ALL live calls THROW ERRORS
-  const offlineDeps: AgentDependencies = {
-    callModel: async (input) => {
-      // Live API call is forbidden:
-      // harness intercepts and returns recorded completion
-      const substituted = await harness.substituteModel(input.model, input);
-      return substituted as string;
-    },
-    callRetrieval: async (input) => {
-      const substituted = await harness.substituteRetrieval(input.service, input.query);
-      return substituted as any[];
-    },
-    callTool: async (input) => {
-      const substituted = await harness.substituteTool(input.name, input.args);
-      return substituted;
-    },
-  };
-
-  // 4. Run the exact same agent workflow
-  const result = await runSupportTriageAgent(offlineDeps, query);
-
-  // 5. Verify the agent produces the exact expected output without live connectivity
-  expect(result.finalAnswer).toContain("balance is 150 USD");
-  expect(harness.getProgress().currentIndex).toBe(5);
-  expect(harness.getProgress().isComplete).toBe(true);
-});
+// Every dependency is answered by the BoundaryResolver; a live call would throw.
+const result = await new ReplayRuntime().replay(
+  recordedArtifact,
+  (adapter) => runSupportTriageAgent(adapter.getDependencies(), query),
+  { mode: "STRICT_OFFLINE" },
+);
+expect(result.status).toBe("MATCHED");
+expect(result.boundaries_substituted).toBe(5);
 ```
 
-### Divergence Detection Guarantees
+The first call that differs from the recording ends the replay. The [replay contract](../replay/host-contract.md) lists every classification.
 
-The replay harness detects and rejects three distinct failure modes:
-1. **`INPUT_HASH_MISMATCH`:** If the agent prompts or tool arguments drift by even one character, the cryptographic hash check fails immediately.
-2. **`WRONG_BOUNDARY_ORDER`:** If agent control flow changes (e.g. calling tool before retrieval), sequence alignment validation fails.
-3. **`SIDE_EFFECT_GATED`:** If an agent attempts to invoke a destructive or mutating tool without explicit bypass, substitution is rejected.
+The checked-in fixtures are never written by a test run. `npm run fixtures:regenerate` rewrites them; review the diff before you commit it.
 
 ---
 

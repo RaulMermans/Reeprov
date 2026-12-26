@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { screenshotDirectory } from "./screenshots";
 
-const shotDir = join(process.cwd(), "docs/sprints/s15.1-screenshots");
+const shotDir = screenshotDirectory("s15.1-screenshots");
 mkdirSync(shotDir, { recursive: true });
 
 function ingestOnce(env: NodeJS.ProcessEnv) {

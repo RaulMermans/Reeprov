@@ -9,6 +9,7 @@
 import type { RunArtifact } from "../contracts/runArtifact";
 import { getContentStore } from "../capture/contentStore";
 import { validateExecutionIntegrity } from "../capture/integrity";
+import { recordedFailure, responseWasRedacted } from "./resolver";
 import {
   type ReplayPlan,
   type ReplayMode,
@@ -51,6 +52,7 @@ export async function buildReplayPlan(
 
   const unsupportedFeatures: string[] = [];
   const missingEvidence: string[] = [];
+  const partialEvidence: string[] = [];
 
   // 1. Schema compatibility check
   if (!source.schema_version?.startsWith("1.")) {
@@ -95,7 +97,9 @@ export async function buildReplayPlan(
     }
 
     // Check output payload presence
-    if (!b.output) {
+    if (b.replayability !== "NON_REPLAYABLE" && recordedFailure(b)) {
+      // The recorded failure is the response.
+    } else if (!b.output) {
       missingEvidence.push(`Boundary '${b.name}' (sequence ${b.sequence_index ?? i}) has no recorded output.`);
     } else {
       // Check content availability
@@ -105,6 +109,10 @@ export async function buildReplayPlan(
       ) {
         missingEvidence.push(
           `Boundary '${b.name}' output marked as '${b.captured_content_availability}'.`
+        );
+      } else if (b.output.content === undefined && !b.output.content_ref) {
+        missingEvidence.push(
+          `Boundary '${b.name}' (sequence ${b.sequence_index ?? i}) has no recorded output content (${b.output.availability ?? "not stored"}).`
         );
       }
 
@@ -117,6 +125,13 @@ export async function buildReplayPlan(
           );
         }
       }
+    }
+
+    if (b.input.redaction_status !== "none" || b.input.availability === "HASH_ONLY") {
+      partialEvidence.push(`Input of '${b.name}' (sequence ${b.sequence_index ?? i}) was redacted.`);
+    }
+    if (responseWasRedacted(b)) {
+      partialEvidence.push(`Response of '${b.name}' (sequence ${b.sequence_index ?? i}) was redacted.`);
     }
 
     expectedBoundaries.push({
@@ -143,13 +158,15 @@ export async function buildReplayPlan(
 
   if (missingEvidence.length > 0 || unsupportedFeatures.length > 0) {
     if (
-      missingEvidence.some((e) => e.includes("not found in content store") || e.includes("no recorded output") || e.includes("Integrity:")) ||
+      missingEvidence.some((e) => e.includes("not found in content store") || e.includes("no recorded output") || e.includes("marked as") || e.includes("Integrity:")) ||
       unsupportedFeatures.some((u) => u.includes("cannot be replayed offline") || u.includes("Unsupported schema"))
     ) {
       replayabilityVerdict = "NOT_REPLAYABLE";
     } else {
       replayabilityVerdict = "PARTIALLY_REPLAYABLE";
     }
+  } else if (partialEvidence.length > 0) {
+    replayabilityVerdict = "PARTIALLY_REPLAYABLE";
   }
 
   return {
@@ -175,6 +192,7 @@ export async function buildReplayPlan(
     },
     unsupported_features: unsupportedFeatures,
     missing_evidence: missingEvidence,
+    partial_evidence: partialEvidence,
     replayability_verdict: replayabilityVerdict,
     created_at: new Date().toISOString(),
   };

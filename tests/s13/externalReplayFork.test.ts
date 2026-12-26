@@ -14,7 +14,8 @@ import { runIncidentTriage } from "@/examples/external-agents/incident-triage/ag
 import { createHostAdapter, TRIAGE_ADAPTER_IDENTITY } from "@/examples/external-agents/incident-triage/adapter.mjs";
 import suiteJson from "@/examples/external-agents/incident-triage/eval-suite.json";
 import { getCanonicalRun, saveCanonicalRun } from "@/lib/core/capture/persistence";
-import { runHostFork, runHostReplay, validateUploadedFork } from "@/lib/core/external/hostRunner";
+import { runHostFork, runHostReplay } from "@/lib/core/external/hostRunner";
+import { validateUploadedFork } from "@/lib/core/external/uploadValidation";
 import { assessCheckpoint } from "@/lib/core/fork/restorability";
 import { ForkRuntime } from "@/lib/core/fork/runtime";
 import { buildReplayPlan } from "@/lib/core/replay/planner";

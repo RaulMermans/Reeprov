@@ -1,0 +1,12 @@
+{
+  "name": "reeprov-example-streaming-interrupted",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic writing agent that streams, breaks off and recovers.",
+  "scripts": {
+    "live": "node run-live.mjs"
+  },
+  "dependencies": {
+    "@reeprov/client": "*"
+  }
+}

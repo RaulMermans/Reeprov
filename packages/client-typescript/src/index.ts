@@ -15,7 +15,10 @@ export {
 } from "./client.js";
 export { canonicalJson, canonicalSha256 } from "./hash.js";
 export {
+  HOST_CONTRACT_VERSION,
+  HostCallError,
   createCapturingDependencies,
+  isStreamRecord,
   modelBoundaryIdentity,
   toolBoundaryIdentity,
 } from "./host.js";
@@ -27,6 +30,7 @@ export type {
   LiveDependencies,
   ReeprovHostAdapter,
   ResumePosition,
+  StreamRecord,
 } from "./host.js";
 export type {
   ReeprovClientOptions,

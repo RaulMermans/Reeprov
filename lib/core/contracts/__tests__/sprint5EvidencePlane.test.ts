@@ -1,3 +1,4 @@
+import { fixtureShape, goldenFixture } from "../../../../tests/helpers/goldenFixture";
 import { describe, it, expect, beforeEach } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -1185,16 +1186,9 @@ describe("Sprint 5: AgentPulse Evidence & Agent Configuration Plane Suite", () =
     expect(evidence.final_outcome?.tests_status).toBe("PASS");
     expect(evidence.final_outcome?.review_status).toBe("PASS");
 
-    // Write fixture file
-    const fixturePath = path.resolve(
-      process.cwd(),
-      "tests/fixtures/canonical/fixture-i-reference-proof.json"
-    );
-    fs.writeFileSync(fixturePath, JSON.stringify(artifact, null, 2), "utf8");
-
-    // Verify written file can be read and parsed by runArtifactSchema
-    const reloaded = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
-    const parsed = runArtifactSchema.parse(reloaded);
-    expect(parsed.identity.run_id).toBe("run_proof_reference_001");
+    // The checked-in fixture still describes what capture produces.
+    const golden = goldenFixture("fixture-i-reference-proof.json", artifact);
+    expect(golden.identity.run_id).toBe("run_proof_reference_001");
+    expect(fixtureShape(artifact)).toEqual(fixtureShape(golden));
   });
 });

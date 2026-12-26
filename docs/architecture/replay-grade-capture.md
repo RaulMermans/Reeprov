@@ -56,7 +56,7 @@ flowchart TD
 10. **[`contextSnapshotBuilder.ts`](../../lib/core/capture/contextSnapshotBuilder.ts):** Assembles fine-grained `ContextSnapshot` records linking model inputs to source types and hashes.
 11. **[`sdk.ts`](../../lib/core/capture/sdk.ts):** TypeScript client SDK exposing transparent function wrappers (`wrapTool`, `wrapModel`) and manual boundary capture methods with non-fatal failure isolation.
 12. **[`persistence.ts`](../../lib/core/capture/persistence.ts):** High-reliability persistence supporting both `.reeprov/runs/{runId}.canonical.json` filesystem store and PostgreSQL (`ap_canonical_runs`).
-13. **[`replayHarness.ts`](../../lib/core/capture/replayHarness.ts):** Offline substitution harness validating boundary sequence, side-effect gates, and input hashes without live provider connectivity.
+13. **[`resolver.ts`](../../lib/core/replay/resolver.ts):** The only component that answers a call from a recording, validating boundary sequence, side-effect gates, and input hashes without live provider connectivity.
 
 ---
 

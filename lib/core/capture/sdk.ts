@@ -71,6 +71,7 @@ import {
   DivergenceDetector,
   NetworkKillSwitch,
   StateRestorer,
+  outputOrThrow,
   saveReplayResult,
 } from "../replay";
 import type {
@@ -1520,7 +1521,7 @@ export class ReplaySession {
         input: boundaryInput,
       });
 
-      return res.output as TOutput;
+      return outputOrThrow(res) as TOutput;
     };
   }
 
@@ -1542,7 +1543,7 @@ export class ReplaySession {
         sideEffectIntent: "substitute_recorded",
       });
 
-      return res.output as TResult;
+      return outputOrThrow(res) as TResult;
     };
   }
 
@@ -1564,7 +1565,7 @@ export class ReplaySession {
         input: { query },
       });
 
-      const outputAny = res.output as Record<string, unknown> | null;
+      const outputAny = outputOrThrow(res) as Record<string, unknown> | null;
       if (outputAny && typeof outputAny === "object" && "results" in outputAny) {
         return outputAny.results as TOutput;
       }
@@ -1613,7 +1614,7 @@ export class ReplaySession {
       divergences,
       final_output: finalOutput,
       final_output_hash: finalOutputHash,
-      deterministic_match: status === "MATCHED",
+      deterministic_match: status === "MATCHED" && this.resolver.getPartiallyVerifiedCount() === 0,
       limitations: [],
       replay_events: this.events,
     };

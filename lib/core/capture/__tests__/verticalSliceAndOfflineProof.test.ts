@@ -1,8 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import { AgentPulseCaptureService } from "../sdk";
-import { BoundaryReplayHarness } from "../replayHarness";
+import { fixtureShape, goldenFixture } from "../../../../tests/helpers/goldenFixture";
 import { saveCanonicalRun, getCanonicalRun } from "../persistence";
 import { runArtifactSchema, type RunArtifact } from "../../contracts/runArtifact";
 import { InMemoryContentStore, setContentStore } from "../contentStore";
@@ -223,14 +221,8 @@ describe("Reference Vertical Slice & Deterministic Offline Replay Proof", () => 
     // Persist to file store
     await saveCanonicalRun(validated);
 
-    // Save as canonical fixture file for regression testing
-    const fixtureDir = path.join(process.cwd(), "tests/fixtures/canonical");
-    fs.mkdirSync(fixtureDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(fixtureDir, "fixture-h-vertical-slice.json"),
-      JSON.stringify(validated, null, 2),
-      "utf8"
-    );
+    // The checked-in fixture still describes what capture produces.
+    expect(fixtureShape(validated)).toEqual(fixtureShape(goldenFixture("fixture-h-vertical-slice.json", validated)));
   });
 
   it("PROVES DETERMINISTIC OFFLINE REPLAY: reproduces execution trajectory offline with live providers disabled", async () => {
@@ -298,20 +290,5 @@ describe("Reference Vertical Slice & Deterministic Offline Replay Proof", () => 
       "Your account cus_1001 balance is 150 USD. Per company policy, full refunds are eligible within 30 days."
     );
     expect(replayed.accountDetails.balance).toBe(150);
-
-    // 5. Also verify legacy BoundaryReplayHarness works seamlessly with the canonical artifact
-    const harness = new BoundaryReplayHarness(recordedArtifact!);
-    const sub0 = await harness.substituteModel("anthropic/claude-3-5-sonnet", {
-      model: "claude-3-5-sonnet",
-      provider: "anthropic",
-      prompt: 'User query: "What is customer cus_1001\'s current balance and our refund policy?". Decide next steps.',
-      tools: [{ name: "search_policy" }, { name: "get_customer_account" }],
-    });
-    expect(sub0.output).toContain("Search refund policy");
-
-    const sub1 = await harness.substituteRetrieval("pinecone_kb:search", {
-      query: "refund policy and eligibility criteria",
-    });
-    expect(sub1.output).toBeDefined();
   });
 });

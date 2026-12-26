@@ -14,7 +14,6 @@ export * from "./normalizeBoundary";
 export * from "./contextSnapshotBuilder";
 export * from "./captureBoundary";
 export * from "./persistence";
-export * from "./replayHarness";
 export * from "./metrics";
 export * from "./sdk";
 export * from "./benchmark";

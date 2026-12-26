@@ -1,0 +1,12 @@
+{
+  "name": "reeprov-example-minimal-host-adapter",
+  "private": true,
+  "type": "module",
+  "description": "The smallest agent that Reeprov can replay and fork.",
+  "scripts": {
+    "live": "node run-live.mjs"
+  },
+  "dependencies": {
+    "@reeprov/client": "*"
+  }
+}

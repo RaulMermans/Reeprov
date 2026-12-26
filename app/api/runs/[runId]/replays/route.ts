@@ -4,7 +4,7 @@
  *   developer-side host runner (`reeprov host-replay --upload`).
  *
  * The server never executes host code. It validates the uploaded result's
- * schema, identity and internal consistency, scrubs it under the run's
+ * schema and compares its claims with the stored recording, scrubs it under the run's
  * capture policy, and stores it as a runner-reported replay.
  *
  * Auth: x-reeprov-key (dashboard read / write)
@@ -17,7 +17,7 @@ import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import { capturePolicyForRun } from "@/lib/core/capture/runPolicy";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { replayResultSchema } from "@/lib/core/replay/contracts";
-import { replayClaimErrors } from "@/lib/core/external/hostRunner";
+import { replayClaimErrors } from "@/lib/core/external/uploadValidation";
 import { listReplaysForRun, saveReplayResult } from "@/lib/core/replay/persistence";
 
 interface RouteParams {
@@ -45,7 +45,7 @@ export async function POST(request: Request, { params }: RouteParams) {
     const source = await getCanonicalRun(runId);
     if (!source) return NextResponse.json({ message: `Run "${runId}" not found.` }, { status: 404 });
 
-    const errors = replayClaimErrors(parsed.data, runId);
+    const errors = replayClaimErrors(parsed.data, source);
     if (errors.length > 0) return NextResponse.json({ status: "REJECTED", errors }, { status: 422 });
 
     const safe = sanitizeCanonicalRecord(parsed.data, capturePolicyForRun(source));

@@ -1,0 +1,272 @@
+{
+  "version": 1,
+  "equivalent": {
+    "camelCase": {
+      "boundaryId": "b1",
+      "sequenceIndex": 0,
+      "boundaryType": "tool_call",
+      "name": "send_mail",
+      "nodeId": "n1",
+      "dependencyIdentity": "tool:send_mail",
+      "declaredSideEffectClass": "destructive",
+      "isIdempotent": true,
+      "idempotencyKey": "k-1",
+      "traceCorrelationId": "tr-1",
+      "startedAt": "2026-12-26T00:00:00.000Z",
+      "durationMs": 12,
+      "input": {
+        "to": "a"
+      },
+      "output": {
+        "sent": true
+      }
+    },
+    "snake_case": {
+      "boundary_id": "b1",
+      "sequence_index": 0,
+      "boundary_type": "tool_call",
+      "name": "send_mail",
+      "node_id": "n1",
+      "dependency_identity": "tool:send_mail",
+      "declared_side_effect_class": "destructive",
+      "is_idempotent": true,
+      "idempotency_key": "k-1",
+      "trace_correlation_id": "tr-1",
+      "started_at": "2026-12-26T00:00:00.000Z",
+      "duration_ms": 12,
+      "input": {
+        "to": "a"
+      },
+      "output": {
+        "sent": true
+      }
+    },
+    "mixed": {
+      "boundaryId": "b1",
+      "boundaryType": "tool_call",
+      "name": "send_mail",
+      "input": {
+        "to": "a"
+      },
+      "output": {
+        "sent": true
+      },
+      "sequence_index": 0,
+      "node_id": "n1",
+      "dependency_identity": "tool:send_mail",
+      "declared_side_effect_class": "destructive",
+      "is_idempotent": true,
+      "idempotency_key": "k-1",
+      "trace_correlation_id": "tr-1",
+      "started_at": "2026-12-26T00:00:00.000Z",
+      "duration_ms": 12
+    },
+    "both names, same value": {
+      "boundaryId": "b1",
+      "sequenceIndex": 0,
+      "boundaryType": "tool_call",
+      "name": "send_mail",
+      "nodeId": "n1",
+      "dependencyIdentity": "tool:send_mail",
+      "declaredSideEffectClass": "destructive",
+      "isIdempotent": true,
+      "idempotencyKey": "k-1",
+      "traceCorrelationId": "tr-1",
+      "startedAt": "2026-12-26T00:00:00.000Z",
+      "durationMs": 12,
+      "input": {
+        "to": "a"
+      },
+      "output": {
+        "sent": true
+      },
+      "boundary_id": "b1",
+      "sequence_index": 0,
+      "boundary_type": "tool_call",
+      "node_id": "n1",
+      "dependency_identity": "tool:send_mail",
+      "declared_side_effect_class": "destructive",
+      "is_idempotent": true,
+      "idempotency_key": "k-1",
+      "trace_correlation_id": "tr-1",
+      "started_at": "2026-12-26T00:00:00.000Z",
+      "duration_ms": 12
+    },
+    "nulls for unset fields (Python SDK)": {
+      "boundaryId": "b1",
+      "sequenceIndex": 0,
+      "boundaryType": "tool_call",
+      "name": "send_mail",
+      "nodeId": "n1",
+      "dependencyIdentity": "tool:send_mail",
+      "declaredSideEffectClass": "destructive",
+      "isIdempotent": true,
+      "idempotencyKey": "k-1",
+      "traceCorrelationId": "tr-1",
+      "startedAt": "2026-12-26T00:00:00.000Z",
+      "durationMs": 12,
+      "input": {
+        "to": "a"
+      },
+      "output": {
+        "sent": true
+      },
+      "error": null,
+      "stepId": null,
+      "metadata": null,
+      "completedAt": null
+    }
+  },
+  "published": {
+    "npm 0.1.0-beta.1 tool call": {
+      "boundaryType": "tool_call",
+      "name": "lookup",
+      "nodeId": "n",
+      "stepId": null,
+      "durationMs": 3,
+      "input": {
+        "q": 1
+      },
+      "output": {
+        "a": 1
+      },
+      "declaredSideEffectClass": "read_only",
+      "metadata": {}
+    },
+    "npm 0.1.0-beta.1 failed call": {
+      "boundaryType": "tool_call",
+      "name": "lookup",
+      "input": {
+        "q": 1
+      },
+      "error": {
+        "message": "boom",
+        "stack": "at x"
+      }
+    },
+    "PyPI 0.1.0b1 model call": {
+      "startedAt": "2026-12-26T00:00:00.000Z",
+      "boundaryType": "model_call",
+      "name": "openai/x",
+      "nodeId": null,
+      "stepId": null,
+      "durationMs": null,
+      "input": {
+        "p": 1
+      },
+      "output": "text",
+      "error": null,
+      "declaredSideEffectClass": null,
+      "metadata": null
+    }
+  },
+  "rejected": {
+    "names that disagree": {
+      "code": "CONFLICTING_ALIASES",
+      "mentions": "boundary_type",
+      "record": {
+        "boundaryType": "model_call",
+        "boundary_type": "tool_call",
+        "name": "x",
+        "input": {},
+        "output": {}
+      }
+    },
+    "unknown field with a known meaning": {
+      "code": "UNKNOWN_FIELD",
+      "mentions": "input",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "arguments": {
+          "q": 1
+        },
+        "output": {}
+      }
+    },
+    "unknown field": {
+      "code": "UNKNOWN_FIELD",
+      "mentions": "colour",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "input": {},
+        "output": {},
+        "colour": "red"
+      }
+    },
+    "no type": {
+      "code": "MISSING_BOUNDARY_TYPE",
+      "mentions": "boundary_type",
+      "record": {
+        "name": "x",
+        "input": {},
+        "output": {}
+      }
+    },
+    "no name": {
+      "code": "MISSING_NAME",
+      "mentions": "name",
+      "record": {
+        "boundaryType": "tool_call",
+        "input": {},
+        "output": {}
+      }
+    },
+    "negative sequence": {
+      "code": "INVALID_SEQUENCE",
+      "mentions": "sequenceIndex",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "sequenceIndex": -1,
+        "input": {},
+        "output": {}
+      }
+    },
+    "unknown side effect": {
+      "code": "INVALID_FIELD",
+      "mentions": "declaredSideEffectClass",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "declaredSideEffectClass": "harmless",
+        "input": {},
+        "output": {}
+      }
+    }
+  },
+  "not_replayable": {
+    "no input": {
+      "code": "MISSING_INPUT",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "output": {
+          "a": 1
+        }
+      }
+    },
+    "no output and no error": {
+      "code": "MISSING_OUTPUT",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "input": {
+          "a": 1
+        }
+      }
+    },
+    "still pending": {
+      "code": "OUTCOME_UNKNOWN",
+      "record": {
+        "boundaryType": "tool_call",
+        "name": "x",
+        "input": {
+          "a": 1
+        },
+        "status": "pending"
+      }
+    }
+  }
+}

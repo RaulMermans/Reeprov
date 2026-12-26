@@ -77,6 +77,6 @@ A common concern in agent debugging is whether scrubbed payloads break replay re
 
 Reeprov resolves this through **cryptographic separation**:
 1. When a secret is redacted, the boundary stores `redaction_status: "redacted"` along with the names of the redacted fields.
-2. In strict replay mode, the [`BoundaryReplayHarness`](../../lib/core/capture/replayHarness.ts) verifies the **persisted sanitized hash**.
-3. During offline replay, the harness substitutes the recorded output directly without needing the original live API keys.
+2. In strict replay mode, the [`BoundaryResolver`](../../lib/core/replay/resolver.ts) verifies the **persisted sanitized hash**.
+3. During offline replay, the resolver substitutes the recorded output directly without needing the original live API keys.
 4. If an agent step depends on a secret that was scrubbed and not available in recorded output, the boundary is classified as `SIDE_EFFECT_GATED` or `NON_REPLAYABLE`, failing closed and preventing silent corruption.

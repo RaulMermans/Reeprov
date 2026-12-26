@@ -14,13 +14,15 @@ import { resolvePolicy } from "./policy";
 import { classifySideEffect } from "./sideEffectClassifier";
 import { classifyReplayability } from "./replayabilityClassifier";
 import { normalizeBoundaryType, deriveDependencyIdentity } from "./boundaryClassifier";
+import { missingReplayEvidence, parseBoundaryRecord } from "./boundaryContract";
 import type { RawBoundaryInput, CapturePolicy } from "./types";
 
 /**
  * Normalizes a raw boundary input into a canonical ExecutionBoundary record.
+ * Throws a BoundaryContractError when the record breaks the boundary contract.
  */
 export async function normalizeBoundary(
-  raw: RawBoundaryInput,
+  input: RawBoundaryInput,
   policyOverrides?: Partial<CapturePolicy>
 ): Promise<ExecutionBoundary> {
   const resolvedPolicy = resolvePolicy(policyOverrides);
@@ -32,13 +34,12 @@ export async function normalizeBoundary(
   };
   const contentStore = getContentStore();
 
-  const rawAny = raw as unknown as Record<string, unknown>;
-  const rawType = (rawAny.boundaryType ?? rawAny.boundary_type ?? rawAny.type ?? rawAny.kind ?? "custom") as string;
-  const boundaryType = normalizeBoundaryType(rawType);
-  const boundaryName = (rawAny.name ?? rawAny.toolName ?? rawAny.tool_name ?? rawAny.model ?? rawAny.operation ?? rawAny.url ?? `${boundaryType}_op`) as string;
-  const sequenceIndex = (rawAny.sequenceIndex ?? rawAny.sequence_index ?? raw.sequenceIndex ?? 0) as number;
-  const boundaryId = (rawAny.boundaryId ?? rawAny.boundary_id ?? `bnd_${boundaryType}_${raw.runId || rawAny.run_id}_${sequenceIndex}`) as string;
-  const timestamp = (rawAny.startedAt ?? rawAny.started_at ?? new Date().toISOString()) as string;
+  const raw = parseBoundaryRecord(input);
+  const boundaryType = normalizeBoundaryType(raw.boundaryType);
+  const boundaryName = raw.name;
+  const sequenceIndex = raw.sequenceIndex ?? 0;
+  const boundaryId = raw.boundaryId ?? `bnd_${boundaryType}_${raw.runId}_${sequenceIndex}`;
+  const timestamp = raw.startedAt ?? new Date().toISOString();
 
   // ── 1. Process Input Payload ──────────────────────────────────────────────
   const inputRedaction = sanitizePayload(raw.input, { policy });
@@ -86,7 +87,8 @@ export async function normalizeBoundary(
   let outputHash: string | undefined;
   const outputFieldsRedacted: string[] = [];
 
-  if (raw.output !== undefined) {
+  // `null` with an error means that the call returned nothing.
+  if (raw.output !== undefined && !(raw.output === null && raw.error)) {
     outputCaptured = true;
     const outputRedaction = sanitizePayload(raw.output, { policy });
     outputRedaction.fields_redacted.forEach((f) => outputFieldsRedacted.push(f));
@@ -151,15 +153,20 @@ export async function normalizeBoundary(
         ? outputPayload.availability ?? "CAPTURED"
         : "NOT_CAPTURED";
 
-  const replayability = classifyReplayability({
-    boundaryType,
-    sideEffectClass,
-    inputCaptured: true,
-    outputCaptured,
-    contentAvailability: overallContentAvailability,
-    hasError: !!raw.error,
-    declaredReplayability: raw.declaredReplayability,
-  });
+  // An error is what the agent received, so it is evidence like an output, unless
+  // its message was withheld.
+  const failureCaptured = Boolean(raw.error) && raw.output == null && policy.contentMode !== "STRUCTURE_ONLY";
+  const replayability = missingReplayEvidence(raw).length > 0
+    ? "NON_REPLAYABLE"
+    : classifyReplayability({
+        boundaryType,
+        sideEffectClass,
+        inputCaptured: true,
+        outputCaptured: outputCaptured || failureCaptured,
+        contentAvailability: failureCaptured ? "CAPTURED" : overallContentAvailability,
+        hasError: !!raw.error,
+        declaredReplayability: raw.declaredReplayability,
+      });
 
   // Redaction metadata
   const allFieldsRedacted = Array.from(
@@ -171,16 +178,16 @@ export async function normalizeBoundary(
 
   const boundaryRecord: ExecutionBoundary = {
     boundary_id: boundaryId,
-    run_id: (rawAny.runId ?? rawAny.run_id ?? raw.runId) as string,
-    step_id: (rawAny.stepId ?? rawAny.step_id) as string | undefined,
-    node_id: (rawAny.nodeId ?? rawAny.node_id) as string | undefined,
+    run_id: raw.runId,
+    step_id: raw.stepId,
+    node_id: raw.nodeId,
     sequence_index: sequenceIndex,
     boundary_type: boundaryType,
     name: boundaryName,
     status: raw.status || (raw.error ? "failed" : "completed"),
-    started_at: (rawAny.startedAt ?? rawAny.started_at ?? timestamp) as string,
-    completed_at: (rawAny.completedAt ?? rawAny.completed_at) as string | undefined,
-    duration_ms: (rawAny.durationMs ?? rawAny.duration_ms) as number | undefined,
+    started_at: timestamp,
+    completed_at: raw.completedAt,
+    duration_ms: raw.durationMs,
     input: inputPayload,
     output: outputPayload,
     error: policy.contentMode === "STRUCTURE_ONLY" && raw.error

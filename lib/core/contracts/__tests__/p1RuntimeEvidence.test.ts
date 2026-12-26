@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CaptureSession } from "../../capture/sdk";
 import { getCanonicalRun } from "../../capture/persistence";
 import { InMemoryContentStore, setContentStore } from "../../capture/contentStore";
-import { BoundaryReplayHarness } from "../../capture/replayHarness";
+import { BoundaryResolver } from "../../replay/resolver";
 import {
   RESOLVER_AGENT_ID,
   TRIAGE_AGENT_ID,
@@ -218,8 +218,10 @@ describe("Sprint P1: runtime identity, evidence integrity, persistence, replay, 
     const { artifact } = await runTwoAgentIncidentHandoff(session);
     const toolBoundary = artifact.boundaries.find((boundary) => boundary.boundary_type === "tool_call");
     expect(toolBoundary).toBeDefined();
-    const harness = new BoundaryReplayHarness([toolBoundary!]);
-    const substituted = await harness.substituteTool("lookup_incident_ticket", { ticket_id: "INC-1042" });
+    const resolver = new BoundaryResolver([{ ...toolBoundary!, sequence_index: 0 }]);
+    const substituted = await resolver.resolve({
+      expectedType: "tool_call", name: "lookup_incident_ticket", input: { ticket_id: "INC-1042" },
+    });
     expect(substituted.output).toEqual({ ticket_id: "INC-1042", severity: "high", status: "open" });
     expect(substituted.boundary.replayability).toBe("REPLAYABLE_RECORDED");
   });

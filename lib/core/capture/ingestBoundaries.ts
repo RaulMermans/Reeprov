@@ -13,10 +13,11 @@
  * single read-modify-write, so concurrent requests cannot lose boundaries.
  */
 
-import type { ExecutionBoundary } from "../contracts/replay";
+import type { ExecutionBoundary, ReplayabilityClass } from "../contracts/replay";
 import type { CheckpointObservation } from "../contracts/lineage";
 import type { RunArtifact } from "../contracts/runArtifact";
 import type { RawBoundaryInput } from "./types";
+import { BoundaryContractError, isCheckpointType, missingReplayEvidence } from "./boundaryContract";
 import { captureBoundary } from "./captureBoundary";
 import { hashPayload } from "./hashing";
 import { sanitizePayload, sanitizeCanonicalRecord } from "./redaction";
@@ -34,6 +35,8 @@ export interface BoundaryIngestResult {
   status: BoundaryIngestStatus;
   code?: string;
   message?: string;
+  /** Whether the stored record can stand in for the call during a replay. */
+  replayability?: ReplayabilityClass;
   warnings?: string[];
 }
 
@@ -62,26 +65,17 @@ function observationFingerprint(observation: CheckpointObservation): string {
   return hashPayload(rest);
 }
 
-function rawField(raw: Record<string, unknown>, ...keys: string[]): unknown {
-  for (const key of keys) if (raw[key] !== undefined) return raw[key];
-  return undefined;
-}
-
-function isCheckpointRecord(raw: Record<string, unknown>): boolean {
-  const type = rawField(raw, "boundaryType", "boundary_type", "type", "kind");
-  return typeof type === "string" && type.toLowerCase().trim() === "checkpoint";
-}
-
 export interface IngestRunContext {
   legacyRun: SavedRun;
 }
 
 /**
- * Applies one run's records. `records` keep their original batch index.
+ * Applies one run's records, already read by `parseBoundaryRecord`.
+ * `records` keep their original batch index.
  */
 export async function ingestBoundariesForRun(
   runId: string,
-  records: Array<{ index: number; raw: Record<string, unknown> }>,
+  records: Array<{ index: number; raw: RawBoundaryInput }>,
   context: IngestRunContext,
 ): Promise<BoundaryIngestResult[]> {
   return mutateCanonicalRun(runId, async (current) => {
@@ -91,21 +85,10 @@ export async function ingestBoundariesForRun(
     let changed = false;
 
     for (const { index, raw } of records) {
-      if (isCheckpointRecord(raw)) {
+      if (isCheckpointType(raw.boundaryType)) {
         const outcome = recordLegacyCheckpointObservation(artifact, runId, raw, policy);
         if (outcome.status === "OBSERVATION_RECORDED") changed = true;
         results.push({ index, run_id: runId, ...outcome });
-        continue;
-      }
-
-      const clientId = rawField(raw, "boundaryId", "boundary_id");
-      const clientSeq = rawField(raw, "sequenceIndex", "sequence_index");
-      if (clientId !== undefined && (typeof clientId !== "string" || clientId.length === 0)) {
-        results.push({ index, run_id: runId, status: "REJECTED", code: "INVALID_BOUNDARY_ID", message: "boundary_id must be a non-empty string." });
-        continue;
-      }
-      if (clientSeq !== undefined && (!Number.isInteger(clientSeq) || (clientSeq as number) < 0)) {
-        results.push({ index, run_id: runId, status: "REJECTED", code: "INVALID_SEQUENCE", message: "sequence_index must be a non-negative integer." });
         continue;
       }
 
@@ -114,16 +97,17 @@ export async function ingestBoundariesForRun(
       try {
         boundary = await captureBoundary(
           {
-            ...(raw as unknown as RawBoundaryInput),
+            ...raw,
             runId,
-            sequenceIndex: (clientSeq as number | undefined) ?? nextSequence,
+            sequenceIndex: raw.sequenceIndex ?? nextSequence,
           },
           policy,
         );
       } catch (err) {
         results.push({
-          index, run_id: runId, status: "REJECTED", code: "INVALID_BOUNDARY",
-          message: err instanceof Error ? err.message : String(err),
+          index, run_id: runId, status: "REJECTED",
+          code: err instanceof BoundaryContractError ? err.code : "INVALID_BOUNDARY",
+          message: err instanceof BoundaryContractError ? err.detail : err instanceof Error ? err.message : String(err),
         });
         continue;
       }
@@ -152,9 +136,17 @@ export async function ingestBoundariesForRun(
 
       artifact.boundaries.push(boundary);
       changed = true;
+      const warnings = [
+        ...(raw.boundaryId === undefined ? [UNKEYED_BOUNDARY_WARNING] : []),
+        ...missingReplayEvidence(raw),
+        ...(boundary.boundary_type === "custom" && raw.boundaryType.toLowerCase().trim() !== "custom"
+          ? [`UNKNOWN_BOUNDARY_TYPE: "${raw.boundaryType}" was stored as "custom", which cannot be replayed.`]
+          : []),
+      ];
       results.push({
         index, run_id: runId, boundary_id: boundary.boundary_id, sequence_index: boundary.sequence_index, status: "ACCEPTED",
-        warnings: clientId === undefined ? [UNKEYED_BOUNDARY_WARNING] : undefined,
+        replayability: boundary.replayability,
+        warnings: warnings.length > 0 ? warnings : undefined,
       });
     }
 
@@ -167,23 +159,23 @@ export async function ingestBoundariesForRun(
 function recordLegacyCheckpointObservation(
   artifact: RunArtifact,
   runId: string,
-  raw: Record<string, unknown>,
+  raw: RawBoundaryInput,
   policy: ReturnType<typeof capturePolicyForRun>,
 ): Omit<BoundaryIngestResult, "index" | "run_id"> {
-  const metadata = (raw["metadata"] ?? {}) as Record<string, unknown>;
-  const name = String(rawField(raw, "name") ?? "");
+  const metadata = raw.metadata ?? {};
+  const name = raw.name ?? "";
   const checkpointId = String(metadata["checkpoint_id"] ?? name.replace(/^checkpoint:/, "") ?? "").trim();
   if (!checkpointId) {
     return { status: "REJECTED", code: "INVALID_CHECKPOINT_OBSERVATION", message: "Checkpoint observation requires a checkpoint_id." };
   }
-  const state = rawField(raw, "output", "state");
+  const state = raw.output;
   const observation: CheckpointObservation = {
-    observation_id: String(rawField(raw, "boundaryId", "boundary_id") ?? `obs_${runId}_${checkpointId}`),
+    observation_id: raw.boundaryId ?? `obs_${runId}_${checkpointId}`,
     checkpoint_id: checkpointId,
     run_id: runId,
-    step_id: rawField(raw, "stepId", "step_id") as string | undefined,
-    node_id: rawField(raw, "nodeId", "node_id") as string | undefined,
-    observed_at: String(rawField(raw, "startedAt", "started_at") ?? new Date().toISOString()),
+    step_id: raw.stepId,
+    node_id: raw.nodeId,
+    observed_at: raw.startedAt ?? new Date().toISOString(),
     reported_state_hash: state === undefined ? undefined : sanitizePayload(state, { policy }).persisted_hash,
     source: "LEGACY_CHECKPOINT_BOUNDARY",
     restorable: false,

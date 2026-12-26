@@ -7,9 +7,14 @@
  *   reeprov host-fork   --run <id|file.json> --adapter <module> --checkpoint <id>
  *                       --mutations <file.json> [--server <url>] [--upload] [--out <file.json>] [--json]
  *
+ *   reeprov host-describe --adapter <module> [--json]
+ *
  * The adapter module is the developer's own agent code. It is loaded and
  * executed in this CLI process on the developer's machine — never in the
- * Reeprov server. It must export `createHostAdapter()` (or a default factory).
+ * Reeprov server. It must export `createHostAdapter()` (or a default factory). For
+ * forks it may also export `createCandidateDependencies()`, which returns the
+ * sandboxed `callModel` / `streamModel` that answer model calls the recording
+ * does not have.
  *
  * --server reads evidence from (and with --upload, writes results to) a
  * running Reeprov instance using REEPROV_ACCESS_KEY; without it, the local
@@ -25,9 +30,10 @@ import { getCanonicalRun, saveCanonicalRun } from "../lib/core/capture/persisten
 import { inlinePayloads } from "../lib/core/capture/payloads";
 import { saveReplayResult } from "../lib/core/replay/persistence";
 import { getReeprovEnv } from "../lib/config/env";
-import { runHostFork, runHostReplay, replayClaimErrors, validateUploadedFork } from "../lib/core/external/hostRunner";
+import { describeHostAdapter, runHostFork, runHostReplay, type AnyHost, type HostForkOptions } from "../lib/core/external/hostRunner";
+import { replayClaimErrors, validateUploadedFork } from "../lib/core/external/uploadValidation";
 
-export const HOST_RUNNER_COMMANDS = ["host-replay", "host-fork"] as const;
+export const HOST_RUNNER_COMMANDS = ["host-replay", "host-fork", "host-describe"] as const;
 
 interface Flags {
   [key: string]: string | boolean | undefined;
@@ -87,7 +93,11 @@ async function loadAdapter(modulePath: string) {
   const factory = (mod["createHostAdapter"] ?? mod["default"]) as ((opts?: unknown) => unknown) | undefined;
   if (typeof factory !== "function") throw new Error(`Adapter module ${modulePath} must export createHostAdapter().`);
   const options = process.env["REEPROV_HOST_ADAPTER_OPTIONS"] ? JSON.parse(process.env["REEPROV_HOST_ADAPTER_OPTIONS"]) : undefined;
-  return factory(options) as Parameters<typeof runHostReplay>[0]["adapter"];
+  const candidate = mod["createCandidateDependencies"];
+  return {
+    adapter: factory(options) as AnyHost,
+    candidate: (typeof candidate === "function" ? candidate(options) : {}) as { callModel?: HostForkOptions["candidateModel"]; streamModel?: HostForkOptions["candidateStream"] },
+  };
 }
 
 async function loadMutations(path: string | boolean | undefined): Promise<ExperimentMutation[]> {
@@ -101,12 +111,23 @@ export async function runHostRunnerCli(argv: string[]): Promise<number> {
   const server = typeof flags["server"] === "string" ? flags["server"] : undefined;
   const run = flags["run"];
   const adapterPath = flags["adapter"];
+  if (command === "host-describe" && typeof adapterPath === "string") {
+    const { adapter, candidate } = await loadAdapter(adapterPath);
+    const description = { ...describeHostAdapter(adapter), candidate_dependencies: Object.keys(candidate) };
+    if (flags["json"]) console.log(JSON.stringify(description, null, 2));
+    else {
+      console.log(`${description.adapter?.adapter_id ?? "unknown"}@${description.adapter?.adapter_version ?? "?"}: ${description.compatible ? "compatible" : "not compatible"} with host contract ${description.contract_version}`);
+      for (const step of description.steps) console.log(`  ${step.index} ${step.id}${step.resumable ? " (resumable)" : ""}`);
+      for (const error of description.errors) console.log(`  ${error}`);
+    }
+    return description.compatible ? 0 : 1;
+  }
   if (typeof run !== "string" || typeof adapterPath !== "string") {
     console.error(`Usage: reeprov ${command} --run <id|file.json> --adapter <module> ...`);
     return 2;
   }
   const source = await loadSource(run, server);
-  const adapter = await loadAdapter(adapterPath);
+  const { adapter, candidate } = await loadAdapter(adapterPath);
   const checkpointId = typeof flags["checkpoint"] === "string" ? flags["checkpoint"] : undefined;
   let output: unknown;
   let exitCode: number;
@@ -128,7 +149,7 @@ export async function runHostRunnerCli(argv: string[]): Promise<number> {
         });
         if (res.status !== 201) throw new Error(`Replay upload rejected: HTTP ${res.status} ${JSON.stringify(res.body)}`);
       } else {
-        const errors = replayClaimErrors(replay, source.identity.run_id);
+        const errors = replayClaimErrors(replay, source);
         if (errors.length) throw new Error(errors.join("; "));
         await saveReplayResult(replay);
       }
@@ -136,13 +157,14 @@ export async function runHostRunnerCli(argv: string[]): Promise<number> {
     if (!flags["json"]) {
       console.log(`Replay ${replay.replay_id}: ${replay.status} · ${replay.verification} · ${replay.boundaries_substituted}/${replay.boundaries_expected} boundaries substituted · ${replay.steps_executed} host steps executed`);
       for (const d of replay.divergences) console.log(`  [${d.divergence_type}] ${d.message}`);
+      if (replay.status !== "MATCHED" && replay.divergences.length === 0) for (const reason of replay.limitations) console.log(`  ${reason}`);
     }
   } else if (command === "host-fork") {
     if (!checkpointId) {
       console.error("host-fork requires --checkpoint <id>");
       return 2;
     }
-    const fork = await runHostFork({ source, adapter, checkpointId, mutations: await loadMutations(flags["mutations"]) });
+    const fork = await runHostFork({ source, adapter, checkpointId, mutations: await loadMutations(flags["mutations"]), candidateModel: candidate.callModel, candidateStream: candidate.streamModel });
     output = fork;
     exitCode = fork.status === "COMPLETED" ? 0 : 1;
     if (flags["upload"] && fork.child_artifact && fork.status === "COMPLETED") {
