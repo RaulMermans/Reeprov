@@ -97,7 +97,8 @@ export async function ingestBoundariesForRun(
           {
             ...raw,
             runId,
-            sequenceIndex: raw.sequenceIndex ?? nextSequence,
+            // A repeated record without a sequence is compared at the place that it was given.
+            sequenceIndex: raw.sequenceIndex ?? artifact.boundaries.find((b) => b.boundary_id === raw.boundaryId)?.sequence_index ?? nextSequence,
           },
           policy,
         );

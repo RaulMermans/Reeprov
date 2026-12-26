@@ -141,6 +141,13 @@ export const verificationRecordSchema = z.object({
     kind: z.string(),
     id: z.string(),
     fingerprint: z.string().optional(),
+    /** Who produced an uploaded replay or fork. A signature is attribution, not proof of the result. */
+    attribution: z.object({
+      status: z.enum(["SIGNED", "UNSIGNED", "SIGNATURE_NO_LONGER_VALID", "NOT_APPLICABLE"]),
+      runner_name: z.string().optional(),
+      key_id: z.string().optional(),
+      key_revoked: z.object({ at: z.string(), reason: z.string() }).optional(),
+    }).optional(),
   })).default([]),
   passedRequirements: z.array(z.string()).default([]),
   failedRequirements: z.array(z.string()).default([]),

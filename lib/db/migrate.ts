@@ -108,8 +108,10 @@ export function _resetMigrationFlag(): void {
 }
 
 async function appliedVersion(): Promise<number> {
-  const [table] = await getDb()`SELECT to_regclass('ap_schema_migrations') AS name`;
-  if (!table?.["name"]) return 0;
+  // Not to_regclass: it can answer from this session's cache that the table does
+  // not exist, although the server that held the lock has just created it.
+  const [table] = await getDb()`SELECT 1 FROM pg_tables WHERE tablename = 'ap_schema_migrations' AND schemaname = ANY(current_schemas(false))`;
+  if (!table) return 0;
   const [row] = await getDb()`SELECT COALESCE(MAX(version), 0)::int AS version FROM ap_schema_migrations`;
   return Number(row!["version"]);
 }

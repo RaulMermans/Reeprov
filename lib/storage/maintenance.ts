@@ -46,7 +46,7 @@ interface StoredRun { where: string; id: string | undefined; text: string }
 
 async function storedRuns(): Promise<StoredRun[]> {
   if (hasDatabaseUrl()) {
-    const rows = await getDb()`SELECT run_id, artifact_data::text AS text FROM ap_canonical_runs ORDER BY run_id`;
+    const rows = await getDb()`SELECT run_id, artifact_data #>> '{}' AS text FROM ap_canonical_runs ORDER BY run_id`;
     return rows.map((row) => ({ where: `ap_canonical_runs/${row["run_id"]}`, id: String(row["run_id"]), text: String(row["text"]) }));
   }
   const found: StoredRun[] = [];
@@ -234,7 +234,7 @@ export async function quarantineRun(runId: string): Promise<{ reason: string }> 
     if (hasDatabaseUrl()) {
       await getDb()`
         INSERT INTO ap_quarantined_records (kind, id, data, reason)
-        SELECT 'ap_canonical_runs', run_id, artifact_data::text, ${reason} FROM ap_canonical_runs WHERE run_id = ${runId}`;
+        SELECT 'ap_canonical_runs', run_id, artifact_data #>> '{}', ${reason} FROM ap_canonical_runs WHERE run_id = ${runId}`;
       await getDb()`DELETE FROM ap_canonical_runs WHERE run_id = ${runId}`;
       return { reason };
     }

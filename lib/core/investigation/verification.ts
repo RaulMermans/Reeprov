@@ -5,6 +5,8 @@ import { getRunComparison } from "@/lib/core/comparison/persistence";
 import { assessImprovementClaim } from "@/lib/core/comparison/improvementClaim";
 import { getEvaluationRun } from "@/lib/core/evals/persistence";
 import { getReplayResult } from "@/lib/core/replay/persistence";
+import { listRunnerKeys } from "@/lib/core/attestation/registry";
+import { replayTrust, runTrust, type AttributionView } from "@/lib/core/trust/evidenceTrust";
 import type { Investigation, ResolutionKind } from "../contracts/investigation";
 import {
   VERIFICATION_ENGINE_VERSION,
@@ -19,7 +21,7 @@ import { InvestigationError } from "./errors";
 function mapFailedToDecision(failed: string[]): VerificationDecision {
   if (failed.some((f) => f.startsWith("REGRESSION:"))) return "REGRESSION_DETECTED";
   if (failed.some((f) => f.startsWith("LIVE_SIDE_EFFECTS"))) return "UNSAFE_EXPERIMENT";
-  if (failed.some((f) => f.startsWith("SUITE_MISMATCH") || f.startsWith("EVALUATION_TARGET_MISMATCH") || f.startsWith("NOT_A_RESUMED_FORK") || f.startsWith("UNKNOWN_EXPERIMENT") || f.startsWith("EXPERIMENT_NOT_ACTIVE"))) {
+  if (failed.some((f) => f.startsWith("SUITE_MISMATCH") || f.startsWith("EVALUATION_TARGET_MISMATCH") || f.startsWith("NOT_A_RESUMED_FORK") || f.startsWith("UNKNOWN_EXPERIMENT") || f.startsWith("EXPERIMENT_NOT_ACTIVE") || f.startsWith("SIGNATURE_NO_LONGER_VALID"))) {
     return "INCOMPATIBLE_EVIDENCE";
   }
   if (failed.some((f) => f.startsWith("REPLAY_FIDELITY_UNKNOWN") || f.startsWith("EVALUATION_INCOMPLETE"))) {
@@ -30,6 +32,8 @@ function mapFailedToDecision(failed: string[]): VerificationDecision {
   }
   return "NO_IMPROVEMENT";
 }
+
+const shownAttribution = ({ status, runner_name, key_id, key_revoked }: AttributionView) => ({ status, runner_name, key_id, key_revoked });
 
 export async function deriveVerificationRecord(input: {
   investigation: Investigation;
@@ -117,10 +121,16 @@ export async function deriveVerificationRecord(input: {
   if (experiment && (experiment.mode === "independently_captured_candidate" || experiment.mode === "imported_candidate")) {
     failed.push("NOT_A_CONTROLLED_EXPERIMENT");
   }
+  const keys = await listRunnerKeys(inv.projectId);
+  const replayAttribution = replay ? shownAttribution(replayTrust(replay, keys).attribution) : undefined;
+  const forkAttribution = shownAttribution(runTrust(candidate, keys, true).attribution);
+  if (replayAttribution?.status === "SIGNATURE_NO_LONGER_VALID" || forkAttribution.status === "SIGNATURE_NO_LONGER_VALID") {
+    failed.push("SIGNATURE_NO_LONGER_VALID: a stored runner result is not what its runner signed.");
+  }
   const decision: VerificationDecision = claim.verdict === "IMPROVEMENT_VERIFIED" && failed.length === 0
     ? "VERIFIED_IMPROVEMENT"
     : mapFailedToDecision(failed.length ? failed : claim.failed_conditions);
-  const evidenceRefs = [
+  const evidenceRefs: VerificationRecord["evidenceRefs"] = [
     { kind: "execution", id: baseline.identity.run_id, fingerprint: fingerprintCanonical(baseline) },
     { kind: "execution", id: candidate.identity.run_id, fingerprint: fingerprintCanonical(candidate) },
     {
@@ -178,10 +188,11 @@ export async function deriveVerificationRecord(input: {
         verification: replay.verification,
         status: replay.status,
       }),
+      attribution: replayAttribution,
     });
   }
   if (experiment?.forkRunId) {
-    evidenceRefs.push({ kind: "fork_result", id: experiment.forkRunId, fingerprint: fingerprintCanonical(candidate) });
+    evidenceRefs.push({ kind: "fork_result", id: experiment.forkRunId, fingerprint: fingerprintCanonical(candidate), attribution: forkAttribution });
   }
   for (const regressionId of experiment?.regressionRefs ?? inv.regressionRefs) {
     evidenceRefs.push({ kind: "regression", id: regressionId, fingerprint: regressionId });
