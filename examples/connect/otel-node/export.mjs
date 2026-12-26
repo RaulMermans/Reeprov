@@ -37,7 +37,8 @@ function parentChild(name, complete) {
   tracer.startActiveSpan(name, {
     attributes: {
       "gen_ai.operation.name": "invoke_agent",
-      "gen_ai.agent.name": "otel-qualify",
+      "gen_ai.agent.id": "otel-node-agent",
+      "gen_ai.agent.name": "OTLP Node agent",
       ...(complete ? { "reeprov.execution.complete": true } : {}),
     },
   }, (root) => {
@@ -52,6 +53,14 @@ function parentChild(name, complete) {
       child.setStatus({ code: SpanStatusCode.OK });
       child.end();
     });
+    for (const tool of ["lookup_account", "page_on_call"]) {
+      tracer.startActiveSpan(tool, {
+        attributes: { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": tool },
+      }, (child) => {
+        if (tool === "page_on_call") child.setStatus({ code: SpanStatusCode.ERROR, message: "pager unavailable" });
+        child.end();
+      });
+    }
     root.end();
   });
 }

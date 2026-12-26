@@ -13,6 +13,7 @@
  *   total_duration_ms? number
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { getRunStore, recordIngestDiagnostic, requireIngestAuth } from "@/lib/db/getStores";
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/runs/fail");
 
-    const rawBody = await request.json() as Record<string, unknown>;
+    const rawBody = await readJsonObject(request);
     const body = sanitizeCanonicalRecord(rawBody, DEFAULT_CAPTURE_POLICY);
 
     const run_id = body["run_id"];

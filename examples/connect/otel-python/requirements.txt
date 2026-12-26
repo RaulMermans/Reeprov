@@ -1,0 +1,3 @@
+# The versions Reeprov is qualified with (npm run test:connectivity).
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2

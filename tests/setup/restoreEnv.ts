@@ -4,11 +4,14 @@
  * environment change in one file can never alter another file's results.
  */
 import { afterAll, beforeAll } from "vitest";
+import { setSocketPeerReader } from "@/lib/auth/socketPeer";
 
 let snapshot: Record<string, string | undefined> = {};
 
 beforeAll(() => {
   snapshot = { ...process.env };
+  // Tests call route handlers directly, without a socket: they are local callers.
+  setSocketPeerReader(() => "127.0.0.1");
 });
 
 afterAll(() => {

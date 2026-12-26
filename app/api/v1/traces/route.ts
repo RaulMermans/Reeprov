@@ -11,7 +11,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { ApiError, apiErrorResponse } from "@/lib/api/errors";
+import { apiErrorResponse } from "@/lib/api/errors";
 import { requireIngestAuth } from "@/lib/db/getStores";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
 import { decodeOtlpRequest, peekJsonBody } from "@/lib/ingest/otlp/decode";
@@ -19,15 +19,8 @@ import { mapSpansToBatch } from "@/lib/ingest/otlp/mapSpans";
 import { persistNormalizedBatch } from "@/lib/ingest/persist";
 import { isMoodyBluesPayload } from "@/lib/integrations/moody-blues/contract";
 import { ingestProxyEvidence } from "@/lib/integrations/moody-blues/ingest";
+import { ingestProject } from "@/lib/ingest/projectScope";
 import { ProjectStore } from "@/lib/projects/projectStore";
-
-function projectFromRequest(
-  request: Request,
-  scopedProjectId: string | undefined,
-): string | undefined {
-  if (scopedProjectId) return scopedProjectId;
-  return request.headers.get("x-reeprov-project-id")?.trim() || undefined;
-}
 
 export async function POST(request: Request) {
   try {
@@ -37,13 +30,7 @@ export async function POST(request: Request) {
     }
 
     const auth = await requireIngestAuth(request, "POST /v1/traces");
-    const projectId = projectFromRequest(request, auth.integration?.projectId ?? auth.projectId);
-    if (!projectId) {
-      throw new ApiError(400, "missing_project", "Provide a project-scoped ingest key or x-reeprov-project-id.", true);
-    }
-    if (auth.integration && auth.integration.projectId !== projectId) {
-      throw new ApiError(403, "forbidden_scope", "This ingest key is not authorized for the given project.", true);
-    }
+    const projectId = ingestProject(request, auth);
 
     const body = new Uint8Array(await request.arrayBuffer());
     if (body.byteLength > INGEST_LIMITS.maxCompressedBytes) {

@@ -12,6 +12,7 @@
  *   200 DUPLICATE, 4xx REJECTED with a specific code.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { authorizeRequest } from "@/lib/auth/accessControl";
@@ -59,7 +60,7 @@ export async function POST(request: Request, { params }: RouteParams) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/runs/[runId]/checkpoints");
     const { runId } = await params;
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = await readJsonObject(request);
 
     const run = await getRunStore().getRun(runId);
     const ownedByScope = !auth.integration || run?.runRecord.project_id === auth.integration.projectId;

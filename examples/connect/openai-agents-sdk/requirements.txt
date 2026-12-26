@@ -1,1 +1,3 @@
-openai-agents>=0.2
+# The versions this adapter is qualified with (npm run test:connectivity).
+reeprov-client>=0.1.0b1
+openai-agents==0.30.0

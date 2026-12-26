@@ -24,7 +24,8 @@ export default function ProjectsPage() {
   const [deleteModal, setDeleteModal] = useState<{
     projectId: string;
     projectName: string;
-    runsCount: number;
+    /** Unknown when the preview could not be loaded. */
+    runsCount?: number;
     confirmationInput: string;
     error?: string;
   } | null>(null);
@@ -83,26 +84,10 @@ export default function ProjectsPage() {
   }
 
   async function handleOpenDelete(projectId: string, projectName: string) {
-    try {
-      const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/delete-preview`);
-      if (res.ok) {
-        const preview = (await res.json()) as { runsCount: number };
-        setDeleteModal({
-          projectId,
-          projectName,
-          runsCount: preview.runsCount,
-          confirmationInput: "",
-        });
-      }
-    } catch {
-      // fallback
-      setDeleteModal({
-        projectId,
-        projectName,
-        runsCount: 0,
-        confirmationInput: "",
-      });
-    }
+    const preview = await fetch(`/api/projects/${encodeURIComponent(projectId)}/delete-preview`)
+      .then(async (res) => (res.ok ? ((await res.json()) as { runsCount: number }) : undefined))
+      .catch(() => undefined);
+    setDeleteModal({ projectId, projectName, runsCount: preview?.runsCount, confirmationInput: "" });
   }
 
   async function handleConfirmDelete() {
@@ -117,10 +102,10 @@ export default function ProjectsPage() {
       );
 
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        const data = (await res.json().catch(() => ({}))) as { message?: string };
         setDeleteModal({
           ...deleteModal,
-          error: data.error || "Confirmation did not match project identifier.",
+          error: data.message || "The project was not deleted.",
         });
         return;
       }
@@ -375,7 +360,7 @@ export default function ProjectsPage() {
           <div className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-2xl">
             <h3 className="text-base font-bold text-red-950">Delete Project &quot;{deleteModal.projectName}&quot;</h3>
             <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-              This action permanently deletes the project record, scoped ingest keys, and all {deleteModal.runsCount} associated execution runs and artifacts.
+              This action permanently deletes the project record, scoped ingest keys, and {deleteModal.runsCount === undefined ? "all" : `all ${deleteModal.runsCount}`} associated execution runs and artifacts.
             </p>
 
             {deleteModal.error && (
@@ -410,7 +395,7 @@ export default function ProjectsPage() {
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                disabled={deleteModal.confirmationInput.trim() !== deleteModal.projectId}
+                disabled={deleteModal.confirmationInput !== deleteModal.projectId}
                 className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-40"
               >
                 Confirm Delete

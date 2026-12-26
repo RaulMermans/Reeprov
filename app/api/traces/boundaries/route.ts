@@ -13,6 +13,8 @@
  * Clients must check `rejected` / `results`, never the HTTP status alone.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
+import { withoutNulls } from "@/lib/ingest/withoutNulls";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { requireIngestAuth, getRunStore } from "@/lib/db/getStores";
@@ -26,7 +28,7 @@ import {
 export async function POST(request: Request) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/traces/boundaries");
-    const body = (await request.json()) as Record<string, unknown>;
+    const body = await readJsonObject(request);
     const rawBoundaries = body["boundaries"];
 
     if (!Array.isArray(rawBoundaries)) {
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
     const results: BoundaryIngestResult[] = [];
     const byRun = new Map<string, Array<{ index: number; raw: Record<string, unknown> }>>();
     rawBoundaries.forEach((item, index) => {
-      const raw = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+      const raw = (item && typeof item === "object" ? withoutNulls(item, ["input", "output"]) : {}) as Record<string, unknown>;
       const runId = raw["runId"] ?? raw["run_id"];
       if (typeof runId !== "string" || runId.length === 0) {
         results.push({ index, status: "REJECTED", code: "MISSING_RUN_ID", message: 'Missing required "runId" on boundary.' });

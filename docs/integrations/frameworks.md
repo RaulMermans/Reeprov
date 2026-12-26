@@ -14,8 +14,8 @@ Generic SDKs and REST can instrument those runtimes **manually**. That is not a 
 | --- | --- |
 | Custom Python / TypeScript | Verified generic SDK |
 | HTTP-capable runtimes | Verified manual REST |
-| LangGraph (Python) | Verified native adapter |
-| OpenAI Agents SDK (Python) | Verified native adapter |
+| [LangGraph](langgraph.md) (Python) | Verified native adapter |
+| [OpenAI Agents SDK](openai-agents.md) (Python) | Verified native adapter |
 | CrewAI, Claude Agent SDK, n8n, LlamaIndex, AutoGen, PydanticAI | Compatible in principle, unverified |
 | OTLP | Verified OTLP/HTTP traces |
 
@@ -45,7 +45,7 @@ Agent Run Completion
 
 ## Framework-Specific Adapters (Community Contribution Opportunity)
 
-Framework-specific middleware or callbacks (e.g. `ReeprovCallbackHandler` for LangChain, or event listeners for CrewAI) are **future community contributor opportunities**.
+For CrewAI, the Claude Agent SDK, n8n and others there is no adapter, and none was tested. Call an SDK or REST from your own code. An adapter would be a community contribution.
 
 We explicitly chose not to bloat the core beta repository with unstable upstream framework dependencies.
 

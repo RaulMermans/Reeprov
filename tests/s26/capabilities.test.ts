@@ -10,8 +10,8 @@ const isTest = (path: string) => /\.(test|spec)\.ts$|__tests__|\/test_\w+\.py$|\
 
 /** What onboarding may say about a method, by the class of its capability. */
 const AVAILABILITY: Record<string, string[]> = {
-  QUALIFIED: ["verified_generic_sdk", "verified_manual_rest", "verified_native_adapter"],
-  PARTIALLY_QUALIFIED: ["verified_manual_rest", "experimental"],
+  QUALIFIED: ["verified_generic_sdk", "verified_manual_rest", "verified_native_adapter", "verified_otlp", "verified_import"],
+  PARTIALLY_QUALIFIED: ["experimental"],
   EXPERIMENTAL: ["experimental"],
   UNSUPPORTED: ["compatible_unverified", "unsupported"],
 };
@@ -38,9 +38,7 @@ describe("capability registry", () => {
       expect(owner, method.id).toHaveLength(1);
       expect(AVAILABILITY[owner[0]!.class], method.id).toContain(method.availability);
     }
-    for (const id of ["langgraph", "openai-agents"]) {
-      expect(INGESTION_ADAPTERS.find((a) => a.id === id)?.verification).toBe("experimental");
-    }
+    for (const adapter of INGESTION_ADAPTERS) expect(adapter.verification, adapter.id).toBe("verified");
   });
 
   it("is what docs/CAPABILITIES.md shows", () => {

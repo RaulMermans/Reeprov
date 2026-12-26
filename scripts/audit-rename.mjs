@@ -106,8 +106,8 @@ function isApprovedCodeHit(relPath, line) {
   if (/^docs\/(README|CAPABILITIES)\.md$|^docs\/capabilities\.json$/.test(relPath) && line.includes("migration/agentpulse-to-reeprov.md")) {
     return true;
   }
-  // The golden lifecycle clears both generations of environment variables
-  if (relPath === "scripts/qualify-golden-lifecycle.mjs" && line.includes("REEPROV|AGENTPULSE")) {
+  // The qualification server clears both generations of environment variables
+  if (relPath === "scripts/lib/studio-server.mjs" && line.includes("REEPROV|AGENTPULSE")) {
     return true;
   }
 
@@ -180,9 +180,6 @@ function isApprovedCodeHit(relPath, line) {
     return true;
   }
   if (relPath === "lib/auth/accessControl.ts" && (line.includes("x-agentpulse-key") || line.includes("AGENTPULSE_ACCESS_KEY") || line.includes("ap_live_"))) {
-    return true;
-  }
-  if (relPath === "lib/auth/requireIngestKey.ts" && (line.includes("AGENTPULSE_") || line.includes("x-agentpulse-key"))) {
     return true;
   }
   if (relPath === "lib/auth/internalKey.ts" && (line.includes("agentpulse_access_key") || line.includes("x-agentpulse-key"))) {

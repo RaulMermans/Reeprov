@@ -287,8 +287,8 @@ export function ConnectAgentWizard({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {(
                 [
-                  { id: "typescript", label: "TypeScript / Node", desc: "Verified SDK" },
-                  { id: "python", label: "Python", desc: "In-repo SDK" },
+                  { id: "typescript", label: "TypeScript / Node", desc: "SDK from npm" },
+                  { id: "python", label: "Python", desc: "SDK from PyPI" },
                   { id: "other", label: "REST / any language", desc: "HTTP ingest" },
                 ] as const
               ).map((opt) => (
@@ -316,9 +316,8 @@ export function ConnectAgentWizard({
                   type="button"
                   onClick={() => {
                     setMethodId(method.id);
-                    if (method.id === "python") setLanguage("python");
-                    else if (method.id === "typescript") setLanguage("typescript");
-                    else setLanguage("other");
+                    const [first] = method.supportedLanguages;
+                    setLanguage(first === "python" || first === "typescript" ? first : "other");
                   }}
                   className={`rounded-xl border p-3 text-left ${methodId === method.id ? "border-[var(--os-accent)]" : "border-[var(--os-border)]"}`}
                 >
@@ -380,6 +379,7 @@ export function ConnectAgentWizard({
           <p className="text-xs">
             Install: <span className="os-mono">{selectedMethod?.install}</span>
           </p>
+          <p className="text-xs os-muted" data-testid="connect-method-scope">{selectedMethod?.summary}</p>
           <label className="block text-xs font-semibold">
             Project ingest key
             <div className="mt-1 flex items-center gap-2">
@@ -408,7 +408,7 @@ export function ConnectAgentWizard({
             </div>
           </label>
           <p className="text-[11px] os-muted">
-            Environment: REEPROV_URL, REEPROV_PROJECT_ID, REEPROV_INGEST_KEY, REEPROV_WORKFLOW_ID
+            Environment: {selectedMethod?.env?.join(", ")}
           </p>
           <div className="flex justify-between pt-2">
             <button type="button" className="os-ghost-btn" onClick={() => setStep(1)}>

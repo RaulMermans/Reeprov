@@ -181,10 +181,13 @@ describe("OTLP multi-trace and integrity", () => {
   it("isolates project identity across scoped keys", async () => {
     const integ = await fileIntegrationStore.createIntegration({ projectId: "project-a", projectName: "A" });
     const { rawKey } = (await fileIntegrationStore.generateIngestKey(integ.integrationId))!;
-    await otlpExport(req(jsonPayload([span({ traceId: TRACE_A, spanId: SPAN_A, name: "root" })]), {
+    const send = (project: string) => otlpExport(req(jsonPayload([span({ traceId: TRACE_A, spanId: SPAN_A, name: "root" })]), {
       "x-reeprov-key": rawKey,
-      "x-reeprov-project-id": "project-b",
+      "x-reeprov-project-id": project,
     }));
+    expect((await send("project-b")).status).toBe(403);
+    expect(await fileRunStore.getRun(otlpRunId("project-a", TRACE_A))).toBeNull();
+    await send("project-a");
     expect(await fileRunStore.getRun(otlpRunId("project-b", TRACE_A))).toBeNull();
     expect(await fileRunStore.getRun(otlpRunId("project-a", TRACE_A))).not.toBeNull();
   });

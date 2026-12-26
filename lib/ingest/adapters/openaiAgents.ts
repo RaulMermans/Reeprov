@@ -13,6 +13,14 @@ interface AgentsSpan {
   error?: string;
   input_summary?: string;
   output_summary?: string;
+  /** Name of the agent this span ran in. */
+  agent?: string;
+  from_agent?: string;
+  to_agent?: string;
+  model?: string;
+  provider?: string;
+  input_tokens?: number;
+  output_tokens?: number;
 }
 
 interface AgentsPayload {
@@ -20,6 +28,8 @@ interface AgentsPayload {
   trace_id?: string;
   agent_name?: string;
   run_id?: string;
+  /** Why the run failed, if it did. */
+  error?: string;
   spans?: AgentsSpan[];
 }
 
@@ -36,48 +46,47 @@ export const openaiAgentsAdapter: IngestionAdapter = {
     const body = payload as AgentsPayload;
     const runId = (body.run_id || `oai_${context.projectId}_${body.trace_id ?? "trace"}`).replace(/[^a-zA-Z0-9_-]/g, "_");
     const events: TraceEvent[] = [];
+    const attributed = (body.spans ?? []).some((span) => span.agent);
     for (const span of body.spans ?? []) {
       const failed = Boolean(span.error);
-      let startType: TraceEvent["event_type"] = "node_started";
-      let endType: TraceEvent["event_type"] = failed ? "node_failed" : "node_completed";
-      if (span.type === "generation") {
-        startType = "model_call_started";
-        endType = "model_call_completed";
-      } else if (span.type === "function") {
-        startType = "tool_call_started";
-        endType = failed ? "tool_call_failed" : "tool_call_completed";
-      } else if (span.type === "handoff") {
-        startType = "agent_handoff";
-        endType = "agent_handoff";
-      }
-      events.push({
-        event_id: `${runId}:${span.id}:start`,
+      const shared = {
         run_id: runId,
         workflow_id: body.agent_name ?? "openai-agents",
-        node_id: span.id,
-        agent_id: body.agent_name,
-        parent_event_id: span.parent_id ? `${runId}:${span.parent_id}:start` : undefined,
-        timestamp: span.started_at,
-        event_type: startType,
-        status: "started",
-        input_summary: span.input_summary,
-        metadata: { source_adapter: "openai-agents", span_type: span.type },
-      });
-      if (startType !== "agent_handoff") {
+        node_id: span.name || span.id,
+        agent_id: attributed ? span.agent : body.agent_name,
+      };
+      const metadata = {
+        source_adapter: "openai-agents",
+        source_node_id: span.id,
+        span_type: span.type,
+        name: span.name,
+        ...(span.error ? { error_message: span.error } : {}),
+        ...(span.type === "function" ? { tool_name: span.name } : {}),
+        ...(span.type === "generation"
+          ? { model: span.model, provider: span.provider, input_tokens: span.input_tokens, output_tokens: span.output_tokens }
+          : {}),
+        ...(span.type === "handoff" ? { from_agent_id: span.from_agent, to_agent_id: span.to_agent } : {}),
+      };
+      const parent = span.parent_id ? `${runId}:${span.parent_id}:start` : undefined;
+      if (span.type === "handoff") {
         events.push({
-          event_id: `${runId}:${span.id}:end`,
-          run_id: runId,
-          workflow_id: body.agent_name ?? "openai-agents",
-          node_id: span.id,
-          agent_id: body.agent_name,
-          parent_event_id: `${runId}:${span.id}:start`,
-          timestamp: span.ended_at ?? span.started_at,
-          event_type: endType,
-          status: failed ? "failed" : "completed",
-          output_summary: span.output_summary ?? span.error,
-          metadata: { source_adapter: "openai-agents", span_type: span.type },
+          ...shared, event_id: `${runId}:${span.id}:start`, parent_event_id: parent, timestamp: span.started_at,
+          event_type: "agent_handoff", status: failed ? "failed" : "completed", metadata,
         });
+        continue;
       }
+      const [startType, endType]: [TraceEvent["event_type"], TraceEvent["event_type"]] =
+        span.type === "generation" ? ["model_call_started", "model_call_completed"]
+        : span.type === "function" ? ["tool_call_started", failed ? "tool_call_failed" : "tool_call_completed"]
+        : ["node_started", failed ? "node_failed" : "node_completed"];
+      events.push({
+        ...shared, event_id: `${runId}:${span.id}:start`, parent_event_id: parent, timestamp: span.started_at,
+        event_type: startType, status: "started", input_summary: span.input_summary, metadata,
+      }, {
+        ...shared, event_id: `${runId}:${span.id}:end`, parent_event_id: `${runId}:${span.id}:start`,
+        timestamp: span.ended_at ?? span.started_at, event_type: endType, status: failed ? "failed" : "completed",
+        output_summary: span.output_summary ?? span.error, metadata,
+      });
     }
     return {
       adapterId: "openai-agents",
@@ -88,6 +97,7 @@ export const openaiAgentsAdapter: IngestionAdapter = {
       summary: `OpenAI Agents ${body.agent_name ?? "agent"}`,
       events,
       completeness: "complete",
+      failed: Boolean(body.error),
       imported: Boolean(context.imported),
       warnings: [],
       unsupportedFields: [],

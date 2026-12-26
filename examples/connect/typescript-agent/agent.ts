@@ -1,8 +1,12 @@
 /**
- * Minimal custom TypeScript agent with @reeprov/client.
- * Run: node --experimental-strip-types examples/connect/typescript-agent/agent.ts
+ * Minimal custom TypeScript agent with @reeprov/client. No paid model.
+ *
+ *     npm install @reeprov/client
+ *     node --experimental-strip-types agent.ts [--fail]
  */
-import { ReeprovClient } from "../../../packages/client-typescript/src/index.ts";
+import { ReeprovClient } from "@reeprov/client";
+
+const AGENT = { agent_id: "connect-typescript-agent" };
 
 function mockModel(ticket: string): { decision: string; reason: string } {
   if (ticket.toLowerCase().includes("outage")) {
@@ -23,12 +27,9 @@ export async function run(fail: boolean): Promise<string> {
     workflowId: "main",
     failOpen: false,
   });
-  for (const issue of client.validateConfiguration()) {
-    console.warn(issue);
-  }
 
   const ticket = fail ? "P0 outage on payments" : "Reset password for acct-1";
-  const started = await client.startRun({ summary: ticket, agent_id: "connect-typescript-agent" });
+  const started = await client.startRun({ summary: ticket });
   try {
     const account = lookupAccount(fail ? "missing" : "acct-1");
     await client.toolCallCompleted({
@@ -36,7 +37,9 @@ export async function run(fail: boolean): Promise<string> {
       tool_name: "lookup_account",
       arguments: { account: fail ? "missing" : "acct-1" },
       output: account,
+      ...(account.active ? {} : { error: "no such account" }),
       permission_class: "read_only",
+      metadata: AGENT,
     });
     const decision = mockModel(ticket);
     await client.modelCallCompleted({
@@ -45,11 +48,12 @@ export async function run(fail: boolean): Promise<string> {
       provider: "local-mock",
       prompt: ticket,
       response: decision,
+      metadata: AGENT,
     });
     if (fail || !account.active) {
       throw new Error("account lookup failed");
     }
-    await client.completeRun({ run_id: started.run_id, summary: "Resolved locally", output: decision });
+    await client.completeRun({ run_id: started.run_id, summary: "Resolved locally" });
   } catch (error) {
     await client.failRun({ run_id: started.run_id, error_summary: String(error) });
     throw error;

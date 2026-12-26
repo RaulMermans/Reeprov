@@ -2,9 +2,10 @@
  * Safe Two-Phase Project Deletion for Reeprov.
  *
  * 1. previewDeletion(projectId): counts affected runs, evals, baselines, and estimated disk impact.
- * 2. confirmDelete(projectId, confirmationId): cleans up runs, artifacts, checkpoints, and integrations.
+ * 2. confirmDelete(projectId, confirmationId): needs the exact project id, then cleans up runs, artifacts, checkpoints, and integrations.
  */
 
+import { ApiError } from "@/lib/api/errors";
 import { ProjectStore } from "./projectStore";
 import { getRunStore } from "@/lib/db/getStores";
 import {
@@ -70,12 +71,16 @@ export class ProjectDeletionManager {
   ): Promise<{ success: boolean; deletedRunsCount: number }> {
     const project = await ProjectStore.getProject(projectId);
     if (!project) {
-      throw new Error(`Project '${projectId}' not found.`);
+      throw new ApiError(404, "project_not_found", `Project '${projectId}' not found.`, true);
     }
 
-    if (confirmationInput.trim() !== project.id && confirmationInput.trim() !== project.name) {
-      throw new Error(
-        `Confirmation mismatch. Expected '${project.id}' or '${project.name}', got '${confirmationInput}'.`
+    // The id, not the name: two projects can share a name.
+    if (confirmationInput !== project.id) {
+      throw new ApiError(
+        400,
+        confirmationInput ? "confirmation_mismatch" : "confirmation_required",
+        `Confirmation mismatch. Repeat the project id '${project.id}' in ?confirmation= to delete it and all its evidence.`,
+        true
       );
     }
 

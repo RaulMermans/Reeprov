@@ -23,162 +23,181 @@ export function buildEnvBlock(input: SetupSnippetInput): string {
   const key = input.demoMode ? DEMO_INGEST_KEY_PLACEHOLDER : input.ingestKey;
   return [
     `export REEPROV_URL="${input.endpoint}"`,
-    `export REEPROV_PROJECT_ID="${input.projectId}"`,
+    `export REEPROV_PROJECT_ID="${input.projectId || "my-agent-project"}"`,
     `export REEPROV_INGEST_KEY="${key}"`,
     `export REEPROV_WORKFLOW_ID="main"`,
   ].join("\n");
 }
 
-export function buildSetupSnippet(input: SetupSnippetInput): string {
-  const methodId = input.methodId ?? languageToMethodId(input.language);
-  const method = connectMethodById(methodId);
-  const env = buildEnvBlock(input);
-  const pid = input.projectId || "my-agent-project";
-  const name = input.projectName || pid;
-  const install = method?.install ?? "";
-  const key = input.demoMode ? DEMO_INGEST_KEY_PLACEHOLDER : input.ingestKey;
+const post = (path: string, body: string) => `curl -sS --fail-with-body -X POST "$REEPROV_URL${path}" \\
+  -H "content-type: application/json" -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
+  -d @- <<JSON
+${body}
+JSON`;
 
-  if (methodId === "otlp") {
-    return `${env}
-export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="${input.endpoint}/v1/traces"
-export OTEL_EXPORTER_OTLP_TRACES_PROTOCOL="http/json"
-export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=${key},x-reeprov-project-id=${pid}"
+const startRun = (runId: string) =>
+  `RUN_ID="${runId}-$(date +%s)"
 
-# Official OpenTelemetry SDK exporter. Do not put the ingest key in the URL.
-# A received trace is observation. It is not recorded replay.`;
-  }
-  if (methodId === "webhook") {
-    return `${env}
+${post("/api/runs/start", `{
+  "run_id": "$RUN_ID",
+  "project_id": "$REEPROV_PROJECT_ID",
+  "project_name": "$REEPROV_PROJECT_ID",
+  "workflow_id": "main",
+  "summary": "First captured run"
+}`)}`;
 
-# Webhook-compatible: same REST ingest contract. Retry with the same event_id is idempotent.
-curl -s -X POST "$REEPROV_URL/api/runs/start" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: ${key}" \\
-  -d '{"project_id":"${pid}","project_name":"${name}","workflow_id":"main","summary":"Webhook run"}'`;
-  }
-  if (methodId === "offline-import") {
-    return `${env}
+const TOOL_EVENT = post("/api/traces/events", `{
+  "events": [{
+    "event_id": "$RUN_ID-tool",
+    "run_id": "$RUN_ID",
+    "workflow_id": "main",
+    "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+    "event_type": "tool_call_completed",
+    "status": "completed",
+    "metadata": { "tool_name": "lookup_account" }
+  }]
+}`);
 
-curl -s -X POST "$REEPROV_URL/api/ingest/import" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: ${key}" \\
-  -H "x-reeprov-project-id: ${pid}" \\
-  --data-binary @execution.json`;
-  }
-  if (methodId === "langgraph") {
-    return `# ${install}
+const COMPLETE_RUN = post("/api/runs/complete", `{ "run_id": "$RUN_ID", "summary": "Completed" }`);
 
-${env}
+const adapterExample = (framework: string, directory: string, adapter: string) =>
+  `# From ${directory} in the Reeprov repository, copy into this directory:
+#   ${adapter}  the adapter, for your own ${framework} code
+#   run.py  a sample agent with a scripted model
+python run.py`;
 
-python examples/connect/langgraph-agent/run.py`;
-  }
-  if (methodId === "openai-agents") {
-    return `# ${install}
-
-${env}
-
-python examples/connect/openai-agents-sdk/run.py`;
-  }
-
-  if (input.language === "typescript") {
-    return `# Install (actual package name):
-${install}
-
-# Shell / .env configuration:
-${env}
-
-# Application code:
+const SCRIPTS: Record<string, string> = {
+  typescript: `cat > agent.mjs <<'EOF'
 import { ReeprovClient } from "@reeprov/client";
 
-const reeprov = new ReeprovClient({
-  url: process.env["REEPROV_URL"],
-  ingestKey: process.env["REEPROV_INGEST_KEY"],
-  projectId: "${pid}",
-  projectName: "${name}",
-  workflowId: "main",
-});
+const reeprov = new ReeprovClient(); // Reads the REEPROV_ variables.
 
-const issues = reeprov.validateConfiguration();
-if (issues.length) console.warn(issues);
-
-const run = await reeprov.startRun({ summary: "Processing agent task" });
+const { run_id } = await reeprov.startRun({ summary: "First captured run" });
 try {
   await reeprov.toolCallCompleted({
-    run_id: run.run_id,
-    tool_name: "local_account_lookup",
-    arguments: { account: "synthetic-account" },
+    run_id,
+    tool_name: "lookup_account",
+    arguments: { account: "acct-1" },
     output: { active: true },
     permission_class: "read_only",
   });
-  await reeprov.completeRun({ run_id: run.run_id, summary: "Task completed successfully" });
-} catch (err) {
-  await reeprov.failRun({ run_id: run.run_id, error_summary: String(err) });
-}`;
-  }
+  await reeprov.completeRun({ run_id, summary: "Completed" });
+} catch (error) {
+  await reeprov.failRun({ run_id, error_summary: String(error) });
+  throw error;
+}
+EOF
+node agent.mjs`,
 
-  if (input.language === "python") {
-    return `# Install from this repository (PyPI has only the older 0.1.0b1):
-${install}
-
-# Shell / .env configuration:
-${env}
-
+  python: `cat > agent.py <<'EOF'
 from reeprov_client import ReeprovClient
-import os
 
-reeprov = ReeprovClient(
-    url=os.environ.get("REEPROV_URL", "http://127.0.0.1:3000"),
-    ingest_key=os.environ["REEPROV_INGEST_KEY"],
-    project_id="${pid}",
-    project_name="${name}",
-    workflow_id="main",
-)
-for issue in reeprov.validate_configuration():
-    print(issue)
+reeprov = ReeprovClient()  # Reads the REEPROV_ variables.
 
-run_id = reeprov.start_run(summary="Processing synthetic agent task")
-reeprov.tool_call_completed(
-    run_id=run_id,
-    tool_name="local_account_lookup",
-    arguments={"account": "synthetic-account"},
-    output={"active": True},
-    permission_class="read_only",
-)
-reeprov.complete_run(run_id=run_id, summary="Task completed successfully")`;
-  }
+run_id = reeprov.start_run(summary="First captured run")
+try:
+    reeprov.tool_call_completed(
+        run_id=run_id,
+        tool_name="lookup_account",
+        arguments={"account": "acct-1"},
+        output={"active": True},
+        permission_class="read_only",
+    )
+    reeprov.complete_run(run_id=run_id, summary="Completed")
+except Exception as error:
+    reeprov.fail_run(run_id=run_id, error_summary=str(error))
+    raise
+EOF
+python agent.py`,
 
-  return `# Language-independent REST (no SDK).
-${env}
+  rest: `${startRun("$REEPROV_PROJECT_ID")}
 
-RUN_ID="${pid}-$(date +%s)"
+# The event is what you see in the trace.
+${TOOL_EVENT}
 
-curl -s -X POST "$REEPROV_URL/api/runs/start" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
-  -d "{
-    \\"run_id\\": \\"$RUN_ID\\",
-    \\"project_id\\": \\"$REEPROV_PROJECT_ID\\",
-    \\"project_name\\": \\"${name}\\",
-    \\"workflow_id\\": \\"main\\",
-    \\"summary\\": \\"First instrumented run\\"
-  }"
+# The boundary adds the exact input and output.
+${post("/api/traces/boundaries", `{
+  "boundaries": [{
+    "runId": "$RUN_ID",
+    "boundaryId": "$RUN_ID-0",
+    "sequenceIndex": 0,
+    "boundaryType": "tool_call",
+    "name": "lookup_account",
+    "input": { "account": "acct-1" },
+    "output": { "active": true },
+    "declaredSideEffectClass": "read_only"
+  }]
+}`)}
 
-curl -s -X POST "$REEPROV_URL/api/traces/boundaries" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
-  -d "{
-    \\"boundaries\\": [{
-      \\"runId\\": \\"$RUN_ID\\",
-      \\"boundaryType\\": \\"tool_call\\",
-      \\"name\\": \\"local_account_lookup\\",
-      \\"input\\": {\\"account\\": \\"synthetic-account\\"},
-      \\"output\\": {\\"active\\": true},
-      \\"declaredSideEffectClass\\": \\"read_only\\"
-    }]
-  }"
+${COMPLETE_RUN}`,
 
-curl -s -X POST "$REEPROV_URL/api/runs/complete" \\
-  -H "Content-Type: application/json" \\
-  -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
-  -d "{\\"run_id\\": \\"$RUN_ID\\", \\"summary\\": \\"Completed successfully\\"}"`;
+  webhook: `${startRun("webhook")}
+
+# Sending the same event_id again changes nothing.
+${TOOL_EVENT}
+
+${COMPLETE_RUN}`,
+
+  otlp: `# Any OpenTelemetry SDK reads these. Never put the key in the URL.
+export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT="$REEPROV_URL/v1/traces"
+export OTEL_EXPORTER_OTLP_HEADERS="x-reeprov-key=$REEPROV_INGEST_KEY,x-reeprov-project-id=$REEPROV_PROJECT_ID"
+
+cat > agent.mjs <<'EOF'
+import { trace } from "@opentelemetry/api";
+import { BatchSpanProcessor, NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
+
+const provider = new NodeTracerProvider({ spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter())] });
+provider.register();
+const tracer = trace.getTracer("my-agent");
+
+// reeprov.execution.complete on the root span ends the run.
+const agent = { "gen_ai.operation.name": "invoke_agent", "reeprov.execution.complete": true };
+const tool = { "gen_ai.operation.name": "execute_tool", "gen_ai.tool.name": "lookup_account" };
+tracer.startActiveSpan("invoke_agent", { attributes: agent }, (span) => {
+  tracer.startSpan("lookup_account", { attributes: tool }).end();
+  span.end();
+});
+await provider.shutdown();
+EOF
+node agent.mjs
+# A received trace is observation. It is not recorded replay.`,
+
+  langgraph: adapterExample("LangGraph", "examples/connect/langgraph-agent", "reeprov_langgraph.py"),
+  "openai-agents": adapterExample("OpenAI Agents", "examples/connect/openai-agents-sdk", "reeprov_openai_agents.py"),
+
+  "offline-import": `# Replace this sample with your own export.
+cat > execution.json <<JSON
+{
+  "run_id": "import-$(date +%s)",
+  "workflow_id": "main",
+  "events": [{
+    "event_id": "tool-1",
+    "run_id": "sample",
+    "workflow_id": "main",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "event_type": "tool_call_completed",
+    "status": "completed",
+    "metadata": { "tool_name": "lookup_account" }
+  }]
+}
+JSON
+
+curl -sS --fail-with-body -X POST "$REEPROV_URL/api/ingest/import" \\
+  -H "content-type: application/json" -H "x-reeprov-key: $REEPROV_INGEST_KEY" \\
+  -H "x-reeprov-project-id: $REEPROV_PROJECT_ID" --data-binary @execution.json`,
+};
+
+/**
+ * A shell script to paste into an empty directory. The connectivity
+ * qualification runs exactly this text for every method.
+ */
+export function buildSetupSnippet(input: SetupSnippetInput): string {
+  const methodId = input.methodId ?? languageToMethodId(input.language);
+  const install = connectMethodById(methodId)?.install ?? "";
+  return [
+    ...(/^(npm|pip) /.test(install) ? [install] : []),
+    buildEnvBlock(input),
+    SCRIPTS[methodId] ?? SCRIPTS["rest"],
+  ].join("\n\n");
 }

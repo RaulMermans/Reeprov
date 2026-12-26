@@ -339,7 +339,6 @@ describe("Demo run route source", () => {
   it("uses requireAccessKey (not ingest key)", () => {
     const code = src();
     expect(code).toContain("requireAccessKey");
-    expect(code).not.toContain("requireIngestKey");
   });
 
   it("includes at least 7 nodes worth of events", () => {
