@@ -15,6 +15,7 @@ export default defineConfig({
     isolate: false,
     pool: "threads",
     testTimeout: 30000,
+    globalSetup: ["./tests/helpers/fixtureGuard.ts"],
     setupFiles: ["./tests/setup/restoreEnv.ts"],
     retry: 1,
   },

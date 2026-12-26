@@ -158,11 +158,23 @@ export interface BoundaryCaptureInput {
   name: string;
   stepId?: string;
   nodeId?: string;
+  startedAt?: string;
+  completedAt?: string;
   durationMs?: number;
+  /** Send null for a call without arguments. Without an input the boundary cannot be replayed. */
   input?: unknown;
+  /** Send null for a call that returned nothing. */
   output?: unknown;
-  error?: { message: string; stack?: string };
+  inputSummary?: string;
+  outputSummary?: string;
+  /** What the agent received when the call failed. `stack` is accepted and not stored. */
+  error?: { message: string; code?: string; details?: unknown; stack?: string };
+  /** `interrupted`: the call broke off, and an outside effect may or may not have happened. */
+  status?: "completed" | "failed" | "pending" | "interrupted" | "skipped";
   declaredSideEffectClass?: PermissionClass;
+  isIdempotent?: boolean;
+  idempotencyKey?: string;
+  traceCorrelationId?: string;
   metadata?: Record<string, unknown>;
 }
 

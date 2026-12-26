@@ -1,13 +1,15 @@
 /**
  * Canonical Boundary Resolver for Deterministic Offline Replay.
  *
- * Promotes BoundaryReplayHarness into an authoritative replay resolver:
+ * The only component that answers a call from recorded evidence:
  * - Strict cursor ordering without fuzzy substring ambiguity.
  * - Exact dependency identity matching (provider:model, tool:name, retrieval:service).
  * - Cryptographic input hash verification.
  * - Side-effect safety: substituted recorded output is permitted, but live external
  *   execution is strictly forbidden.
  * - Content-addressed payload retrieval with hash verification.
+ * - A recorded failure is evidence too: it comes back as `failure`, and the
+ *   driver must raise it in the host as the same error (`outputOrThrow`).
  */
 
 import type { ExecutionBoundary, BoundaryType } from "../contracts/replay";
@@ -15,7 +17,8 @@ import type { RunArtifact } from "../contracts/runArtifact";
 import { hashPayload } from "../capture/hashing";
 import { sanitizePayload } from "../capture/redaction";
 import { getContentStore } from "../capture/contentStore";
-import { type ReplayDivergence, type DivergenceType } from "./contracts";
+import { HostCallError } from "../../../packages/client-typescript/src/host";
+import type { DivergenceType } from "./contracts";
 
 export class BoundaryResolutionError extends Error {
   constructor(
@@ -42,6 +45,33 @@ export interface ResolveBoundaryResponse {
   sideEffectSubstituted: boolean;
   liveSideEffectBlocked: boolean;
   inputVerification: "FULL" | "PARTIAL";
+  /** PARTIAL when a sensitive value was removed, so the host does not get exactly what it got live. */
+  outputVerification: "FULL" | "PARTIAL";
+  /** Set when the recorded call failed: this is what the host must receive instead of `output`. */
+  failure?: RecordedFailure;
+}
+
+export interface RecordedFailure {
+  message: string;
+  code?: string;
+}
+
+/** The failure that the agent received, or undefined when it received an output. */
+export function recordedFailure(boundary: ExecutionBoundary): RecordedFailure | undefined {
+  if (!boundary.error || boundary.output?.content !== undefined || boundary.output?.content_ref) return undefined;
+  return { message: boundary.error.message, code: boundary.error.code };
+}
+
+/** What a sensitive-value scrub removed from the response: such a response is not what the agent received. */
+export function responseWasRedacted(boundary: ExecutionBoundary): boolean {
+  const failure = recordedFailure(boundary);
+  if (failure) return failure.message.includes("[REDACTED");
+  return boundary.output !== undefined && boundary.output.redaction_status !== "none";
+}
+
+export function outputOrThrow(response: ResolveBoundaryResponse): unknown {
+  if (response.failure) throw new HostCallError(response.failure.message, response.failure.code);
+  return response.output;
 }
 
 function isEquivalentType(expected: BoundaryType, actual: BoundaryType): boolean {
@@ -108,15 +138,24 @@ export class BoundaryResolver {
     const recorded = this.boundaries[this.cursor];
 
     // 1. Boundary Type Check
+    // Where the requested call is recorded later, if anywhere. Tells a skipped or
+    // reordered call from a new one; it does not change the classification.
+    const recordedLaterAt = () => {
+      const later = this.boundaries.findIndex((b, i) => i > this.cursor && isEquivalentType(request.expectedType, b.boundary_type) && this.matchesIdentity(request, b));
+      return later === -1 ? {} : { requestedCallRecordedAt: later };
+    };
     if (!isEquivalentType(request.expectedType, recorded.boundary_type)) {
       throw new BoundaryResolutionError(
         "BOUNDARY_TYPE_MISMATCH",
-        `Boundary type mismatch at cursor ${this.cursor}. Expected '${request.expectedType}', found recorded '${recorded.boundary_type}'.`,
+        `Boundary type mismatch at cursor ${this.cursor}. The host made a '${request.expectedType}' ('${request.name}'), the recording has a '${recorded.boundary_type}' ('${recorded.name}').`,
         {
           cursor: this.cursor,
           expectedType: request.expectedType,
           actualType: recorded.boundary_type,
+          requested: request.name,
+          recorded: recorded.name,
           boundaryId: recorded.boundary_id,
+          ...recordedLaterAt(),
         }
       );
     }
@@ -126,12 +165,13 @@ export class BoundaryResolver {
     if (!identityMatches) {
       throw new BoundaryResolutionError(
         "BOUNDARY_IDENTITY_MISMATCH",
-        `Boundary identity mismatch at cursor ${this.cursor}. Expected '${request.name}', found recorded '${recorded.name}'.`,
+        `Boundary identity mismatch at cursor ${this.cursor}. The host called '${request.name}', the recording has '${recorded.name}'.`,
         {
           cursor: this.cursor,
           expected: { name: request.name, identity: request.dependencyIdentity },
           actual: { name: recorded.name, identity: recorded.dependency_identity },
           boundaryId: recorded.boundary_id,
+          ...recordedLaterAt(),
         }
       );
     }
@@ -193,6 +233,30 @@ export class BoundaryResolver {
     }
 
     // 5. Output Payload Availability & Retrieval
+    const outputWasRedacted = responseWasRedacted(recorded);
+    if (outputWasRedacted && this.strict && this.requireExactInputVerification) {
+      throw new BoundaryResolutionError(
+        "OUTPUT_UNVERIFIABLE",
+        `A sensitive value was removed from the recorded response of '${recorded.name}', so it is not what the agent received. Use partial verification or recapture without sensitive output.`,
+        { boundaryId: recorded.boundary_id },
+      );
+    }
+    const accept = (): Omit<ResolveBoundaryResponse, "output"> => {
+      this.cursor++;
+      if (inputWasRedacted || outputWasRedacted) this.partiallyVerifiedCount++;
+      this.substitutedCount++;
+      this.forkSubstitutedCount++;
+      return {
+        boundary: recorded,
+        sideEffectSubstituted,
+        liveSideEffectBlocked,
+        inputVerification: inputWasRedacted ? "PARTIAL" : "FULL",
+        outputVerification: outputWasRedacted ? "PARTIAL" : "FULL",
+      };
+    };
+    const failure = recorded.replayability === "NON_REPLAYABLE" ? undefined : recordedFailure(recorded);
+    if (failure) return { ...accept(), output: undefined, failure };
+
     if (
       recorded.captured_content_availability === "NOT_CAPTURED" ||
       recorded.captured_content_availability === "UNAVAILABLE" ||
@@ -240,18 +304,7 @@ export class BoundaryResolver {
       });
     }
 
-    this.cursor++;
-    if (inputWasRedacted) this.partiallyVerifiedCount++;
-    this.substitutedCount++;
-    this.forkSubstitutedCount++;
-
-    return {
-      output: outputContent,
-      boundary: recorded,
-      sideEffectSubstituted,
-      liveSideEffectBlocked,
-      inputVerification: inputWasRedacted ? "PARTIAL" : "FULL",
-    };
+    return { ...accept(), output: outputContent };
   }
 
   private matchesIdentity(request: ResolveBoundaryRequest, recorded: ExecutionBoundary): boolean {
@@ -280,7 +333,7 @@ export class BoundaryResolver {
     if (normReq.endsWith(`/${normRec}`) || normReq.endsWith(`:${normRec}`)) {
       return true;
     }
-    if (normRec.endsWith(`/${normReq}`) || normRec.endsWith(`:${normRec}`)) {
+    if (normRec.endsWith(`/${normReq}`) || normRec.endsWith(`:${normReq}`)) {
       return true;
     }
 

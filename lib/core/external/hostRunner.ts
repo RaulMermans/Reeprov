@@ -29,6 +29,7 @@ import type { ExecutionBoundary } from "../contracts/replay";
 import type { ExecutionStep, StateSnapshot } from "../contracts/execution";
 import type { ToolInvocation } from "../contracts/tools";
 import {
+  type DivergenceType,
   type ReplayResult,
   type ReplayDivergence,
   type ReplayEvent,
@@ -37,16 +38,21 @@ import {
 } from "../replay/contracts";
 import { buildReplayPlan } from "../replay/planner";
 import { StateRestorer } from "../replay/stateRestorer";
-import { BoundaryResolver, BoundaryResolutionError } from "../replay/resolver";
+import { BoundaryResolver, BoundaryResolutionError, outputOrThrow, type RecordedFailure } from "../replay/resolver";
 import { DivergenceDetector } from "../replay/divergenceDetector";
 import { NetworkKillSwitch, NetworkAccessDeniedError } from "../replay/networkGuard";
-import { MutationApplier } from "../fork/mutationApplier";
+import { MutationApplicationError, MutationApplier } from "../fork/mutationApplier";
 import { assessCheckpoint, type CheckpointAssessment } from "../fork/restorability";
 import { hashPayload } from "../capture/hashing";
 import { normalizeBoundary } from "../capture/normalizeBoundary";
 import { sanitizeCanonicalRecord, sanitizePayload } from "../capture/redaction";
 import { capturePolicyForRun } from "../capture/runPolicy";
+import { HOST_RUNNER_CAPABILITIES, HOST_RUNNER_ID } from "./capabilities";
+import type { ForkCallDisposition, ResumeProof } from "./uploadValidation";
 import {
+  HOST_CONTRACT_VERSION,
+  HostCallError,
+  isStreamRecord,
   modelBoundaryIdentity,
   toolBoundaryIdentity,
   type HostDependencies,
@@ -55,18 +61,61 @@ import {
   type ReeprovHostAdapter,
 } from "../../../packages/client-typescript/src/host";
 
-export const HOST_RUNNER_ID = "reeprov-host-runner@1.0.0";
 
 const ISOLATION_LIMITATION =
   "Network and subprocess interception is application-level; it is not OS or container isolation. Untrusted host code needs separate process isolation for a zero-egress guarantee.";
 
-type AnyHost = ReeprovHostAdapter<unknown, Record<string, unknown>, unknown>;
+const FINISHED = new Set(["completed", "failed", "degraded"]);
+
+/** Evidence that is missing or was removed is a refusal, not a difference in behaviour. */
+const STATUS_OF: Partial<Record<DivergenceType, ReplayResult["status"]>> = {
+  INPUT_UNVERIFIABLE: "UNSUPPORTED",
+  OUTPUT_UNVERIFIABLE: "UNSUPPORTED",
+  MISSING_PAYLOAD: "UNSUPPORTED",
+  RECORDING_INCOMPLETE: "UNSUPPORTED",
+  SIDE_EFFECT_ATTEMPT_BLOCKED: "BLOCKED",
+};
+
+export type AnyHost = ReeprovHostAdapter<unknown, Record<string, unknown>, unknown>;
 
 export class HostRunnerError extends Error {
   constructor(public readonly code: string, message: string) {
     super(`${code}: ${message}`);
     this.name = "HostRunnerError";
   }
+}
+
+// ── Host contract ────────────────────────────────────────────────────────────
+
+/** Reasons why an object is not a host adapter that this runner can execute. */
+export function hostContractErrors(adapter: unknown): string[] {
+  const host = (adapter ?? {}) as Partial<AnyHost>;
+  const errors: string[] = [];
+  const version = host.contractVersion ?? "1.0";
+  if (typeof version !== "string" || version.split(".")[0] !== HOST_CONTRACT_VERSION.split(".")[0]) {
+    errors.push(`UNSUPPORTED_HOST_CONTRACT: the adapter needs host contract ${String(version)}, this runner provides ${HOST_CONTRACT_VERSION}.`);
+  }
+  if (!host.identity?.adapter_id || !host.identity.adapter_version) errors.push("INVALID_HOST_ADAPTER: identity needs adapter_id and adapter_version.");
+  if (!Array.isArray(host.steps) || host.steps.length === 0) errors.push("INVALID_HOST_ADAPTER: steps must list the host step ids in order.");
+  for (const method of ["initialState", "supportsResume", "run"] as const) {
+    if (typeof host[method] !== "function") errors.push(`INVALID_HOST_ADAPTER: ${method}() is missing.`);
+  }
+  return errors;
+}
+
+/** Discovers what one adapter supports, without running it. */
+export function describeHostAdapter(adapter: AnyHost) {
+  const errors = hostContractErrors(adapter);
+  return {
+    ...HOST_RUNNER_CAPABILITIES,
+    adapter: adapter?.identity,
+    adapter_contract_version: adapter?.contractVersion ?? "1.0",
+    compatible: errors.length === 0,
+    errors,
+    steps: errors.length > 0 ? [] : adapter.steps.map((id, index) => ({
+      index, id, resumable: adapter.supportsResume({ resume_step_index: index, resume_step_id: id }),
+    })),
+  };
 }
 
 // ── Shared preflight ─────────────────────────────────────────────────────────
@@ -85,6 +134,8 @@ function findCheckpoint(source: RunArtifact, checkpointId?: string): CheckpointR
 }
 
 function preflight(source: RunArtifact, adapter: AnyHost, checkpointId?: string): Preflight | { unsupported: string[] } {
+  const contractErrors = hostContractErrors(adapter);
+  if (contractErrors.length > 0) return { unsupported: contractErrors };
   const checkpoint = findCheckpoint(source, checkpointId);
   if (!checkpoint) {
     const observed = (source.checkpoint_observations ?? []).some((o) => o.checkpoint_id === checkpointId);
@@ -160,7 +211,7 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
       mode: "STRICT_OFFLINE",
       started_at: startedAt,
       completed_at: new Date().toISOString(),
-      steps_expected: adapter.steps.length,
+      steps_expected: adapter.steps?.length ?? 0,
       steps_executed: 0,
       boundaries_expected: source.boundaries.length,
       boundaries_substituted: 0,
@@ -186,16 +237,14 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
   // 1-2. Load evidence, validate integrity and replayability.
   const plan = await buildReplayPlan(source, { mode: "STRICT_OFFLINE", replayId });
   emit("replay.plan.created", { verdict: plan.replayability_verdict });
-  if (plan.replayability_verdict !== "REPLAYABLE") {
-    for (const reason of [...plan.unsupported_features, ...plan.missing_evidence]) {
-      detector.recordDivergence({ type: "UNSUPPORTED_BOUNDARY", message: reason, severity: "critical" });
-    }
+  // Redacted evidence does not stop here: the resolver refuses it in EXACT mode, at the call it concerns.
+  if (plan.unsupported_features.length > 0 || plan.missing_evidence.length > 0) {
+    // A refusal, not a divergence: the host never ran. The reasons are in `limitations`.
     emit("replay.fail", { reason: "evidence not replayable" });
     return base("UNSUPPORTED", { limitations: [ISOLATION_LIMITATION, ...plan.unsupported_features, ...plan.missing_evidence] });
   }
   const pre = preflight(source, adapter, options.checkpointId);
   if ("unsupported" in pre) {
-    for (const reason of pre.unsupported) detector.recordDivergence({ type: "UNSUPPORTED_BOUNDARY", message: reason });
     emit("replay.fail", { reasons: pre.unsupported });
     return base("UNSUPPORTED", { limitations: [ISOLATION_LIMITATION, ...pre.unsupported] });
   }
@@ -212,24 +261,86 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
     startCursor: pre.checkpoint.boundary_cursor ?? 0,
   });
   const matches: NonNullable<ReplayResult["boundary_matches"]> = [];
+  let currentStep: number | undefined;
+  /**
+   * The first divergence is final. A host may catch the error and carry on, so
+   * it is recorded here, when it happens, and every later call fails with it.
+   */
+  let diverged: BoundaryResolutionError | undefined;
+  const diverge = (err: BoundaryResolutionError, sequence = resolver.getCursor()): never => {
+    if (!diverged) {
+      diverged = err;
+      detector.recordDivergence({
+        type: err.divergenceType, message: err.message, actual: err.details,
+        stepIndex: currentStep, boundarySequence: sequence,
+      });
+      emit("replay.divergence", { divergenceType: err.divergenceType, message: err.message });
+    }
+    throw diverged;
+  };
   const resolve = async (request: Parameters<BoundaryResolver["resolve"]>[0]) => {
-    const res = await resolver.resolve(request);
+    if (diverged) throw diverged;
+    const res = await resolver.resolve(request).catch((err: unknown) => {
+      if (!(err instanceof BoundaryResolutionError)) throw err;
+      const recordingStopped = err.divergenceType === "EXTRA_BOUNDARY" && !FINISHED.has(source.execution.status);
+      return diverge(recordingStopped
+        ? new BoundaryResolutionError(
+            "RECORDING_INCOMPLETE",
+            `The recorded run is "${source.execution.status}": it stopped before '${request.name}' was recorded. Everything up to there was reproduced; the rest cannot be replayed.`,
+            err.details,
+          )
+        : err);
+    });
     matches.push({
       sequence_index: res.boundary.sequence_index ?? 0,
       boundary_id: res.boundary.boundary_id,
       name: res.boundary.name,
       boundary_type: res.boundary.boundary_type,
       input_verification: res.inputVerification,
+      output_verification: res.outputVerification,
       side_effect_substituted: res.sideEffectSubstituted,
+      ...(res.failure ? { failure_substituted: true } : {}),
     });
     emit("replay.boundary.substituted", { name: res.boundary.name, verification: res.inputVerification }, res.boundary.boundary_id);
     if (res.sideEffectSubstituted) emit("replay.side_effect_substituted", { name: res.boundary.name }, res.boundary.boundary_id);
-    return res.output;
+    return res;
   };
+  const modelRequest = (req: HostModelRequest) => ({ expectedType: "model_call" as const, ...modelBoundaryIdentity(req), input: req });
   const deps: HostDependencies = {
-    callModel: (req: HostModelRequest) => resolve({ expectedType: "model_call", ...modelBoundaryIdentity(req), input: req }),
-    callTool: (req: HostToolRequest) =>
-      resolve({ expectedType: "tool_call", ...toolBoundaryIdentity(req), input: req.args, sideEffectIntent: "substitute_recorded" }),
+    async callModel(req) {
+      const answer = await resolve(modelRequest(req));
+      if (isStreamRecord(answer.output)) {
+        diverge(new BoundaryResolutionError("BOUNDARY_TYPE_MISMATCH", `The host called ${req.provider}/${req.model} without streaming, the recording has a stream.`), answer.boundary.sequence_index);
+      }
+      const output = outputOrThrow(answer);
+      return output;
+    },
+    callTool: async (req) =>
+      outputOrThrow(await resolve({ expectedType: "tool_call", ...toolBoundaryIdentity(req), input: req.args ?? null, sideEffectIntent: "substitute_recorded" })),
+    async *streamModel(req) {
+      const { output, boundary, failure } = await resolve(modelRequest(req));
+      if (failure) throw new HostCallError(failure.message, failure.code);
+      if (!isStreamRecord(output)) {
+        return diverge(new BoundaryResolutionError("BOUNDARY_TYPE_MISMATCH", `The host streams ${req.provider}/${req.model}, the recording has a single response.`), boundary.sequence_index);
+      }
+      let read = 0;
+      let finished = false;
+      try {
+        for (const chunk of output.chunks) {
+          read++;
+          yield structuredClone(chunk);
+        }
+        finished = true;
+      } finally {
+        if (!finished && (read < output.chunks.length || output.end !== "stopped")) {
+          diverge(new BoundaryResolutionError("ORDER_MISMATCH", `The host stopped reading the stream of '${boundary.name}' after ${read} of ${output.chunks.length} chunks (recorded end: ${output.end}).`), boundary.sequence_index);
+        }
+      }
+      if (output.end === "failed") throw new HostCallError(boundary.error?.message ?? "The recorded stream broke.", boundary.error?.code);
+      if (output.end === "stopped") {
+        diverge(new BoundaryResolutionError("MISSING_PAYLOAD", `The recorded agent stopped reading '${boundary.name}' after ${read} chunks; the host now reads on, and nothing more is recorded.`), boundary.sequence_index);
+      }
+    },
   };
 
   const stateChecks: NonNullable<ReplayResult["state_checks"]> = [];
@@ -242,6 +353,7 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
   let liveBlocked = 0;
   let status: ReplayResult["status"] = "MATCHED";
   let output: unknown;
+  let reproducedFailure: string | undefined;
   const guard = new NetworkKillSwitch();
   try {
     guard.activate();
@@ -250,7 +362,10 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
       fromStepIndex: pre.checkpoint.resume_step_index ?? 0,
       deps,
       hooks: {
-        onStepStart: (stepIndex, stepId) => emit("replay.step.start", { stepIndex, stepId }),
+        onStepStart: (stepIndex, stepId) => {
+          currentStep = stepIndex;
+          emit("replay.step.start", { stepIndex, stepId });
+        },
         onStepComplete: (stepIndex, stepId, stepState) => {
           stepsExecuted++;
           emit("replay.step.complete", { stepIndex, stepId });
@@ -274,7 +389,7 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
       },
     });
     output = result.output;
-    if (resolver.hasRemaining()) {
+    if (!diverged && resolver.hasRemaining()) {
       const next = resolver.peekNext();
       detector.recordDivergence({
         type: "MISSING_BOUNDARY",
@@ -284,29 +399,39 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
       });
     }
   } catch (err) {
-    if (err instanceof BoundaryResolutionError) {
-      detector.recordDivergence({ type: err.divergenceType, message: err.message, actual: err.details, boundarySequence: resolver.getCursor() });
-      emit("replay.divergence", { divergenceType: err.divergenceType, message: err.message });
-      status = err.divergenceType === "INPUT_UNVERIFIABLE" ? "UNSUPPORTED" : err.divergenceType === "SIDE_EFFECT_ATTEMPT_BLOCKED" ? "BLOCKED" : "DIVERGED";
+    if (diverged) {
+      // Recorded when it happened.
     } else if (err instanceof NetworkAccessDeniedError) {
-      detector.recordDivergence({ type: "NETWORK_ATTEMPT_BLOCKED", message: err.message, actual: { target: err.target } });
+      detector.recordDivergence({ type: "NETWORK_ATTEMPT_BLOCKED", message: err.message, actual: { target: err.target }, stepIndex: currentStep });
       emit("replay.network_blocked", { target: err.target });
       status = "BLOCKED";
+    } else if (err instanceof HostCallError && source.execution.status === "failed" && !resolver.hasRemaining()) {
+      // The recorded run ended with this failure, and so did the replay.
+      reproducedFailure = err.message;
     } else {
-      detector.recordDivergence({ type: "OUTPUT_MISMATCH", message: err instanceof Error ? err.message : String(err) });
+      detector.recordDivergence({ type: "OUTPUT_MISMATCH", message: err instanceof Error ? err.message : String(err), stepIndex: currentStep });
       status = "FAILED";
     }
   } finally {
     liveBlocked = guard.getAttemptCount();
     guard.deactivate();
-    if (liveBlocked > 0 && status === "MATCHED") status = "BLOCKED";
-    if (liveBlocked > 0) emit("replay.live_side_effect_blocked", { attempts: liveBlocked });
+    if (liveBlocked > 0) {
+      if (status === "MATCHED") {
+        detector.recordDivergence({ type: "NETWORK_ATTEMPT_BLOCKED", message: `The host caught ${liveBlocked} blocked network or subprocess attempt(s) and carried on.` });
+        status = "BLOCKED";
+      }
+      emit("replay.live_side_effect_blocked", { attempts: liveBlocked });
+    }
+    if (diverged && status !== "BLOCKED") status = STATUS_OF[diverged.divergenceType] ?? "DIVERGED";
   }
 
   // Output verification against the recorded final outcome.
   const recordedOutput = source.evidence?.final_outcome?.payload;
   let outputCheck: NonNullable<ReplayResult["output_check"]>;
-  if (output === undefined) {
+  if (diverged) output = undefined; // Computed after the divergence: not evidence.
+  if (reproducedFailure !== undefined) {
+    outputCheck = { status: "UNVERIFIABLE", reason: `The recorded run failed and has no output. The replay ended with the recorded failure "${reproducedFailure}".` };
+  } else if (output === undefined) {
     outputCheck = { status: "UNVERIFIABLE", reason: "Host produced no output." };
   } else if (recordedOutput === undefined) {
     outputCheck = { status: "UNVERIFIABLE", reason: "The run did not record a final output (or content capture omitted it)." };
@@ -327,9 +452,12 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
   const divergences = detector.getDivergences();
   if (status === "MATCHED" && divergences.length > 0) status = "DIVERGED";
   const partial = matches.filter((m) => m.input_verification === "PARTIAL").length;
+  const partialOutputs = matches.filter((m) => m.output_verification === "PARTIAL").length;
+  const uncertain = source.boundaries.filter((b) => b.status === "interrupted" && b.side_effect_class !== "read_only");
+  const mutated = (options.inputMutations?.length ?? 0) > 0;
   const outputPartial = outputCheck.status !== "MATCHED" || Boolean(outputCheck.reason);
   const verification =
-    status !== "MATCHED" ? "UNVERIFIED" : partial === 0 && !outputPartial ? "VERIFIED" : "PARTIALLY_VERIFIED";
+    status !== "MATCHED" ? "UNVERIFIED" : partial + partialOutputs === 0 && !outputPartial && !mutated ? "VERIFIED" : "PARTIALLY_VERIFIED";
   emit(status === "MATCHED" ? "replay.complete" : "replay.fail", { status, verification });
 
   return base(status, {
@@ -355,6 +483,9 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
     limitations: [
       ISOLATION_LIMITATION,
       ...(partial > 0 ? [`${partial} input(s) matched only after redaction; exact equality is unverified.`] : []),
+      ...(partialOutputs > 0 ? [`${partialOutputs} substituted response(s) had a sensitive value removed; the host did not get exactly what the agent received.`] : []),
+      ...(uncertain.length > 0 ? [`Whether ${uncertain.map((b) => `'${b.name}'`).join(", ")} took effect outside the agent is unknown: the call broke off when it was recorded.`] : []),
+      ...(mutated ? ["The start state was changed on purpose, so this is not a verification of the recorded run."] : []),
       ...(outputCheck.status === "UNVERIFIABLE" ? [`Output not verified: ${outputCheck.reason}`] : []),
     ],
     last_substituted_boundary_id: matches[matches.length - 1]?.boundary_id,
@@ -362,21 +493,6 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
 }
 
 // ── Fork ─────────────────────────────────────────────────────────────────────
-
-export type ForkCallDisposition = "RECORDED_REUSED" | "OVERRIDDEN" | "BLOCKED_SIMULATED" | "CANDIDATE_EXECUTED";
-
-export interface ResumeProof {
-  checkpoint_id: string;
-  checkpoint_cursor: number;
-  resume_step_index: number;
-  resume_step_id?: string;
-  first_executed_step_index: number | null;
-  executed_step_indices: number[];
-  prefix_steps_executed: number;
-  parent_prefix_boundary_ids: string[];
-  restored_state_hash: string;
-  mutated_state_hash: string;
-}
 
 export interface HostForkResult {
   fork_id: string;
@@ -403,6 +519,8 @@ export interface HostForkOptions {
   forkId?: string;
   /** Sandboxed candidate model for divergent model calls; without it a divergent model call fails the fork. */
   candidateModel?: (request: HostModelRequest) => Promise<unknown>;
+  /** The same for divergent streamed model calls. */
+  candidateStream?: (request: HostModelRequest) => AsyncIterable<unknown>;
 }
 
 const FORK_MUTATION_TYPES = new Set(["state_patch", "tool_result_override"]);
@@ -437,7 +555,13 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
   const pre = preflight(source, adapter, options.checkpointId);
   if ("unsupported" in pre) return result("UNSUPPORTED", { errors: pre.unsupported });
 
-  const applied = new MutationApplier().apply(pre.restoredState, options.mutations);
+  let applied: ReturnType<MutationApplier["apply"]>;
+  try {
+    applied = new MutationApplier().apply(pre.restoredState, options.mutations);
+  } catch (err) {
+    if (!(err instanceof MutationApplicationError)) throw err;
+    return result("FAILED", { errors: [err.message] });
+  }
   const rejected = applied.appliedRecords.filter((r) => r.status !== "APPLIED");
   if (rejected.length > 0) {
     return result("FAILED", { errors: rejected.map((r) => `MUTATION_${r.status}: ${r.mutation_id} ${r.error ?? ""}`.trim()) });
@@ -465,6 +589,7 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
     output: unknown,
     disposition: ForkCallDisposition,
     sideEffect: string,
+    failure?: RecordedFailure,
   ) => {
     const seq = childBoundaries.length;
     const boundary = await normalizeBoundary(
@@ -477,7 +602,8 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
         stepId: currentStep ? `${forkId}::step::${currentStep.index}` : undefined,
         input,
         output,
-        status: disposition === "BLOCKED_SIMULATED" ? "skipped" : "completed",
+        error: failure,
+        status: disposition === "BLOCKED_SIMULATED" ? "skipped" : failure ? "failed" : "completed",
         declaredSideEffectClass: sideEffect as never,
         metadata: { fork_disposition: disposition },
       },
@@ -491,7 +617,7 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
         tool_name: identity.name,
         permission_class: sideEffect as ToolInvocation["permission_class"],
         replayability: "UNKNOWN",
-        status: disposition === "BLOCKED_SIMULATED" ? "blocked" : "completed",
+        status: disposition === "BLOCKED_SIMULATED" ? "blocked" : failure ? "failed" : "completed",
         started_at: boundary.started_at,
         completed_at: boundary.started_at,
         metadata: { fork_disposition: disposition },
@@ -513,49 +639,82 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
     }
   };
 
+  /** A host may catch this error and carry on; the fork has failed all the same. */
+  let unanswerable: HostRunnerError | undefined;
+  const refuse = (message: string): never => {
+    throw (unanswerable ??= new HostRunnerError("DIVERGENT_DEPENDENCY", message));
+  };
   const deps: HostDependencies = {
     async callModel(req) {
+      if (unanswerable) throw unanswerable;
       const identity = modelBoundaryIdentity(req);
       const recorded = await tryRecorded({ expectedType: "model_call", ...identity, input: req });
       if (recorded.hit) {
-        await record("model_call", identity, req, recorded.res.output, "RECORDED_REUSED", "read_only");
-        return recorded.res.output;
+        await record("model_call", identity, req, recorded.res.output, "RECORDED_REUSED", "read_only", recorded.res.failure);
+        return outputOrThrow(recorded.res);
       }
       if (!options.candidateModel) {
-        throw new HostRunnerError(
-          "DIVERGENT_DEPENDENCY",
-          `model call ${identity.name} diverged from the recording after the mutation and no sandboxed candidate model was configured.`,
-        );
+        return refuse(`model call ${identity.name} diverged from the recording after the mutation and no sandboxed candidate model was configured.`);
       }
       const output = await options.candidateModel(req);
       await record("model_call", identity, req, output, "CANDIDATE_EXECUTED", "read_only");
       return output;
     },
+    async *streamModel(req) {
+      if (unanswerable) throw unanswerable;
+      const identity = modelBoundaryIdentity(req);
+      const recorded = await tryRecorded({ expectedType: "model_call", ...identity, input: req });
+      const stream = recorded.hit && isStreamRecord(recorded.res.output) ? recorded.res.output : undefined;
+      if (recorded.hit && !stream) {
+        await record("model_call", identity, req, recorded.res.output, "RECORDED_REUSED", "read_only", recorded.res.failure);
+        if (recorded.res.failure) throw new HostCallError(recorded.res.failure.message, recorded.res.failure.code);
+        return refuse(`the host streams ${identity.name}, the recording has a single response.`);
+      }
+      if (!stream && !options.candidateStream) {
+        return refuse(`streamed model call ${identity.name} diverged from the recording after the mutation and no sandboxed candidate stream was configured.`);
+      }
+      const chunks: unknown[] = [];
+      let end: "ended" | "failed" | "stopped" = "stopped";
+      const failure = recorded.hit && stream?.end === "failed"
+        ? { message: recorded.res.boundary.error?.message ?? "The recorded stream broke.", code: recorded.res.boundary.error?.code }
+        : undefined;
+      try {
+        for await (const chunk of stream?.chunks ?? options.candidateStream!(req)) {
+          chunks.push(chunk);
+          yield structuredClone(chunk);
+        }
+        end = failure ? "failed" : "ended";
+      } finally {
+        await record("model_call", identity, req, { reeprov_stream: 1, chunks, end }, stream ? "RECORDED_REUSED" : "CANDIDATE_EXECUTED", "read_only", end === "failed" ? failure : undefined);
+      }
+      if (failure) throw new HostCallError(failure.message, failure.code);
+      if (stream?.end === "stopped") refuse(`the recorded agent stopped reading ${identity.name} after ${chunks.length} chunks and the fork reads on.`);
+    },
     async callTool(req) {
+      if (unanswerable) throw unanswerable;
       const identity = toolBoundaryIdentity(req);
+      const args = req.args ?? null;
       const sideEffect = req.sideEffect ?? "read_only";
+      const recorded = await tryRecorded({
+        expectedType: "tool_call", ...identity, input: args, sideEffectIntent: "substitute_recorded",
+      });
       if (applied.toolOverrides.has(req.name)) {
+        // The recorded call is consumed first, so that later calls still line up with the recording.
         const output = applied.toolOverrides.get(req.name);
-        await record("tool_call", identity, req.args, output, "OVERRIDDEN", sideEffect);
+        await record("tool_call", identity, args, output, "OVERRIDDEN", sideEffect);
         return output;
       }
-      const recorded = await tryRecorded({
-        expectedType: "tool_call", ...identity, input: req.args, sideEffectIntent: "substitute_recorded",
-      });
       if (recorded.hit) {
-        await record("tool_call", identity, req.args, recorded.res.output, "RECORDED_REUSED", recorded.res.boundary.side_effect_class);
-        return recorded.res.output;
+        await record("tool_call", identity, args, recorded.res.output, "RECORDED_REUSED", recorded.res.boundary.side_effect_class, recorded.res.failure);
+        return outputOrThrow(recorded.res);
       }
       if (sideEffect !== "read_only") {
         blocked++;
         const simulated = { reeprov_simulated: true, executed: false, reason: "SIDE_EFFECT_BLOCKED_IN_FORK" };
-        await record("tool_call", identity, req.args, simulated, "BLOCKED_SIMULATED", sideEffect);
+        await record("tool_call", identity, args, simulated, "BLOCKED_SIMULATED", sideEffect);
         return simulated;
       }
-      throw new HostRunnerError(
-        "DIVERGENT_DEPENDENCY",
-        `read-only tool ${req.name} was called with inputs that have no recording; offline forks never execute live tools.`,
-      );
+      return refuse(`read-only tool ${req.name} was called with inputs that have no recording; offline forks never execute live tools.`);
     },
   };
 
@@ -616,10 +775,15 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
     finalState = run.state;
   } catch (err) {
     status = "FAILED";
-    errors.push(err instanceof Error ? err.message : String(err));
+    if (!unanswerable) errors.push(err instanceof Error ? err.message : String(err));
   } finally {
     const attempts = guard.getAttemptCount();
     guard.deactivate();
+    if (unanswerable) {
+      status = "FAILED";
+      output = undefined;
+      errors.push(unanswerable.message);
+    }
     if (attempts > 0) {
       status = "FAILED";
       errors.push(`NETWORK_ATTEMPT_BLOCKED: ${attempts} live network/subprocess attempt(s) were blocked.`);
@@ -754,65 +918,4 @@ export async function runHostFork(options: HostForkOptions): Promise<HostForkRes
     final_output: safeOutput,
     child_artifact: child,
   });
-}
-
-/** Server-side validation of an uploaded host fork (no host code runs on the server). */
-export function validateUploadedFork(
-  parent: RunArtifact,
-  child: RunArtifact,
-): { ok: true; checkpoint: CheckpointReference } | { ok: false; errors: string[] } {
-  const errors: string[] = [];
-  const checkpointId = child.lineage?.fork_checkpoint_id;
-  const checkpoint = parent.checkpoints.find((c) => c.checkpoint_id === checkpointId);
-  const fork = child.provenance.metadata?.["fork"] as
-    | { adapter?: ResumeAdapterIdentity; resumed?: boolean; status?: string; resume_proof?: ResumeProof }
-    | undefined;
-  if (child.lineage?.parent_run_id !== parent.identity.run_id) errors.push("LINEAGE_MISMATCH: child parent_run_id does not match.");
-  if (child.identity.project_id !== parent.identity.project_id) errors.push("PROJECT_MISMATCH: fork must stay in the parent's project.");
-  if (!checkpoint) errors.push(`CHECKPOINT_NOT_FOUND: '${checkpointId}' is not a checkpoint of the parent.`);
-  if (checkpoint) {
-    const assessment = assessCheckpoint(parent, checkpoint);
-    if (!assessment.state_valid) errors.push(...assessment.reasons);
-    if (!fork?.adapter || fork.adapter.adapter_id !== checkpoint.resume_adapter?.adapter_id || fork.adapter.adapter_version !== checkpoint.resume_adapter?.adapter_version) {
-      errors.push("INCOMPATIBLE_HOST_ADAPTER: fork adapter does not match the checkpoint's resume adapter.");
-    }
-    const proof = fork?.resume_proof;
-    if (!proof) errors.push("RESUME_PROOF_MISSING: child does not carry a resume proof.");
-    else {
-      if (proof.checkpoint_cursor !== (checkpoint.boundary_cursor ?? 0)) errors.push("RESUME_PROOF_INVALID: cursor differs from checkpoint.");
-      if (proof.resume_step_index !== (checkpoint.resume_step_index ?? 0) || proof.first_executed_step_index !== proof.resume_step_index) {
-        errors.push("RESUME_PROOF_INVALID: execution did not start at the checkpoint's resume step.");
-      }
-      if (proof.prefix_steps_executed !== 0) errors.push("RESUME_PROOF_INVALID: prefix steps were re-executed.");
-      if (proof.restored_state_hash !== checkpoint.state_hash) errors.push("RESUME_PROOF_INVALID: restored state hash differs from checkpoint.");
-    }
-  }
-  const prefix = new Set(
-    [...parent.boundaries]
-      .sort((a, b) => (a.sequence_index ?? 0) - (b.sequence_index ?? 0))
-      .slice(0, checkpoint?.boundary_cursor ?? 0)
-      .map((b) => b.boundary_id),
-  );
-  if (child.boundaries.some((b) => prefix.has(b.boundary_id))) errors.push("PREFIX_DUPLICATED: child contains parent prefix boundaries.");
-  if (child.boundaries.some((b) => b.side_effect_class !== "read_only" && b.status === "completed" && (b.metadata?.["fork_disposition"] ?? "") !== "RECORDED_REUSED")) {
-    errors.push("LIVE_SIDE_EFFECT: child reports an executed side effect.");
-  }
-  return errors.length === 0 && checkpoint ? { ok: true, checkpoint } : { ok: false, errors };
-}
-
-/** Rejects results whose verification claim contradicts their own evidence. */
-export function replayClaimErrors(replay: ReplayResult, runId: string): string[] {
-  const errors: string[] = [];
-  if (replay.source_run_id !== runId || replay.replay_of !== runId) errors.push("SOURCE_MISMATCH: replay does not reference this run.");
-  if (!replay.host_execution) errors.push("HOST_EXECUTION_MISSING: replay must state what executed.");
-  if (replay.host_execution?.kind === "HOST_REEXECUTED" && !replay.host_execution.adapter) {
-    errors.push("ADAPTER_MISSING: host re-execution must name its adapter.");
-  }
-  if (replay.verification === "VERIFIED") {
-    if (replay.status !== "MATCHED" || replay.divergences.length > 0) errors.push("INCONSISTENT_CLAIM: VERIFIED requires MATCHED with no divergences.");
-    if ((replay.boundary_matches ?? []).some((m) => m.input_verification !== "FULL")) errors.push("INCONSISTENT_CLAIM: VERIFIED requires full input verification.");
-    if (replay.output_check?.status !== "MATCHED") errors.push("INCONSISTENT_CLAIM: VERIFIED requires a matched output.");
-    if (replay.host_execution?.kind !== "HOST_REEXECUTED") errors.push("INCONSISTENT_CLAIM: only host re-execution can be VERIFIED.");
-  }
-  return errors;
 }

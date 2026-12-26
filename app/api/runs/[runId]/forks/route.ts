@@ -20,7 +20,7 @@ import { capturePolicyForRun } from "@/lib/core/capture/runPolicy";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { canonicalJsonStringify } from "@/lib/core/capture/hashing";
 import { runArtifactSchema } from "@/lib/core/contracts/runArtifact";
-import { validateUploadedFork } from "@/lib/core/external/hostRunner";
+import { validateUploadedFork } from "@/lib/core/external/uploadValidation";
 import { assessCheckpoint, verifiedResumesFrom } from "@/lib/core/fork/restorability";
 import { getChildren } from "@/lib/core/fork/lineage";
 

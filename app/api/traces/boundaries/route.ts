@@ -6,7 +6,8 @@
  * Auth: x-reeprov-key (REEPROV_INGEST_KEY or REEPROV_ACCESS_KEY)
  *
  * Body:
- *   boundaries: RawBoundaryInput[]
+ *   boundaries: records of the boundary contract (lib/core/capture/boundaryContract.ts,
+ *   docs/architecture/boundary-model.md)
  *
  * Response: per-record accounting (see lib/core/capture/ingestBoundaries.ts).
  *   200 all records succeeded · 207 some rejected · 422 all rejected.
@@ -14,10 +15,11 @@
  */
 
 import { readJsonObject } from "@/lib/api/readJson";
-import { withoutNulls } from "@/lib/ingest/withoutNulls";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { requireIngestAuth, getRunStore } from "@/lib/db/getStores";
+import { BoundaryContractError, parseBoundaryRecord } from "@/lib/core/capture/boundaryContract";
+import type { RawBoundaryInput } from "@/lib/core/capture/types";
 import {
   ingestBoundariesForRun,
   ingestHttpStatus,
@@ -36,15 +38,21 @@ export async function POST(request: Request) {
     }
 
     const results: BoundaryIngestResult[] = [];
-    const byRun = new Map<string, Array<{ index: number; raw: Record<string, unknown> }>>();
+    const byRun = new Map<string, Array<{ index: number; raw: RawBoundaryInput }>>();
     rawBoundaries.forEach((item, index) => {
-      const raw = (item && typeof item === "object" ? withoutNulls(item, ["input", "output"]) : {}) as Record<string, unknown>;
-      const runId = raw["runId"] ?? raw["run_id"];
-      if (typeof runId !== "string" || runId.length === 0) {
-        results.push({ index, status: "REJECTED", code: "MISSING_RUN_ID", message: 'Missing required "runId" on boundary.' });
-        return;
+      try {
+        const raw = parseBoundaryRecord(item);
+        if (!raw.runId) throw new BoundaryContractError("MISSING_RUN_ID", 'Missing required "runId" on boundary.');
+        byRun.set(raw.runId, [...(byRun.get(raw.runId) ?? []), { index, raw }]);
+      } catch (error) {
+        if (!(error instanceof BoundaryContractError)) throw error;
+        const { run_id, runId = run_id, boundary_id, boundaryId = boundary_id } = (item ?? {}) as Record<string, unknown>;
+        results.push({
+          index, status: "REJECTED", code: error.code, message: error.detail,
+          run_id: typeof runId === "string" ? runId : undefined,
+          boundary_id: typeof boundaryId === "string" ? boundaryId : undefined,
+        });
       }
-      byRun.set(runId, [...(byRun.get(runId) ?? []), { index, raw }]);
     });
 
     for (const [runId, records] of byRun) {
@@ -53,7 +61,7 @@ export async function POST(request: Request) {
       if (!run || !ownedByScope) {
         for (const { index, raw } of records) {
           results.push({
-            index, run_id: runId, boundary_id: (raw["boundaryId"] ?? raw["boundary_id"]) as string | undefined,
+            index, run_id: runId, boundary_id: raw.boundaryId,
             status: "REJECTED", code: "RUN_NOT_FOUND",
             message: `Run "${runId}" not found or not owned by integration scope.`,
           });

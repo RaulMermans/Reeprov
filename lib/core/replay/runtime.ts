@@ -13,7 +13,9 @@
  * Invariant: Source RunArtifact is NEVER mutated. Replay has its own identity.
  */
 
+import type { ExecutionBoundary } from "../contracts/replay";
 import type { RunArtifact } from "../contracts/runArtifact";
+import { getContentStore } from "../capture/contentStore";
 import { hashPayload } from "../capture/hashing";
 import {
   type ReplayResult,
@@ -25,7 +27,7 @@ import {
 } from "./contracts";
 import { buildReplayPlan } from "./planner";
 import { StateRestorer } from "./stateRestorer";
-import { BoundaryResolver, BoundaryResolutionError } from "./resolver";
+import { BoundaryResolver, BoundaryResolutionError, type ResolveBoundaryResponse } from "./resolver";
 import { DivergenceDetector } from "./divergenceDetector";
 import { NetworkKillSwitch, NetworkAccessDeniedError } from "./networkGuard";
 import { ReferenceReplayHostAdapter, type ReplayHostAdapter } from "./hostAdapter";
@@ -37,6 +39,18 @@ export interface ReplayRuntimeOptions {
   verifyBlobs?: boolean;
   adapter?: ReplayHostAdapter;
   persist?: boolean;
+}
+
+async function recordedInput(boundary: ExecutionBoundary): Promise<unknown> {
+  const { content, content_ref } = boundary.input;
+  if (content !== undefined || !content_ref) return content;
+  const stored = await getContentStore().get(content_ref);
+  return stored === null ? undefined : JSON.parse(stored);
+}
+
+function answeredSteps(source: RunArtifact, cursor: number): number {
+  const answered = new Set(source.boundaries.slice(0, cursor).map((b) => b.boundary_id));
+  return source.trajectory.filter((step) => (step.boundary_ids ?? []).every((id) => answered.has(id))).length;
 }
 
 export class ReplayRuntime {
@@ -127,7 +141,7 @@ export class ReplayRuntime {
       missing: plan.missing_evidence,
     });
 
-    if (mode === "STRICT_OFFLINE" && plan.replayability_verdict !== "REPLAYABLE") {
+    if (mode === "STRICT_OFFLINE" && (plan.missing_evidence.length > 0 || plan.unsupported_features.length > 0)) {
       const completedAt = new Date().toISOString();
       emitEvent("replay.fail", { reason: `Plan marked ${plan.replayability_verdict}` });
 
@@ -186,30 +200,27 @@ export class ReplayRuntime {
     const divergenceDetector = new DivergenceDetector(replayId, sourceRunId);
 
     // 3. Mount Adapter
+    const onBoundarySubstituted = (sub: ResolveBoundaryResponse) => {
+      emitEvent(
+        "replay.boundary.substituted",
+        {
+          boundaryId: sub.boundary.boundary_id,
+          name: sub.boundary.name,
+          type: sub.boundary.boundary_type,
+        },
+        sub.boundary.step_id,
+        sub.boundary.boundary_id
+      );
+      if (sub.sideEffectSubstituted) {
+        emitEvent("replay.side_effect_substituted", {
+          boundaryId: sub.boundary.boundary_id,
+          name: sub.boundary.name,
+        });
+      }
+    };
     const adapter =
       runtimeOptions.adapter ??
-      new ReferenceReplayHostAdapter({
-        resolver,
-        divergenceDetector,
-        onBoundarySubstituted: (sub) => {
-          emitEvent(
-            "replay.boundary.substituted",
-            {
-              boundaryId: sub.boundary.boundary_id,
-              name: sub.boundary.name,
-              type: sub.boundary.boundary_type,
-            },
-            sub.boundary.step_id,
-            sub.boundary.boundary_id
-          );
-          if (sub.sideEffectSubstituted) {
-            emitEvent("replay.side_effect_substituted", {
-              boundaryId: sub.boundary.boundary_id,
-              name: sub.boundary.name,
-            });
-          }
-        },
-      });
+      new ReferenceReplayHostAdapter({ resolver, divergenceDetector, onBoundarySubstituted });
 
     let status: ReplayStatus = "MATCHED";
     let finalOutput: unknown;
@@ -226,41 +237,22 @@ export class ReplayRuntime {
 
       await adapter.initialize(restoredState.state);
 
-      const effectiveExecuteLogic = executeLogic ?? (async (hostAdapter: ReplayHostAdapter) => {
-        const deps = hostAdapter.getDependencies();
-        let lastOutput: unknown = undefined;
-        for (const step of source.trajectory) {
-          await hostAdapter.onStepStart(step.step_index, step.name);
-          const stepBoundaries = source.boundaries.filter((b) => b.step_id === step.step_id);
-          for (const b of stepBoundaries) {
-            if (b.boundary_type === "model_call") {
-              const inputContent = (b.input?.content as Record<string, unknown>) ?? {};
-              lastOutput = await deps.callModel({
-                model: (inputContent["model"] as string) ?? b.dependency_identity?.split(":")[1] ?? "claude-3-5-sonnet",
-                provider: (inputContent["provider"] as string) ?? b.dependency_identity?.split(":")[0] ?? "anthropic",
-                prompt: (inputContent["prompt"] as string) ?? b.input?.summary ?? "",
-                tools: inputContent["tools"] as unknown[],
-              });
-            } else if (b.boundary_type === "tool_call") {
-              lastOutput = await deps.callTool({
-                name: b.name,
-                args: b.input?.content ?? {},
-              });
-            } else if (b.boundary_type === "retrieval_call" || b.boundary_type === "retrieval_service") {
-              const inputContent = (b.input?.content as Record<string, unknown>) ?? {};
-              lastOutput = await deps.callRetrieval({
-                service: b.dependency_identity?.replace(/^retrieval:/, "") ?? b.name.split(":")[0],
-                query: (inputContent["query"] as string) ?? b.input?.summary ?? "",
-              });
-            }
-          }
-          await hostAdapter.onStepComplete(step.step_index, step.name);
+      if (executeLogic) {
+        finalOutput = await executeLogic(adapter);
+        await adapter.finalize(finalOutput);
+      } else {
+        // Self-check: every recorded call, in recorded order, with its own recorded input.
+        for (let next = resolver.peekNext(); next; next = resolver.peekNext()) {
+          const response = await resolver.resolve({
+            expectedType: next.boundary_type,
+            name: next.name,
+            dependencyIdentity: next.dependency_identity,
+            input: await recordedInput(next),
+          });
+          onBoundarySubstituted(response);
+          finalOutput = response.output;
         }
-        return lastOutput;
-      });
-
-      finalOutput = await effectiveExecuteLogic(adapter);
-      await adapter.finalize(finalOutput);
+      }
 
       // Verify that all expected boundaries were consumed
       if (resolver.hasRemaining()) {
@@ -298,7 +290,7 @@ export class ReplayRuntime {
           emitEvent("replay.live_side_effect_blocked", err.details);
           status = "BLOCKED";
         } else {
-          status = err.divergenceType === "INPUT_UNVERIFIABLE" ? "UNSUPPORTED" : "DIVERGED";
+          status = err.divergenceType === "INPUT_UNVERIFIABLE" || err.divergenceType === "OUTPUT_UNVERIFIABLE" ? "UNSUPPORTED" : "DIVERGED";
         }
       } else if (err instanceof NetworkAccessDeniedError) {
         // The guard records this call; finally transfers its count once.
@@ -356,7 +348,8 @@ export class ReplayRuntime {
       started_at: startedAt,
       completed_at: completedAt,
       steps_expected: plan.expected_steps.length,
-      steps_executed: plan.expected_steps.length,
+      // A self-check runs no host step. With host logic, a step counts once all its recorded calls were answered.
+      steps_executed: executeLogic ? answeredSteps(source, resolver.getCursor()) : 0,
       boundaries_expected: plan.expected_boundaries.length,
       boundaries_substituted: resolver.getSubstitutedCount(),
       live_calls_attempted: liveCallsAttempted,

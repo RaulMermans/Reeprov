@@ -5,14 +5,17 @@
  * Deterministically scans the repository for occurrences of AgentPulse/agentpulse
  * and verifies that zero unapproved active product hits remain.
  *
- * Outputs rename-audit.json and exits 0 on success, 1 on failure.
+ * Exits 0 on success, 1 on failure.
+ *   --write        also update the checked-in rename-audit.json
+ *   --root <dir>   audit another directory
  */
 /* global console */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve, relative, join, extname } from "node:path";
 import process from "node:process";
 
-const rootDir = process.cwd();
+const rootFlag = process.argv.indexOf("--root");
+const rootDir = rootFlag === -1 ? process.cwd() : resolve(process.argv[rootFlag + 1] ?? ".");
 
 // Patterns to search for
 const BRAND_TERMS = [
@@ -344,8 +347,9 @@ function runAudit() {
     unapproved_items: unapprovedHits,
   };
 
-  const auditPath = resolve(rootDir, "rename-audit.json");
-  writeFileSync(auditPath, JSON.stringify(summary, null, 2), "utf-8");
+  if (process.argv.includes("--write")) {
+    writeFileSync(resolve(rootDir, "rename-audit.json"), JSON.stringify(summary, null, 2), "utf-8");
+  }
 
   console.log("=================================================");
   console.log(" Reeprov Brand Rename Audit Report");
