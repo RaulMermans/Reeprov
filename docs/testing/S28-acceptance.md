@@ -2,7 +2,7 @@
 
 What was run and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16.
 
-Hosted CI: pending.
+Hosted CI passed on `ae1b80e`, 15 of 15 checks, in [pull request 66](https://github.com/RaulMermans/Reeprov/pull/66): the default gate with an unchanged checkout, data integrity, golden lifecycle and replay qualification on both stores, connectivity on Linux and macOS, three connected agents, SDKs, browser, CLI package and both container images ([run](https://github.com/RaulMermans/Reeprov/actions/runs/51980766545)). Later commits change documentation only.
 
 ## Commands and results
 

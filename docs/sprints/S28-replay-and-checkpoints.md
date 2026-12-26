@@ -1,6 +1,6 @@
 # Sprint 28: universal replay, checkpoints and external execution contracts
 
-**Verdict:** pending hosted CI
+**Verdict:** `SPRINT_28_REPLAY_AND_CHECKPOINT_QUALIFIED`
 
 Started from `b0b31d1`, the qualified head of Sprint 27 ([pull request 65](https://github.com/RaulMermans/Reeprov/pull/65), not merged). Evidence, matrices and results: [acceptance](../testing/S28-acceptance.md). Contract: [replay contracts](../replay/host-contract.md).
 
