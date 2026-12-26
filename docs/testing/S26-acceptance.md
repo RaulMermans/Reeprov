@@ -1,6 +1,6 @@
 # Sprint 26 acceptance
 
-What was run, where, and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16. Hosted results are on the pull request, not here.
+What was run, where, and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16. Hosted CI passed on `18d491b`, in [pull request 63](https://github.com/RaulMermans/Reeprov/pull/63): the default gate, data integrity and golden lifecycle on both stores, three agents, SDKs, browser, and both container images.
 
 ## Commands and results
 
@@ -48,17 +48,17 @@ For Sprint 35 to run on the release candidate. "Now" is the state after this spr
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |
-| Default gate | `npm run ci`, hosted | Local pass |
-| Data integrity | Files and PostgreSQL, hosted | Local pass; hosted job added |
+| Default gate | `npm run ci`, hosted | Hosted pass |
+| Data integrity | Files and PostgreSQL, hosted | Hosted pass |
 | Crash at any write | No acknowledged evidence lost | Not tested (S29) |
 | Two servers, one database | Tested, or documented as unsupported | Not tested (S29) |
-| Golden lifecycle | Both stores, hosted | Local pass; hosted job added |
+| Golden lifecycle | Both stores, hosted | Hosted pass |
 | Connection methods | Each offered method from a clean install | SDKs and REST only (S27) |
 | Replay | Three reference agents | One (S28) |
 | Moody Blues | A pinned release, three verdicts | Fixtures only (S33) |
-| Browser | Chromium, hosted | Local pass |
-| Container | Built from the Dockerfile unchanged, upgraded from 0.2 on an existing volume | Stubbed base image; no upgrade test |
-| Backup and restore | Both stores, on the release candidate | Local pass |
+| Browser | Chromium, hosted | Hosted pass |
+| Container | Built from the Dockerfile unchanged, upgraded from 0.2 on an existing volume | Hosted build and start pass; no upgrade test |
+| Backup and restore | Both stores, on the release candidate | Hosted pass, not on a release candidate |
 | Registry packages | Installed from npm and PyPI | 0.1.0 betas, by hand |
 | Operating systems | Linux and macOS | Linux |
 | Security review | Independent of the author | Not done |

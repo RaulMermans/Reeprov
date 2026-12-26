@@ -600,7 +600,7 @@
     "ci",
     "local"
    ],
-   "limits": "CI builds the demo. See the release matrix for what ran locally."
+   "limits": "CI builds and starts both images. An upgrade on an existing volume was not tested."
   },
   {
    "id": "sdk-registries",
