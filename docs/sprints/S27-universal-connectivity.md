@@ -1,6 +1,6 @@
 # Sprint 27: universal agent connectivity, SDK compatibility and trust boundary
 
-**Verdict:** pending hosted CI
+**Verdict:** `SPRINT_27_UNIVERSAL_CONNECTIVITY_QUALIFIED`
 
 Started from `ef2ba59` on `main`. Evidence, commands and results: [acceptance](../testing/S27-acceptance.md). Current state: [capabilities](../CAPABILITIES.md), [debt](../TECHNICAL_DEBT.md), [roadmap](../ROADMAP.md).
 
