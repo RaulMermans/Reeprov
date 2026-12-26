@@ -65,4 +65,5 @@ __pycache__/
 *.egg-info/
 *.whl
 *.tar.gz
+!tests/fixtures/**/*.tar.gz
 *.tgz

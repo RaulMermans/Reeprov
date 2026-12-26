@@ -7,6 +7,7 @@ import {
   baselineFingerprint, generateRunnerKey, readPrivateKey, resultDigest, signEnvelope, type ResultEnvelope, type SignedEnvelope,
 } from "@/lib/core/attestation/envelope";
 import { registerRunnerKey } from "@/lib/core/attestation/registry";
+import { _resetContentStore } from "@/lib/core/capture/contentStore";
 import { inlinePayloads } from "@/lib/core/capture/payloads";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
@@ -24,6 +25,7 @@ let counter = 0;
 export const unique = (name: string) => `${name}-${Date.now().toString(36)}-${counter++}`;
 
 export async function startBackend(postgres: boolean): Promise<InProcessReeprov> {
+  _resetContentStore(); // Another test file may have left its in-memory store.
   const server = await startInProcessReeprov();
   process.env["REEPROV_ACCESS_KEY"] = OWNER;
   if (postgres) await usePostgres();
