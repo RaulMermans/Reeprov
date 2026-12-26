@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import { runHostFork, runHostReplay } from "@/lib/core/external/hostRunner";
+import { replayClaimErrors } from "@/lib/core/external/uploadValidation";
 import { ReplayRuntime } from "@/lib/core/replay/runtime";
 import { HostCallError, ReeprovClient, createCapturingDependencies, type HostDependencies, type ReeprovHostAdapter } from "@/packages/client-typescript/src/index";
 import { startInProcessReeprov, INGEST_KEY, type InProcessReeprov } from "../s13/inProcessReeprov";
@@ -125,4 +126,16 @@ it("checks a recording without a host, and says that no host step ran", async ()
   expect(result.status).toBe("MATCHED");
   expect(result.host_execution?.kind).toBe("RECORDED_SELF_CHECK");
   expect([result.boundaries_substituted, result.steps_executed]).toEqual([2, 0]);
+});
+
+it("does not match a run that was interrupted after its last call", async () => {
+  const { host, run } = await record(async (deps) => pay(deps));
+  const finished = await runHostReplay({ source: run, adapter: host });
+  expect([finished.status, replayClaimErrors(finished, run)]).toEqual(["MATCHED", []]);
+  const interrupted = structuredClone(run);
+  interrupted.execution.status = "running";
+  const replay = await runHostReplay({ source: interrupted, adapter: host });
+  expect([replay.status, replay.verification, replay.divergences[0]?.divergence_type]).toEqual(["UNSUPPORTED", "UNVERIFIED", "RECORDING_INCOMPLETE"]);
+  expect(replayClaimErrors(replay, interrupted)).toEqual([]);
+  expect(replayClaimErrors(finished, interrupted).join()).toContain("RECORDING_INCOMPLETE");
 });

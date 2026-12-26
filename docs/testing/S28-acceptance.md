@@ -9,8 +9,8 @@ Hosted CI: pending.
 | Check | Command | Local result |
 | --- | --- | --- |
 | Starting commit | `npm run ci` at `b0b31d1` | Pass: 2,292 tests, 23 skipped |
-| Audits, lint, types, build | `npm run ci` | Pass |
-| Whole suite, in three shards, without PostgreSQL | `npx vitest run` | Pass: 2,349 tests, 28 skipped. Fixtures unchanged |
+| Audits, lint, types, build | `npm run ci` | Pass. Lint covers JavaScript only (D28) |
+| Whole suite, in three shards, without PostgreSQL | `npx vitest run` | Pass: 2,350 tests, 28 skipped. Fixtures unchanged |
 | Data integrity and Sprint 28 tests, both stores | `npx vitest run tests/s26 tests/s27 tests/s28 tests/s19/postgres.test.ts lib/core/fork` with PostgreSQL | Pass: 180 tests |
 | Replay qualification, files and PostgreSQL | `npm run test:replay` | Pass, both |
 | Golden lifecycle, files and PostgreSQL | `npm run test:golden` | 14 of 14, both |

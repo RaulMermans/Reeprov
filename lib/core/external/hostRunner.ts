@@ -65,6 +65,7 @@ import {
 const ISOLATION_LIMITATION =
   "Network and subprocess interception is application-level; it is not OS or container isolation. Untrusted host code needs separate process isolation for a zero-egress guarantee.";
 
+/** A run in another status was interrupted: its recording has no end to compare with. */
 const FINISHED = new Set(["completed", "failed", "degraded"]);
 
 /** Evidence that is missing or was removed is a refusal, not a difference in behaviour. */
@@ -397,6 +398,13 @@ export async function runHostReplay(options: HostReplayOptions): Promise<ReplayR
         boundarySequence: resolver.getCursor(),
         expected: { boundary: next?.name, type: next?.boundary_type },
       });
+    } else if (!diverged && !FINISHED.has(source.execution.status)) {
+      detector.recordDivergence({
+        type: "RECORDING_INCOMPLETE",
+        message: `The host finished, but the recorded run did not (status '${source.execution.status}'). Its end cannot be compared.`,
+        boundarySequence: resolver.getCursor(),
+      });
+      status = "UNSUPPORTED";
     }
   } catch (err) {
     if (diverged) {

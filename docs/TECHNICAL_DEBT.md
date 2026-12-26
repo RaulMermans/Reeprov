@@ -26,3 +26,4 @@ What Sprints 26 to 28 found and did not fix. Fixed defects are in the reports of
 | D25 | Dashboard routes answer malformed JSON with 500. Ingest routes answer 400 | Misleading status for API users | No | S34 |
 | D26 | Reading evidence over the API needs the dashboard access key, which can also change and delete data | A headless reader holds more rights than it needs | No: V1 is single-owner | S29 |
 | D27 | `POST /api/runs/{id}/replays` and `/forks` need the same key, so the runner on a developer's machine holds it too | Same as D26, on more machines | No: V1 is single-owner | S29, with signing |
+| D28 | `eslint.config.mjs` ignores every `.ts` and `.tsx` file | A green lint says nothing about TypeScript, only the type check does | No | S34 |

@@ -1,13 +1,13 @@
 {
   "result": "pass",
   "backend": "postgres",
-  "finished_at": "2026-12-26T17:04:15.132Z",
+  "finished_at": "2026-12-26T17:11:58.006Z",
   "node": "v22.24.0",
   "agents": {
     "incident-triage": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "incident-triage-my4o5av4-db6099b7-d1fb-4c6b-968d-086e32dc719e",
+        "run_id": "incident-triage-my4of7q0-a70c27ae-1c6c-4770-befd-e548b6c696f4",
         "boundaries": 5,
         "recorded_failures": 0
       },
@@ -26,7 +26,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_incident-triage-my4o5av4-db6099b7-d1fb-4c6b-968d-086e32dc719e_my4o5ioi",
+        "child_run_id": "fork_incident-triage-my4of7q0-a70c27ae-1c6c-4770-befd-e548b6c696f4_my4ofh4m",
         "dispositions": [
           "page_oncall: BLOCKED_SIMULATED"
         ]
@@ -71,7 +71,7 @@
     "branching-recovery": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "branching-recovery-my4o5av4-b2e37346-386f-494c-97ef-0fe815dc8256",
+        "run_id": "branching-recovery-my4of7q0-7ac9f249-9333-469d-aa09-5385a2656ed2",
         "boundaries": 8,
         "recorded_failures": 3
       },
@@ -90,7 +90,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_branching-recovery-my4o5av4-b2e37346-386f-494c-97ef-0fe815dc8256_my4o5jbs",
+        "child_run_id": "fork_branching-recovery-my4of7q0-7ac9f249-9333-469d-aa09-5385a2656ed2_my4ofgg0",
         "dispositions": [
           "create_backorder: BLOCKED_SIMULATED",
           "scripted/customer-writer-v1: CANDIDATE_EXECUTED",
@@ -137,7 +137,7 @@
     "streaming-interrupted": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "streaming-interrupted-my4o5av4-5c1388c2-0c85-4bb6-a19b-627b8efa5446",
+        "run_id": "streaming-interrupted-my4of7q0-21122266-ceec-4594-9af9-f47d258d5460",
         "boundaries": 5,
         "recorded_failures": 1
       },
@@ -156,7 +156,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_streaming-interrupted-my4o5av4-5c1388c2-0c85-4bb6-a19b-627b8efa5446_my4o5izl",
+        "child_run_id": "fork_streaming-interrupted-my4of7q0-21122266-ceec-4594-9af9-f47d258d5460_my4ofgmp",
         "dispositions": [
           "scripted/reviewer-v1: CANDIDATE_EXECUTED",
           "publish_article: BLOCKED_SIMULATED"
@@ -216,15 +216,15 @@
       "first_reason": "Boundary 'get_incident' (sequence 0) has no recorded output content (HASH_ONLY)."
     },
     {
+      "case": "redacted input",
+      "exact": "INPUT_UNVERIFIABLE",
+      "allow_partial": "PARTIALLY_VERIFIED"
+    },
+    {
       "case": "a process killed inside a stream",
       "replay": "RECORDING_INCOMPLETE",
       "reproduced_calls": 2,
       "recovered_from_checkpoint": "after_draft"
-    },
-    {
-      "case": "redacted input",
-      "exact": "INPUT_UNVERIFIABLE",
-      "allow_partial": "PARTIALLY_VERIFIED"
     },
     {
       "case": "a write without an answer",

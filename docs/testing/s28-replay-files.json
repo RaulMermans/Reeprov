@@ -1,13 +1,13 @@
 {
   "result": "pass",
   "backend": "file",
-  "finished_at": "2026-12-26T17:04:14.804Z",
+  "finished_at": "2026-12-26T17:11:57.468Z",
   "node": "v22.24.0",
   "agents": {
     "incident-triage": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "incident-triage-my4o5aw3-35d392c9-5766-4454-a110-c070a758c46c",
+        "run_id": "incident-triage-my4of7py-ae791d93-09d4-47fc-9d09-a2d79280ae04",
         "boundaries": 5,
         "recorded_failures": 0
       },
@@ -26,7 +26,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_incident-triage-my4o5aw3-35d392c9-5766-4454-a110-c070a758c46c_my4o5ikf",
+        "child_run_id": "fork_incident-triage-my4of7py-ae791d93-09d4-47fc-9d09-a2d79280ae04_my4ofg5o",
         "dispositions": [
           "page_oncall: BLOCKED_SIMULATED"
         ]
@@ -71,7 +71,7 @@
     "branching-recovery": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "branching-recovery-my4o5aw3-b37ebc05-a810-4faf-9d1e-467aac7b17f5",
+        "run_id": "branching-recovery-my4of7py-6f65723e-55fd-4901-820d-70019b18bf4c",
         "boundaries": 8,
         "recorded_failures": 3
       },
@@ -90,7 +90,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_branching-recovery-my4o5aw3-b37ebc05-a810-4faf-9d1e-467aac7b17f5_my4o5j5n",
+        "child_run_id": "fork_branching-recovery-my4of7py-6f65723e-55fd-4901-820d-70019b18bf4c_my4offtf",
         "dispositions": [
           "create_backorder: BLOCKED_SIMULATED",
           "scripted/customer-writer-v1: CANDIDATE_EXECUTED",
@@ -137,7 +137,7 @@
     "streaming-interrupted": {
       "recorded capture": {
         "result": "pass",
-        "run_id": "streaming-interrupted-my4o5aw3-11bce9fb-f18c-411f-bb50-f2a83d8474f0",
+        "run_id": "streaming-interrupted-my4of7py-d3f57db6-c63c-4e62-81aa-589a8eed6470",
         "boundaries": 5,
         "recorded_failures": 1
       },
@@ -156,7 +156,7 @@
       },
       "fork": {
         "result": "pass",
-        "child_run_id": "fork_streaming-interrupted-my4o5aw3-11bce9fb-f18c-411f-bb50-f2a83d8474f0_my4o5ijh",
+        "child_run_id": "fork_streaming-interrupted-my4of7py-d3f57db6-c63c-4e62-81aa-589a8eed6470_my4ofgpy",
         "dispositions": [
           "scripted/reviewer-v1: CANDIDATE_EXECUTED",
           "publish_article: BLOCKED_SIMULATED"

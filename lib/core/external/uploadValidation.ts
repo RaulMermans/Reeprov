@@ -117,6 +117,7 @@ export function replayClaimErrors(replay: ReplayResult, source: RunArtifact): st
 
   if (replay.verification === "VERIFIED" || replay.verification === "PARTIALLY_VERIFIED" || replay.status === "MATCHED") {
     if (replay.status !== "MATCHED" || replay.divergences.length > 0) errors.push("INCONSISTENT_CLAIM: a verified replay is MATCHED and has no divergences.");
+    if (!["completed", "failed", "degraded"].includes(source.execution.status)) errors.push("RECORDING_INCOMPLETE: the recorded run did not finish, so nothing can match its end.");
     if (host?.kind !== "HOST_REEXECUTED") errors.push("INCONSISTENT_CLAIM: only host re-execution can match a run.");
     const checkpoint = source.checkpoints.find((c) => c.checkpoint_id === host?.checkpoint_id);
     if (!checkpoint) errors.push(`CHECKPOINT_NOT_FOUND: '${host?.checkpoint_id ?? ""}' is not a checkpoint of this run.`);

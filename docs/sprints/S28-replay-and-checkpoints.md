@@ -27,6 +27,7 @@ They are synthetic agents of this repository. "Universal" means one generic cont
 | Streams were not part of the host contract | Streamed answers were not reproducible |
 | An agent that caught a divergence could end as matched | The first divergence is now kept |
 | A network attempt that the agent hid was not always reported | Now `BLOCKED` |
+| A run whose process died after its last call could match | Now `UNSUPPORTED`, also when uploaded |
 | A redacted response counted as fully verified | Now partial at best |
 | The fork engine had a branch for one fixture's tool name | Removed. A tool override now uses up its recorded call |
 | The self-check reported a divergence for boundaries without a step id, and claimed executed steps | It walks the recorded calls, and reports 0 host steps |
