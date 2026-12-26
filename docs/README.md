@@ -17,6 +17,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 18 experimentation](sprints/S18-experimentation-verification.md)
 - [Sprint 26 V1 foundation](sprints/S26-v1-foundation.md) · [acceptance](testing/S26-acceptance.md)
 - [Sprint 28 replay and checkpoints](sprints/S28-replay-and-checkpoints.md) · [acceptance](testing/S28-acceptance.md)
+- [Sprint 29 evidence integrity](sprints/S29-evidence-integrity.md) · [acceptance](testing/S29-acceptance.md)
 - **[Replay contracts](replay/host-contract.md)** — make an agent replayable, with or without Studio.
 - [Investigation architecture](architecture/investigations.md)
 - [Integrated experimentation](architecture/experimentation.md)
@@ -50,6 +51,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [TypeScript Client SDK (`@reeprov/client`)](../packages/client-typescript/README.md) — Official Node.js/TypeScript SDK.
 - [Python Client SDK (`reeprov-client`)](../packages/client-python/README.md) — Official pure-stdlib Python SDK.
 - [REST Ingest API](../examples/integrations/rest/README.md) — Direct HTTP endpoints for custom runtimes.
+- [Show reliability information in your own application](integrations/external-applications.md) — Read-only access from a backend.
 - [Framework Integration Strategy](integrations/frameworks.md) — Adapter status and community contracts.
 - [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md) · [Moody Blues MCP proxy](integrations/moody-blues-mcp-proxy.md)
 
@@ -72,6 +74,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 
 ## 6. Security
 - [Security Policy](../SECURITY.md) — Supported versions and vulnerability disclosure process.
+- [Evidence trust model](security/evidence-trust-model.md) — What a record, a signature and a verdict prove.
 - [Capture & Secret Redaction](security/capture-and-redaction.md) — Multi-family secret scrubbing rules.
 - [Fork Safety](security/fork-safety.md) — Side-effect tier gates during replay and branching.
 - [Offline Replay Safety](security/offline-replay-safety.md) — Preventing accidental external side effects during replay.
@@ -88,6 +91,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Trace Schema](trace_schema.md) — Canonical trace event schema.
 - [Workflow Specification](workflow_spec.md) — Declarative agent workflow schemas.
 - [Evaluation Plan](evaluation_plan.md) — Evaluation framework design.
+- [Upgrade, backup and recovery](operations/migration-and-recovery.md) — For operators.
 - [Deployment Guide](DEPLOYMENT.md) — Infrastructure deployment options.
 - [Roadmap](ROADMAP.md) — The way to V1.0, and history.
 - [Sprint P2 Multi-Agent Testbed](sprints/P2-universal-multi-agent-testbed.md) — Research laboratory (not SwarmGuard).

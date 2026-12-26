@@ -16,6 +16,10 @@ Private deployments must set `REEPROV_ACCESS_KEY` on the server. The dashboard a
 
 `REEPROV_ACCESS_KEY` is an MVP gate for a private personal dashboard, not a full identity system. In deployed environments, a missing access key means the private tool is not properly configured.
 
+## Scoped Keys and Signed Results
+
+Do not give `REEPROV_ACCESS_KEY` to agents, runners or applications. Agents use an ingest key, applications a read-only key, runners a runner credential and a signing key that never leaves their machine: [access control](architecture/access-control.md). What a signature proves, and what it does not: [evidence trust model](security/evidence-trust-model.md).
+
 ## API Header
 
 Protected API calls must include:

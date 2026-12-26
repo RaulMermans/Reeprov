@@ -41,25 +41,30 @@ One owner decides each fact. Everything else reads it.
 | Stored state | PostgreSQL if `DATABASE_URL` is set, else files | Not mix them |
 | Maturity of a capability | `docs/capabilities.json` | Nothing |
 
-"Verified" rests on what the host runner reports. The server checks that the report fits the recording. It cannot see the developer's machine.
+"Verified" rests on what the host runner reports. The server checks that the report fits the recording and who signed it. It cannot see the developer's machine: [trust model](../security/evidence-trust-model.md).
 
 ## Persistence guarantees
 
 | Guarantee | Files | PostgreSQL |
 | --- | --- | --- |
-| Concurrent writers to one run lose nothing | Yes, across processes on one machine (lock file) | Yes, in one server process; more servers untested |
+| Concurrent writers to one run lose nothing | Yes, across processes on one machine (lock file) | Yes, across servers (advisory locks) |
 | Repeating a record changes nothing | Yes | Yes |
 | Reusing an id for other content is refused | Yes | Yes |
-| Single evidence record is written whole or not at all | Yes, atomic rename | Yes, transaction |
-| A run and its canonical copy are written together | No: two writes; send the request again to complete it | No: the same |
+| One request is stored whole or not at all: run record, canonical record, payloads, checkpoint, used challenge | Yes, through a journal that the next reader or writer finishes | Yes, one transaction |
+| An acknowledged request survives a killed server | Yes, at the [tested points](../testing/S29-acceptance.md#crash-campaign) | Yes, same |
+| Events are canonical evidence at once, also without an end of the run | Yes | Yes |
+| Damaged evidence is an error, never "not found" | Yes, 409 | Yes, 409 |
+| Several servers | No. One store directory belongs to one machine | Yes, two were [tested](../testing/S29-acceptance.md#two-servers) |
 | A failed write is reported as failed | Yes | Yes |
 | Interrupted index write | Rebuilt from the run files | Not applicable |
-| Payloads above 4 KB are stored and deleted with their run | Yes | Yes, in the same transaction |
+| Payloads above 4 KB are stored and deleted with their run | Yes | Yes |
 | Evidence survives losing the server's disk | No | Yes |
 | Backup and restore | Copy the store directory while the server is stopped | `pg_dump` and `psql` |
-| Deleting a project removes its evidence | Yes | Yes, except local copies on other servers (D12) |
+| Deleting a project removes its evidence | Yes | Yes, on every server. Backups and logs are [not reached](../operations/migration-and-recovery.md#deletion) |
 
-Migrations only add: tables, columns, indexes, and the widening of `ap_eval_results.score` to `double precision`. Earlier releases ignore the additions, so going back means running the earlier release. No down-migration is needed or provided.
+Files are not a database. The journal makes one change recoverable for readers that go through Reeprov; a program that opens the files itself can see half of one.
+
+Migrations have versions, run once, and only add. Before an upgrade, back up: [upgrade, backup and recovery](../operations/migration-and-recovery.md).
 
 ## Neighbouring systems
 
@@ -119,8 +124,8 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | Depends on | 16 |
 | Persists | `runs/`, `canonical_runs/`; `ap_runs`, `ap_canonical_runs` and their child tables |
 | Verified by | `lib/core/contracts/__tests__`, `lib/core/capture/__tests__/persistence.test.ts`, `tests/s26/dataIntegrity.test.ts` |
-| Fails when | A canonical file that no longer parses reads as "no canonical run" (debt D5) |
-| Duplicates and inconsistencies | **Two records per run.** Completion writes the terminal status to both. Merging them is debt D1 |
+| Fails when | A damaged canonical record answers 409 `evidence_corrupted` and qualifies for nothing |
+| Duplicates and inconsistencies | **Two records per run.** Every change writes both in one transaction. Merging them is debt D29 |
 | Security boundary | Redacted before storage |
 | Maturity | `persistence-files`, `persistence-postgres` |
 
@@ -185,7 +190,7 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | Verified by | `tests/s13/externalReplayFork.test.ts`, `tests/s28`, `scripts/qualify-replay.mjs`, golden lifecycle |
 | Fails when | State hash, cursor or adapter does not match: refused |
 | Duplicates and inconsistencies | None found |
-| Security boundary | Agent code runs on the developer's machine only. No OS isolation. The server cannot prove that the runner told the truth (D2) |
+| Security boundary | Agent code runs on the developer's machine only. No OS isolation. A signature says which registered runner sent a result, not that it told the truth |
 | Maturity | `replay-host-typescript`, `checkpoint-restoration` |
 
 ### 8. Forking and comparison
@@ -310,10 +315,10 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | Internal contract | Route inventory (`lib/auth/routeInventory.ts`) |
 | Depends on | 16 |
 | Persists | `integrations/`, `ap_integrations`; keys as hashes |
-| Verified by | `lib/auth/__tests__`, `tests/s26/accessBoundary.test.ts`, `tests/s27`, `npm run test:local-trust` |
+| Verified by | `lib/auth/__tests__`, `tests/s26/accessBoundary.test.ts`, `tests/s27`, `tests/s29/scopedAccess.test.ts`, `npm run test:local-trust` |
 | Fails when | No mode or no key on a public address: closed |
 | Duplicates and inconsistencies | None known |
-| Security boundary | An ingest key writes to one project. The access key belongs to one operator and reads all |
+| Security boundary | [Four kinds of keys](access-control.md). Project keys reach one project. The access key belongs to one operator and reaches all |
 | Maturity | `project-scoping`, `access-modes` |
 
 ### 16. Persistence and storage
@@ -323,12 +328,12 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | Code | `lib/storage`, `lib/db` |
 | Owner of the truth | PostgreSQL when `DATABASE_URL` is set, files otherwise |
 | Public contract | None. `ap_*` tables and files may change with a migration |
-| Internal contract | `recordCollection.ts` for ten evidence stores; run, project, integration, report and workflow stores have their own |
+| Internal contract | `withStoreTransaction` for every change; `recordCollection.ts` for the evidence, credential and key stores; run, project, integration, report and workflow stores have their own |
 | Depends on | PostgreSQL or a local disk |
 | Persists | Everything |
-| Verified by | `tests/s26/dataIntegrity.test.ts`, `tests/s19/postgres.test.ts` |
+| Verified by | `tests/s26/dataIntegrity.test.ts`, `tests/s19/postgres.test.ts`, `tests/s29`, `npm run test:crash`, `npm run test:two-servers` |
 | Fails when | Database unreachable: the request fails; it is not reported as missing or saved |
-| Duplicates and inconsistencies | Five stores still have a file and a PostgreSQL implementation each (D3) |
+| Duplicates and inconsistencies | Five stores have a file and a PostgreSQL implementation each, held together by `tests/s29/storeContracts.test.ts`. Child tables of earlier releases are kept and no longer written |
 | Security boundary | File names come from `fileKey`, never from raw ids |
 | Maturity | `persistence-files`, `persistence-postgres` |
 

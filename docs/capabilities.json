@@ -39,7 +39,7 @@
   },
   {
    "not": "Consistent evidence is not authentic evidence.",
-   "because": "Hashes show that a record did not change after it arrived, not that it was true."
+   "because": "Hashes show that a record did not change after it arrived. A signature shows which key signed a result. Neither shows that it is true."
   },
   {
    "not": "An external verdict is not an independent verification.",
@@ -256,28 +256,49 @@
    "evidence": [
     "tests/s26/dataIntegrity.test.ts",
     "tests/s26/ingestionConvergence.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "scripts/qualify-crash.mjs",
+    "tests/s29/recovery.test.ts",
+    "tests/s29/upgrade.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "One machine. A case-insensitive file system was not tested."
+   "limits": "One machine. Killed processes were tested at chosen points, power loss was not."
   },
   {
    "id": "persistence-postgres",
    "area": "Store and observe",
    "name": "PostgreSQL store",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
     "tests/s26/dataIntegrity.test.ts",
     "tests/s26/ingestionConvergence.test.ts",
     "tests/s19/postgres.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "scripts/qualify-crash.mjs",
+    "scripts/qualify-two-servers.mjs",
+    "tests/s29/upgrade.test.ts",
+    "tests/s29/storeContracts.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "PostgreSQL 16, one server process. No managed provider, connection pooler, replica or second server was tested."
+   "limits": "PostgreSQL 16, up to two servers on one database. No managed provider, connection pooler or replica was tested."
+  },
+  {
+   "id": "crash-recovery",
+   "area": "Store and observe",
+   "name": "Crash recovery",
+   "class": "QUALIFIED",
+   "evidence": [
+    "scripts/qualify-crash.mjs",
+    "tests/s29/recovery.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "Killed server processes at the listed points and under load. Not power loss, a full disk or a failed database host."
   },
   {
    "id": "execution-graph",
@@ -339,7 +360,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "Qualified on three synthetic reference agents of this repository, with retries, branches, streams and interruptions. No outside integration yet. The server checks that an uploaded result is consistent with the recording; it cannot prove who produced it."
+   "limits": "Qualified on three synthetic reference agents of this repository, with retries, branches, streams and interruptions. No outside integration yet. The server checks that a result fits the recording and who signed it; it cannot see whether the host ran."
   },
   {
    "id": "replay-host-python",
@@ -439,7 +460,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "The server derives it, partly from what the replay runner reports. Holds for the tested case, not in general."
+   "limits": "The server derives it, partly from what the replay runner reports, and names who signed that. Holds for the tested case, not in general."
   },
   {
    "id": "experiment-batches",
@@ -513,13 +534,16 @@
   {
    "id": "evidence-authenticity",
    "area": "Verify and prevent regression",
-   "name": "Signed evidence",
-   "class": "PLANNED",
+   "name": "Signed runner results",
+   "class": "QUALIFIED",
    "evidence": [
-    "docs/ROADMAP.md"
+    "tests/s29/attribution.test.ts",
+    "scripts/qualify-replay.mjs"
    ],
-   "runs": [],
-   "limits": "Nothing proves who produced a record beyond the ingest key that sent it."
+   "runs": [
+    "ci"
+   ],
+   "limits": "Replay and fork results only. A signature names the registered key, not the truth of the result. Captured records are not signed."
   },
   {
    "id": "drift-and-release-evidence",
@@ -545,12 +569,27 @@
     "tests/s26/ingestionConvergence.test.ts",
     "scripts/qualify-golden-lifecycle.mjs",
     "tests/s27/ingestAuthority.test.ts",
-    "tests/s27/projectDeletion.test.ts"
+    "tests/s27/projectDeletion.test.ts",
+    "tests/s29/scopedAccess.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Scopes writing. The operator's key reads every project."
+   "limits": "Agents, applications and runners each have keys for one project. The owner's key reaches every project."
+  },
+  {
+   "id": "scoped-credentials",
+   "area": "Operate and secure",
+   "name": "Read-only and runner credentials",
+   "class": "QUALIFIED",
+   "evidence": [
+    "tests/s29/scopedAccess.test.ts",
+    "scripts/qualify-replay.mjs"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "One project per key. For a backend: there are no short-lived tokens for browsers."
   },
   {
    "id": "access-modes",

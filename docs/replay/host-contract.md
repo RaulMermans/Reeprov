@@ -100,14 +100,38 @@ Everything goes through HTTP with `x-reeprov-key`, and the CLI. `npm run test:re
 | Compare | `POST /api/runs/compare` |
 | Evaluate | `POST /api/evals/runs` |
 | Gate | `POST /api/regressions/gate` |
+| Read the summary, with who produced what | `GET /api/runs/{id}/reliability` |
 
-These need the dashboard access key, which can also change data. There is no read-only key yet (D26). An ingest key is refused on purpose.
+Reading, replaying and uploading need a runner credential. A read-only key is enough for `GET`; the recorded evidence needs one issued with `--content`. Comparing, evaluating and gating need the owner's access key. An ingest key is refused on purpose. All permissions: [access control](../architecture/access-control.md#permissions).
+
+## Sign results
+
+Once, on the machine that replays:
+
+```bash
+reeprov runner-key create --out runner.pem
+```
+
+```bash
+reeprov runner-key show --key runner.pem | jq -r .public_key > laptop.pub.pem
+```
+
+The private key stays in `runner.pem`, readable by you only. Give the **public** key to the operator, who registers it and issues a runner credential:
+
+```bash
+reeprov runner-key register --project my-agent --name laptop --public-key laptop.pub.pem
+reeprov credentials issue --project my-agent --role runner --label laptop
+```
+
+Then set `REEPROV_RUNNER_CREDENTIAL` and `REEPROV_RUNNER_KEY_FILE`, and use `--upload` as before. To replace a key, register the new one with `--replaces <key id>`. If a key was taken, `reeprov runner-key revoke --reason compromised`, and revoke the credential too.
+
+An own runner asks `POST /api/runs/{id}/result-challenges` for a challenge, signs an [envelope](../../lib/core/attestation/envelope.ts) and sends it as `attestation` next to the result. What is bound, and what a signature does not prove: [trust model](../security/evidence-trust-model.md#signed-results).
 
 ## What the server checks on upload
 
 A replay or fork that contradicts the recording is refused with 422 and the reasons: a call that was never recorded or was left out, another order, another adapter, a checkpoint without valid state, state or output hashes that differ from the stored ones, full verification of redacted evidence, a reused response that the parent does not have, an executed write.
 
-This proves that a result is **consistent** with the recording. It does not prove who produced it, or that a host ran at all: someone who has the recording can construct a consistent result. Results are unsigned until Sprint 29 (D2).
+This proves that a result is **consistent** with the recording. A signature adds **which registered runner** produced it. Neither proves that a host ran or that the result is true: someone with the recording and a key can sign a consistent invention. Results without a signature are shown as unsigned.
 
 ## Python
 

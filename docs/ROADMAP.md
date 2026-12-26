@@ -19,7 +19,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 26 | Architecture consolidation | Done | None |
 | 27 | [Universal agent connectivity qualification](sprints/S27-universal-connectivity.md) | Done | S26 |
 | 28 | [Replay and checkpoint engineering](sprints/S28-replay-and-checkpoints.md) | Done | S27 |
-| 29 | Evidence integrity and verification | Mandatory | S28 |
+| 29 | [Evidence integrity and verification](sprints/S29-evidence-integrity.md) | Done | S28 |
 | 30 | Multi-agent execution intelligence | Optional | S27, S29 |
 | 31 | Advanced failure diagnosis | Optional | S28 |
 | 32 | Continuous reliability engineering | Mandatory | S29 |
@@ -28,17 +28,6 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
 
 Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
-
-## Sprint 29: Evidence integrity and verification
-
-Evidence that is complete, attributable and deletable.
-
-- **Deliverables:** One transaction per run; runner results signed with a registered key; a read-only key and a runner key (D26, D27); recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16, D22.
-- **Not included:** Proof that an agent's own statement is true.
-- **Accepted when:** Killing the server at any write loses no acknowledged evidence; unsigned results are labelled.
-- **Evidence required:** Crash and two-server test results.
-- **Hardware and providers:** PostgreSQL in CI.
-- **Release effect:** Schema migration; restore rehearsal required.
 
 ## Sprint 30: Multi-agent execution intelligence
 
