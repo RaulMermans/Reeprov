@@ -9,6 +9,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 - A sprint ends when its mandatory evidence exists, not when its code does.
 - A capability changes class only in [capabilities.json](capabilities.json), with the test that proves it.
 - Everything mandatory runs on a laptop and in GitHub Actions, without a GPU, a local model or a paid API.
+- No engine depends on a consuming project, and every core capability works without Studio ([principles](architecture/architecture-map.md#permanent-principles)).
 - Publishing, deploying and releasing each need the owner's approval.
 
 ## Overview
@@ -17,7 +18,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | --- | --- | --- | --- |
 | 26 | Architecture consolidation | Done | None |
 | 27 | [Universal agent connectivity qualification](sprints/S27-universal-connectivity.md) | Done | S26 |
-| 28 | Replay and checkpoint engineering | Mandatory | S27 |
+| 28 | [Replay and checkpoint engineering](sprints/S28-replay-and-checkpoints.md) | Done | S27 |
 | 29 | Evidence integrity and verification | Mandatory | S28 |
 | 30 | Multi-agent execution intelligence | Optional | S27, S29 |
 | 31 | Advanced failure diagnosis | Optional | S28 |
@@ -28,22 +29,11 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 
 Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
 
-## Sprint 28: Replay and checkpoint engineering
-
-Replay that holds for more than one agent.
-
-- **Deliverables:** A second and third TypeScript reference agent (branching, retries, streaming); one boundary format for REST clients, so that captured runs are replayable whichever way they arrived; Python host replay, or a decision that V1 has none; D8, D19, D24.
-- **Not included:** OS-level sandbox; process snapshots.
-- **Accepted when:** Each agent replays with matching state, and an injected change is found at the right step.
-- **Evidence required:** Replay reports of all agents; a divergence corpus.
-- **Hardware and providers:** None.
-- **Release effect:** `replay-host-typescript` may become QUALIFIED.
-
 ## Sprint 29: Evidence integrity and verification
 
 Evidence that is complete, attributable and deletable.
 
-- **Deliverables:** One transaction per run; runner results signed with a registered key; recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16, D22.
+- **Deliverables:** One transaction per run; runner results signed with a registered key; a read-only key and a runner key (D26, D27); recovery and deletion tests; two servers on one database, or a documented limit; D1 to D5, D12, D14, D16, D22.
 - **Not included:** Proof that an agent's own statement is true.
 - **Accepted when:** Killing the server at any write loses no acknowledged evidence; unsigned results are labelled.
 - **Evidence required:** Crash and two-server test results.

@@ -1,8 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { screenshotDirectory } from "./screenshots";
 
-const shotDir = join(process.cwd(), "docs/sprints/s19-screenshots");
+const shotDir = screenshotDirectory("s19-screenshots");
 mkdirSync(shotDir, { recursive: true });
 
 const viewports = [

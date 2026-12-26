@@ -51,7 +51,7 @@ No package was published and nothing was deployed. No adapter was added. Python 
 
 ## Proposed Sprint 28
 
-Replay and checkpoint engineering, as in the [roadmap](../ROADMAP.md#sprint-28-replay-and-checkpoint-engineering). This sprint confirmed what limits it:
+Replay and checkpoint engineering, as in the [roadmap](../ROADMAP.md). This sprint confirmed what limits it:
 
 1. Only runs captured through an SDK or REST boundaries can be replayed. OTLP, LangGraph, OpenAI Agents and imports cannot, and should not be made to look as if they could.
 2. Host replay exists for TypeScript and was proven with one agent. Python captures boundaries and checkpoints that nothing can replay yet: decide whether V1 needs it.

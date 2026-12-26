@@ -16,6 +16,8 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 17 persistent investigations](sprints/S17-investigation-workspace.md)
 - [Sprint 18 experimentation](sprints/S18-experimentation-verification.md)
 - [Sprint 26 V1 foundation](sprints/S26-v1-foundation.md) · [acceptance](testing/S26-acceptance.md)
+- [Sprint 28 replay and checkpoints](sprints/S28-replay-and-checkpoints.md) · [acceptance](testing/S28-acceptance.md)
+- **[Replay contracts](replay/host-contract.md)** — make an agent replayable, with or without Studio.
 - [Investigation architecture](architecture/investigations.md)
 - [Integrated experimentation](architecture/experimentation.md)
 - [OpenTelemetry](integrations/opentelemetry.md)

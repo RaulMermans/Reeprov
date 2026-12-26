@@ -1,0 +1,240 @@
+{
+  "result": "pass",
+  "backend": "file",
+  "finished_at": "2026-12-26T17:04:14.804Z",
+  "node": "v22.24.0",
+  "agents": {
+    "incident-triage": {
+      "recorded capture": {
+        "result": "pass",
+        "run_id": "incident-triage-my4o5aw3-35d392c9-5766-4454-a110-c070a758c46c",
+        "boundaries": 5,
+        "recorded_failures": 0
+      },
+      "strict replay": {
+        "result": "pass",
+        "substituted": 5,
+        "host_steps": 7,
+        "state_checks": 1,
+        "output": "MATCHED"
+      },
+      "checkpoint restoration": {
+        "result": "pass",
+        "from": "after_evidence",
+        "substituted": 1,
+        "host_steps": 3
+      },
+      "fork": {
+        "result": "pass",
+        "child_run_id": "fork_incident-triage-my4o5aw3-35d392c9-5766-4454-a110-c070a758c46c_my4o5ikf",
+        "dispositions": [
+          "page_oncall: BLOCKED_SIMULATED"
+        ]
+      },
+      "divergence": {
+        "result": "pass",
+        "first": "BOUNDARY_IDENTITY_MISMATCH",
+        "at_sequence": 4,
+        "recorded_call": "create_ticket",
+        "host_step": 5
+      },
+      "side-effect safety": {
+        "result": "pass",
+        "live_writes_repeated": 0,
+        "blocked_in_fork": 1
+      },
+      "independent evaluation": {
+        "result": "pass",
+        "failing_run": "fails",
+        "forked_fix": "passes"
+      },
+      "regression gate": {
+        "result": "pass",
+        "fixed": "passes",
+        "regressed": "blocked"
+      },
+      "upload validation": {
+        "result": "pass",
+        "refused": [
+          "a call that was never recorded",
+          "a call left out",
+          "another output",
+          "another adapter",
+          "no state checks"
+        ]
+      },
+      "replay after a server crash": {
+        "result": "pass",
+        "stored_replays": 3
+      }
+    },
+    "branching-recovery": {
+      "recorded capture": {
+        "result": "pass",
+        "run_id": "branching-recovery-my4o5aw3-b37ebc05-a810-4faf-9d1e-467aac7b17f5",
+        "boundaries": 8,
+        "recorded_failures": 3
+      },
+      "strict replay": {
+        "result": "pass",
+        "substituted": 8,
+        "host_steps": 7,
+        "state_checks": 1,
+        "output": "MATCHED"
+      },
+      "checkpoint restoration": {
+        "result": "pass",
+        "from": "after_stock",
+        "substituted": 4,
+        "host_steps": 5
+      },
+      "fork": {
+        "result": "pass",
+        "child_run_id": "fork_branching-recovery-my4o5aw3-b37ebc05-a810-4faf-9d1e-467aac7b17f5_my4o5j5n",
+        "dispositions": [
+          "create_backorder: BLOCKED_SIMULATED",
+          "scripted/customer-writer-v1: CANDIDATE_EXECUTED",
+          "send_message: BLOCKED_SIMULATED"
+        ]
+      },
+      "divergence": {
+        "result": "pass",
+        "first": "BOUNDARY_IDENTITY_MISMATCH",
+        "at_sequence": 4,
+        "recorded_call": "reserve_stock",
+        "host_step": 3
+      },
+      "side-effect safety": {
+        "result": "pass",
+        "live_writes_repeated": 0,
+        "blocked_in_fork": 2
+      },
+      "independent evaluation": {
+        "result": "pass",
+        "failing_run": "fails",
+        "forked_fix": "passes"
+      },
+      "regression gate": {
+        "result": "pass",
+        "fixed": "passes",
+        "regressed": "blocked"
+      },
+      "upload validation": {
+        "result": "pass",
+        "refused": [
+          "a call that was never recorded",
+          "a call left out",
+          "another output",
+          "another adapter",
+          "no state checks"
+        ]
+      },
+      "replay after a server crash": {
+        "result": "pass",
+        "stored_replays": 3
+      }
+    },
+    "streaming-interrupted": {
+      "recorded capture": {
+        "result": "pass",
+        "run_id": "streaming-interrupted-my4o5aw3-11bce9fb-f18c-411f-bb50-f2a83d8474f0",
+        "boundaries": 5,
+        "recorded_failures": 1
+      },
+      "strict replay": {
+        "result": "pass",
+        "substituted": 5,
+        "host_steps": 5,
+        "state_checks": 1,
+        "output": "MATCHED"
+      },
+      "checkpoint restoration": {
+        "result": "pass",
+        "from": "after_draft",
+        "substituted": 3,
+        "host_steps": 3
+      },
+      "fork": {
+        "result": "pass",
+        "child_run_id": "fork_streaming-interrupted-my4o5aw3-11bce9fb-f18c-411f-bb50-f2a83d8474f0_my4o5ijh",
+        "dispositions": [
+          "scripted/reviewer-v1: CANDIDATE_EXECUTED",
+          "publish_article: BLOCKED_SIMULATED"
+        ]
+      },
+      "divergence": {
+        "result": "pass",
+        "first": "INPUT_HASH_MISMATCH",
+        "at_sequence": 2,
+        "recorded_call": "scripted/reviewer-v1",
+        "host_step": 2
+      },
+      "side-effect safety": {
+        "result": "pass",
+        "live_writes_repeated": 0,
+        "blocked_in_fork": 1
+      },
+      "independent evaluation": {
+        "result": "pass",
+        "failing_run": "fails",
+        "forked_fix": "passes"
+      },
+      "regression gate": {
+        "result": "pass",
+        "fixed": "passes",
+        "regressed": "blocked"
+      },
+      "upload validation": {
+        "result": "pass",
+        "refused": [
+          "a call that was never recorded",
+          "a call left out",
+          "another output",
+          "another adapter",
+          "no state checks"
+        ]
+      },
+      "replay after a server crash": {
+        "result": "pass",
+        "stored_replays": 3
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": "the minimal adapter",
+      "replay": "VERIFIED"
+    },
+    {
+      "case": "another project's key",
+      "register": 404,
+      "read_with_ingest_key": "refused"
+    },
+    {
+      "case": "structure-only capture",
+      "eligibility": "UNSUPPORTED",
+      "first_reason": "Boundary 'get_incident' (sequence 0) has no recorded output content (HASH_ONLY)."
+    },
+    {
+      "case": "a process killed inside a stream",
+      "replay": "RECORDING_INCOMPLETE",
+      "reproduced_calls": 2,
+      "recovered_from_checkpoint": "after_draft"
+    },
+    {
+      "case": "redacted input",
+      "exact": "INPUT_UNVERIFIABLE",
+      "allow_partial": "PARTIALLY_VERIFIED"
+    },
+    {
+      "case": "a write without an answer",
+      "replay": "VERIFIED",
+      "limitation": "outcome unknown"
+    },
+    {
+      "case": "deleting one project",
+      "deleted": "its run is gone",
+      "other_project": "still replayable"
+    }
+  ]
+}
