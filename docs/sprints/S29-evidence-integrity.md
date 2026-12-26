@@ -1,6 +1,6 @@
 # Sprint 29: evidence integrity, attribution, scoped access and persistence
 
-**Verdict:** `SPRINT_29_PARTIALLY_QUALIFIED` until hosted CI has passed
+**Verdict:** `SPRINT_29_EVIDENCE_INTEGRITY_QUALIFIED`, within the [limits](#limits) below. Hosted CI passed on `a229d02`
 
 Started from `f81b68e` on `main`, whose CI had passed. Evidence and matrices: [acceptance](../testing/S29-acceptance.md).
 

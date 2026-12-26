@@ -2,15 +2,15 @@
 
 What was run and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16. All data is synthetic.
 
-Hosted CI: see the pull request. The result is added here once it has run.
+Hosted CI: all 15 checks passed on `a229d02`, the last commit that changes code ([run](https://github.com/RaulMermans/Reeprov/actions/runs/52025303020)). It repeated the PostgreSQL tests (279 pass, 5 skipped), both crash campaigns and the two-server scenarios, and ran the storage tests on macOS with a file system that ignores case. Earlier commits failed there: test fixtures were ignored by git, one test depended on the order of files, reports of the same millisecond had no fixed order, and [batches were stored event by event](../sprints/S29-evidence-integrity.md#defects-found-and-fixed).
 
 ## Commands and results
 
 | Check | Command | Local result |
 | --- | --- | --- |
-| Whole suite without PostgreSQL | `npx vitest run` | Pass: 2,409 tests, 86 skipped |
-| Sprint 29 tests on files | `npx vitest run tests/s29` | 58 pass |
-| Sprint 29 tests on PostgreSQL | Same, with `REEPROV_TEST_DATABASE_URL` | 58 more pass |
+| Whole suite without PostgreSQL | `npx vitest run` | Pass: 2,410 tests, 87 skipped |
+| Sprint 29 tests on files | `npx vitest run tests/s29` | 59 pass |
+| Sprint 29 tests on PostgreSQL | Same, with `REEPROV_TEST_DATABASE_URL` | 59 more pass |
 | Crash campaign | `npm run test:crash` | 27 cases on files, 23 on PostgreSQL |
 | Two servers | `npm run test:two-servers` | 14 scenarios |
 | Golden lifecycle, both stores | `npm run test:golden` | 14 of 14, both |
