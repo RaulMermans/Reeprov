@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { ROUTE_SECURITY_INVENTORY } from "@/lib/auth/routeInventory";
 
 function findRouteFiles(dir: string): string[] {
   const results: string[] = [];
@@ -39,6 +40,8 @@ const INGEST_ROUTES = new Set([
   "/api/traces/boundaries",
   "/api/runs/complete",
   "/api/runs/fail",
+  "/api/v1/traces",
+  "/api/ingest/import",
 ]);
 
 describe("Route Auth Migration Verification", () => {
@@ -97,6 +100,22 @@ describe("Route Auth Migration Verification", () => {
       `Routes still importing requireAccessKey directly:\n${legacyImports.join("\n")}\n` +
         `All routes must be migrated to lib/auth/accessControl (authorizeRequest).`
     ).toEqual([]);
+  });
+
+  it("verifies dedicated ingest routes have an inventoried ingest authorization guard", () => {
+    for (const pattern of INGEST_ROUTES) {
+      const file = routeFiles.find((candidate) => deriveRoutePattern(candidate, apiRoot) === pattern);
+      expect(file, `Missing dedicated ingest route ${pattern}`).toBeDefined();
+      const content = fs.readFileSync(file!, "utf8");
+      expect(
+        ROUTE_SECURITY_INVENTORY.some((route) =>
+          route.pathPattern === pattern && route.capability === "INGEST" && route.methods.includes("POST")
+        ),
+        pattern,
+      ).toBe(true);
+      expect(content, pattern).toMatch(/import\s*\{[^}]*\brequireIngestAuth\b[^}]*\}\s*from\s*["']@\/lib\/db\/getStores["']/);
+      expect(content, pattern).toMatch(/await\s+requireIngestAuth\(request,/);
+    }
   });
 
   it("verifies all non-public, non-ingest routes import from lib/auth/accessControl", () => {

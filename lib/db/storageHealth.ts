@@ -45,6 +45,7 @@ export const REEPROV_TABLES = [
   "ap_policy_snapshots",
   "ap_policy_drift_reports",
   "ap_release_evidence",
+  "ap_investigations",
 ] as const;
 
 /** Legacy alias during AgentPulse -> Reeprov migration */
