@@ -205,35 +205,45 @@ export function adaptLegacyRunToRunArtifact(input: LegacyRunInput | SavedRun): R
     }
   }
 
-  if (tools.length === 0) {
-    for (const evt of toolEvents) {
-      const toolName =
-        (typeof evt.metadata?.["tool_name"] === "string" && evt.metadata["tool_name"]) ||
-        evt.node_id ||
-        "unknown_tool";
-      const permission =
-        evt.metadata?.["permission_class"] === "write_draft" ||
-        evt.metadata?.["permission_class"] === "external_side_effect" ||
-        evt.metadata?.["permission_class"] === "destructive" ||
-        evt.metadata?.["permission_class"] === "sensitive_data"
-          ? evt.metadata["permission_class"]
-          : "read_only";
-      tools.push({
-        tool_call_id: evt.event_id,
-        step_id: evt.event_id,
-        node_id: evt.node_id,
-        agent_id: resolveExplicitAgentId(evt.agent_id, agentIdFromMetadata(evt.metadata)),
-        tool_name: toolName,
-        permission_class: permission,
-        replayability: "REPLAYABLE_RECORDED",
-        input_summary: evt.input_summary,
-        output_summary: evt.output_summary,
-        status: evt.event_type === "tool_call_failed" || evt.status === "failed" ? "failed" : "completed",
-        started_at: evt.timestamp,
-        duration_ms: evt.duration_ms,
-        metadata: evt.metadata,
-      });
+  // An event adds a tool call unless a stored record already describes it:
+  // the record made from that event, or a separate one for the same tool.
+  const eventIds = new Set(toolEvents.map((evt) => evt.event_id));
+  const recorded = new Set(toolCalls.map((tc) => tc.tool_call_id));
+  const separate = toolCalls.filter((tc) => !eventIds.has(tc.tool_call_id)).map((tc) => [tc.tool_name, tc.node_id]);
+  for (const evt of toolEvents) {
+    if (recorded.has(evt.event_id)) continue;
+    const toolName =
+      (typeof evt.metadata?.["tool_name"] === "string" && evt.metadata["tool_name"]) ||
+      evt.node_id ||
+      "unknown_tool";
+    const claimed = separate.findIndex((names) => names.includes(toolName));
+    if (claimed >= 0) {
+      separate.splice(claimed, 1);
+      continue;
     }
+    const permission =
+      evt.metadata?.["permission_class"] === "write_draft" ||
+      evt.metadata?.["permission_class"] === "external_side_effect" ||
+      evt.metadata?.["permission_class"] === "destructive" ||
+      evt.metadata?.["permission_class"] === "sensitive_data"
+        ? evt.metadata["permission_class"]
+        : "read_only";
+    tools.push({
+      tool_call_id: evt.event_id,
+      step_id: evt.event_id,
+      node_id: evt.node_id,
+      agent_id: resolveExplicitAgentId(evt.agent_id, agentIdFromMetadata(evt.metadata)),
+      tool_name: toolName,
+      permission_class: permission,
+      replayability: "UNKNOWN",
+      input_summary: evt.input_summary,
+      output_summary: evt.output_summary,
+      status: evt.event_type === "tool_call_failed" || evt.status === "failed" ? "failed" : "completed",
+      error: typeof evt.metadata?.["error_message"] === "string" ? evt.metadata["error_message"] : undefined,
+      started_at: evt.timestamp,
+      duration_ms: evt.duration_ms,
+      metadata: evt.metadata,
+    });
   }
 
   // Boundaries: build boundary entries for tools and model calls
@@ -265,13 +275,19 @@ export function adaptLegacyRunToRunArtifact(input: LegacyRunInput | SavedRun): R
   }));
 
   // Models: extract model calls from model_call_completed events
+  // A start counts only while its completion has not arrived.
   const models: ModelInvocation[] = [];
+  const completedStarts = new Set(
+    traceEvents.filter((evt) => evt.event_type === "model_call_completed").map((evt) => evt.parent_event_id)
+  );
   traceEvents.forEach((evt) => {
-    if (evt.event_type === "model_call_completed" || evt.event_type === "model_call_started") {
+    if (
+      evt.event_type === "model_call_completed" ||
+      (evt.event_type === "model_call_started" && !completedStarts.has(evt.event_id))
+    ) {
       const modelName = (evt.metadata?.["model"] as string) || (evt.metadata?.["model_name"] as string) || "unknown_model";
       const provider = (evt.metadata?.["provider"] as string) || (evt.metadata?.["model_provider"] as string) || "unknown_provider";
 
-      // If completing an existing call, or new call:
       models.push({
         invocation_id: `model_${evt.event_id}`,
         step_id: evt.event_id,
@@ -305,7 +321,8 @@ export function adaptLegacyRunToRunArtifact(input: LegacyRunInput | SavedRun): R
               redaction_status: "unverified",
             }
           : undefined,
-        replayability: "REPLAYABLE_RECORDED",
+        // A summary in a trace event is an observation, not a recording.
+        replayability: "UNKNOWN",
         side_effect_class: "read_only",
         idempotency: { is_idempotent: true },
         captured_content_availability: evt.input_summary ? "TRUNCATED" : "NOT_CAPTURED",

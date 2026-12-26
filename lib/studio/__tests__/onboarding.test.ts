@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONNECT_METHODS, FRAMEWORK_COMPATIBILITY, availabilityLabel, methodSelectableForOnboarding } from "../connectMethods";
 import { buildSetupSnippet, DEMO_INGEST_KEY_PLACEHOLDER } from "../setupSnippets";
@@ -18,7 +19,7 @@ describe("setup snippets", () => {
       ingestKey: "ree_live_secret",
     });
     expect(snippet).toContain("from reeprov_client import ReeprovClient");
-    expect(snippet).toContain("pip install ./packages/client-python");
+    expect(snippet).toContain("pip install reeprov-client");
     expect(snippet).toContain("ree_live_secret");
   });
 
@@ -70,11 +71,17 @@ describe("connection lifecycle", () => {
 });
 
 describe("registry truthfulness", () => {
+  it("offers only verified methods, each with evidence that exists", () => {
+    const offered = CONNECT_METHODS.filter(methodSelectableForOnboarding);
+    expect(offered.map((m) => m.id).sort()).toEqual(["langgraph", "offline-import", "openai-agents", "otlp", "python", "rest", "typescript", "webhook"]);
+    for (const method of offered) expect(existsSync(method.verificationReference), method.id).toBe(true);
+  });
+
   it("offers live onboarding for verified OTLP and native adapters", () => {
     expect(methodSelectableForOnboarding(CONNECT_METHODS.find((m) => m.id === "otlp")!)).toBe(true);
     expect(CONNECT_METHODS.find((m) => m.id === "otlp")?.availability).not.toBe("verified_generic_sdk");
     expect(methodSelectableForOnboarding(CONNECT_METHODS.find((m) => m.id === "langgraph")!)).toBe(true);
-    expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "langgraph")?.availability).toBe("experimental");
+    expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "langgraph")?.availability).toBe("verified_native_adapter");
     expect(FRAMEWORK_COMPATIBILITY.find((row) => row.id === "crewai")?.availability).toBe("compatible_unverified");
     expect(availabilityLabel("verified_generic_sdk")).toContain("generic SDK");
   });

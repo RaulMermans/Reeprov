@@ -57,6 +57,7 @@
    "name": "REST capture",
    "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "tests/s15/connectIngest.route.test.ts",
     "tests/s26/ingestionConvergence.test.ts",
     "scripts/qualify-three-agents.mjs"
@@ -75,6 +76,7 @@
    "name": "TypeScript SDK capture",
    "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "packages/client-typescript/tests/client.test.ts",
     "scripts/qualify-three-agents.mjs",
     "scripts/qualify-golden-lifecycle.mjs"
@@ -82,7 +84,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "The version in this repository. npm has 0.1.0-beta.1, which has no restorable checkpoints.",
+   "limits": "npm has 0.1.0-beta.1: capture only. The version in this repository adds acknowledgements, handoffs and registered checkpoints. After a lost answer, 0.1.0 can store one boundary twice.",
    "connect": [
     "typescript"
    ]
@@ -93,6 +95,7 @@
    "name": "Python SDK capture",
    "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "packages/client-python/tests/test_client.py",
     "scripts/qualify-three-agents.mjs",
     "tests/s26/ingestionConvergence.test.ts"
@@ -100,7 +103,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "The version in this repository. PyPI has 0.1.0b1; its events were tested by hand against this server.",
+   "limits": "Python 3.10 to 3.13. PyPI has 0.1.0b1: capture only. The version in this repository adds acknowledgements, handoffs and registered checkpoints. After a lost answer, 0.1.0 can store one boundary twice.",
    "connect": [
     "python"
    ]
@@ -109,14 +112,15 @@
    "id": "capture-webhook",
    "area": "Connect and capture",
    "name": "Webhook capture",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "tests/s16/webhook.ingest.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "The REST contract. No n8n workflow was executed.",
+   "limits": "The REST contract, called by an HTTP client. No n8n workflow was executed.",
    "connect": [
     "webhook"
    ]
@@ -125,18 +129,16 @@
    "id": "capture-otlp",
    "area": "Connect and capture",
    "name": "OTLP/HTTP traces",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "tests/s16/otlp.ingest.test.ts",
-    "tests/s16/otlp.integrity.test.ts",
-    "tests/s19/otlp.official-exporter.test.ts",
-    "tests/s19/framework.http.test.ts"
+    "tests/s16/otlp.integrity.test.ts"
    ],
    "runs": [
-    "ci",
-    "local"
+    "ci"
    ],
-   "limits": "The official Node exporter runs in CI, the Python exporter only locally. Spans are observation, never replay.",
+   "limits": "Traces from the official Node exporter (JSON) and Python exporter (protobuf). No gRPC, metrics or logs. Spans are observation, never replay.",
    "connect": [
     "otlp"
    ]
@@ -154,14 +156,15 @@
    "id": "adapter-langgraph",
    "area": "Connect and capture",
    "name": "LangGraph adapter",
-   "class": "EXPERIMENTAL",
+   "class": "QUALIFIED",
    "evidence": [
-    "tests/s19/framework.http.test.ts"
+    "scripts/qualify-connectivity.mjs",
+    "tests/s16/adapters.test.ts"
    ],
    "runs": [
-    "local"
+    "ci"
    ],
-   "limits": "Python StateGraph callbacks. Checkpoint ids are metadata. Hosted CI skips it because the package is not installed there.",
+   "limits": "Python 3.11 or newer, langgraph 1.3.6, a StateGraph with a scripted model. Not LangGraph.js or Studio. Checkpoints are observed and cannot be restored.",
    "connect": [
     "langgraph"
    ]
@@ -170,14 +173,15 @@
    "id": "adapter-openai-agents",
    "area": "Connect and capture",
    "name": "OpenAI Agents adapter",
-   "class": "EXPERIMENTAL",
+   "class": "QUALIFIED",
    "evidence": [
-    "tests/s19/framework.http.test.ts"
+    "scripts/qualify-connectivity.mjs",
+    "tests/s16/adapters.test.ts"
    ],
    "runs": [
-    "local"
+    "ci"
    ],
-   "limits": "Python Runner with a scripted model. Hosted CI skips it because the package is not installed there.",
+   "limits": "Python, openai-agents 0.30.0, the real Runner with a scripted model, so model calls of a live provider were not seen. Not the TypeScript SDK.",
    "connect": [
     "openai-agents"
    ]
@@ -198,8 +202,9 @@
    "id": "import-artifact",
    "area": "Connect and capture",
    "name": "Artifact import",
-   "class": "EXPERIMENTAL",
+   "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "tests/s16/import.test.ts",
     "tests/s19/import.isolation.test.ts",
     "tests/s26/ingestionConvergence.test.ts"
@@ -207,7 +212,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "JSON up to 2 MB. An imported artifact is as trustworthy as whoever exported it.",
+   "limits": "JSON up to 2 MB. An imported artifact is as trustworthy as whoever exported it. Its boundaries are not imported, so it cannot be replayed.",
    "connect": [
     "offline-import"
    ]
@@ -219,12 +224,14 @@
    "class": "PARTIALLY_QUALIFIED",
    "evidence": [
     "lib/core/contracts/__tests__/p1RuntimeEvidence.test.ts",
-    "research/swarmguard-testbed/__tests__/e2e.offline.test.ts"
+    "research/swarmguard-testbed/__tests__/e2e.offline.test.ts",
+    "scripts/qualify-connectivity.mjs",
+    "tests/s27/capture.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Recorded when the client declares them. No external multi-agent framework was qualified."
+   "limits": "Recorded when the client declares them. One external framework, OpenAI Agents, was qualified."
   },
   {
    "id": "redaction",
@@ -527,7 +534,9 @@
     "lib/auth/__tests__/ingestIsolation.test.ts",
     "tests/s15.1/credentialLifecycle.route.test.ts",
     "tests/s26/ingestionConvergence.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "tests/s27/ingestAuthority.test.ts",
+    "tests/s27/projectDeletion.test.ts"
    ],
    "runs": [
     "ci"
@@ -542,12 +551,14 @@
    "evidence": [
     "lib/auth/__tests__/routeSecurityContract.test.ts",
     "lib/auth/__tests__/selfHosted.test.ts",
-    "tests/s26/accessBoundary.test.ts"
+    "tests/s26/accessBoundary.test.ts",
+    "tests/s27/localTrust.test.ts",
+    "scripts/qualify-local-trust.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "One owner. personal_local belongs on a loopback address; start it with the launcher, which enforces that."
+   "limits": "One owner. personal_local answers only connections from the same machine, however the server was started. Behind a proxy, use self_hosted."
   },
   {
    "id": "multi-user",
@@ -608,12 +619,13 @@
    "name": "SDKs on npm and PyPI",
    "class": "PARTIALLY_QUALIFIED",
    "evidence": [
+    "scripts/qualify-connectivity.mjs",
     "docs/architecture/api-stability.md"
    ],
    "runs": [
-    "local"
+    "ci"
    ],
-   "limits": "Only 0.1.0-beta.1 / 0.1.0b1 are published. The current version is not."
+   "limits": "Only 0.1.0-beta.1 / 0.1.0b1 are published. CI installs and runs those. The current version is not published."
   },
   {
    "id": "repository-scanner",

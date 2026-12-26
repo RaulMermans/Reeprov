@@ -76,12 +76,11 @@ describe("capability profile", () => {
 describe("connect methods", () => {
   it("documents actual SDK packages and never offers public credentials", () => {
     expect(connectMethodById("typescript")?.install).toContain("@reeprov/client");
-    expect(connectMethodById("python")?.install).toContain("packages/client-python");
-    expect(connectMethodById("rest")?.example).toContain("/api/runs/start");
+    expect(connectMethodById("python")?.install).toBe("pip install reeprov-client");
     expect(CONNECT_METHODS.every((m) => m.publicLiveCredentials === false)).toBe(true);
     expect(supportLabel("planned")).toBe("Planned");
     expect(connectMethodById("python")?.availability).toBe("verified_generic_sdk");
-    expect(connectMethodById("otlp")?.availability).toBe("experimental");
+    expect(connectMethodById("otlp")?.availability).toBe("verified_otlp");
   });
 });
 

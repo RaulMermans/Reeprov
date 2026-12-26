@@ -15,6 +15,12 @@ interface LangGraphNode {
   checkpoint_id?: string;
   input_summary?: string;
   output_summary?: string;
+  /** Position in the graph run, as LangGraph reports it. */
+  step?: number;
+  model?: string;
+  provider?: string;
+  input_tokens?: number;
+  output_tokens?: number;
 }
 
 interface LangGraphPayload {
@@ -22,6 +28,8 @@ interface LangGraphPayload {
   thread_id?: string;
   graph_name?: string;
   run_id?: string;
+  /** Why the run failed, if it did. */
+  error?: string;
   nodes?: LangGraphNode[];
 }
 
@@ -48,39 +56,43 @@ export const langgraphAdapter: IngestionAdapter = {
           ? (failed ? "tool_call_failed" : "tool_call_completed")
           : (failed ? "node_failed" : "node_completed");
       if (node.checkpoint_id) warnings.push("checkpoint_metadata_not_restorable");
+      const metadata = {
+        source_adapter: "langgraph",
+        source_node_id: node.id,
+        name: node.name,
+        thread_id: body.thread_id,
+        route: node.route,
+        step: node.step,
+        checkpoint_id: node.checkpoint_id,
+        checkpoint_restorable: false,
+        ...(node.kind === "tool" ? { tool_name: node.name } : {}),
+        ...(node.kind === "model"
+          ? { model: node.model, provider: node.provider, input_tokens: node.input_tokens, output_tokens: node.output_tokens }
+          : {}),
+      };
       events.push({
         event_id: `${runId}:${node.id}:start`,
         run_id: runId,
         workflow_id: body.graph_name ?? "langgraph",
-        node_id: node.id,
+        node_id: node.name || node.id,
         parent_event_id: node.parent_id ? `${runId}:${node.parent_id}:start` : undefined,
         timestamp: node.started_at,
         event_type: startType,
         status: "started",
         input_summary: node.input_summary,
-        metadata: {
-          source_adapter: "langgraph",
-          thread_id: body.thread_id,
-          route: node.route,
-          checkpoint_id: node.checkpoint_id,
-          checkpoint_restorable: false,
-        },
+        metadata,
       });
       events.push({
         event_id: `${runId}:${node.id}:end`,
         run_id: runId,
         workflow_id: body.graph_name ?? "langgraph",
-        node_id: node.id,
+        node_id: node.name || node.id,
         parent_event_id: `${runId}:${node.id}:start`,
         timestamp: node.ended_at ?? node.started_at,
         event_type: endType,
         status: failed ? "failed" : "completed",
         output_summary: node.output_summary,
-        metadata: {
-          source_adapter: "langgraph",
-          checkpoint_id: node.checkpoint_id,
-          checkpoint_restorable: false,
-        },
+        metadata,
       });
     }
     return {
@@ -92,6 +104,7 @@ export const langgraphAdapter: IngestionAdapter = {
       summary: `LangGraph ${body.graph_name ?? "graph"} thread ${body.thread_id ?? "unknown"}`,
       events,
       completeness: "complete",
+      failed: Boolean(body.error),
       imported: Boolean(context.imported),
       warnings,
       unsupportedFields: [],

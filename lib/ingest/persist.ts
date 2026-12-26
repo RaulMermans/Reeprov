@@ -82,11 +82,9 @@ export async function persistNormalizedResult(
         workflow_id: result.workflowId,
         project_id: projectId,
         project_name: projectName,
-        status: result.completeness === "complete" ? "completed" : "running",
+        // Ended below, once its events are stored.
+        status: "running",
         started_at,
-        completed_at: result.completeness === "complete"
-          ? (result.events.filter((e) => e.timestamp).at(-1)?.timestamp || started_at)
-          : undefined,
         model_calls_count: 0,
         tool_calls_count: 0,
         evals_passed: 0,
@@ -127,20 +125,24 @@ export async function persistNormalizedResult(
       }
     }
 
-    const saved = await store.getRun(result.runId);
+    let saved = await store.getRun(result.runId);
     if (saved) {
       const priorStatus = saved.runRecord.status;
       const alreadyTerminal = TERMINAL_RUN.has(priorStatus);
       if (result.completeness === "complete" && !alreadyTerminal) {
         await store.completeRun(result.runId, {
-          status: "completed",
+          status: result.failed ? "failed" : "completed",
           completed_at: saved.traceEvents.filter((e) => e.timestamp).at(-1)?.timestamp || ingestReceivedAt,
           summary: result.summary,
         });
+        saved = (await store.getRun(result.runId)) ?? saved;
       }
 
+      const latest = saved;
       await mutateCanonicalRun(result.runId, (current) => {
-        const refreshed = refreshCanonicalFromLegacy(current, saved);
+        const refreshed = refreshCanonicalFromLegacy(current, latest);
+        // Telemetry is observation. It never creates an execution boundary.
+        refreshed.boundaries = current?.provenance.capture_method === "legacy_adaptation" ? [] : current?.boundaries ?? [];
         const priorMeta = (refreshed.provenance.metadata ?? {}) as Record<string, unknown>;
         const priorConflicts = Array.isArray(priorMeta["conflicts"]) ? priorMeta["conflicts"] : [];
         const priorCompleteness = priorMeta["execution_completeness"];

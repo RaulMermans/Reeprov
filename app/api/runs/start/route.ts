@@ -19,6 +19,7 @@
  * existing run (200) without resetting it; a different project gets 409.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { ApiError, apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { getRunStore, recordIngestDiagnostic, requireIngestAuth, touchIntegrationForProject } from "@/lib/db/getStores";
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
   try {
     const auth = await requireIngestAuth(request, "POST /api/runs/start");
 
-    const body = sanitizeCanonicalRecord(await request.json() as Record<string, unknown>, DEFAULT_CAPTURE_POLICY);
+    const body = sanitizeCanonicalRecord(await readJsonObject(request), DEFAULT_CAPTURE_POLICY);
 
     const project_id = body["project_id"];
     const project_name = body["project_name"];

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Security
+- `personal_local` trusts the network connection, not the `Host` header. A server started without the launcher on a public address no longer lets in remote callers who forge one. Requests from other sites in a local browser are refused.
+- `DELETE /api/projects/{id}` requires `?confirmation=<project id>`. Without it the answer is 400 `confirmation_required`; with another value, 400 `confirmation_mismatch`.
+- OTLP and import refuse a project-scoped key that is sent with another project's id (403). It used to be filed under the key's project.
+- With file storage, a key revoked while runs arrive stays revoked.
 - `headless_ci`: a spoofed `X-Forwarded-For` or `Host` header no longer grants access, `REEPROV_ACCESS_KEY` is honoured, and a public address without a key refuses every request.
 - `personal_local` without a key refuses host names that resolve to loopback (DNS rebinding), and the launcher no longer takes `127.example.com` for loopback.
 - Deleting a run removes its canonical evidence and its payloads. Deleting a project also removes its replays, comparisons, evaluations, baselines, gates, investigations and reports.
@@ -23,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The evidence panel labels a passing verdict that nobody observed as "asserted".
 
 ### Added
+- `npm run test:connectivity`: every connection method that onboarding offers, from a clean install, against a production server. `npm run test:local-trust` probes local access from the network.
 - `docs/capabilities.json` with [CAPABILITIES.md](docs/CAPABILITIES.md), the one statement of what is qualified; an architecture map, a debt list and a roadmap to V1.0.
 - `npm run test:golden`: the whole lifecycle against a production server, on files or PostgreSQL. `npm run test:sdk` runs both SDK test suites.
 - `GET /api/runs/{id}/canonical?content=inline` includes payloads above 4 KB.
@@ -31,6 +36,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sprint 19 public-beta qualification branch: mandatory host experiment correlation, verification fingerprints and scope limitations, official Node OTLP/HTTP exporter example and test.
 
 ### Fixed
+- Onboarding shows scripts that work when pasted into an empty directory, with the published SDKs.
+- The canonical run keeps the error text of a failed tool, every tool call, and every handoff. A model call that reported its start and its end counts once.
+- OTLP and framework telemetry never creates an execution boundary, and tool and model calls known only from events are no longer labelled replayable.
+- Boundaries from the published Python SDK are accepted when a field is unset.
+- An OTLP request with more than 1,000 spans reports the spans it did not store.
+- A failed execution imported from a file is stored as failed. Importing a run artifact restores its tools and models.
+- Malformed JSON sent to an ingest route answers 400 instead of 500, so clients stop retrying it.
 - Host replay and fork with `--server` work for runs with payloads above 4 KB.
 - With PostgreSQL, payloads above 4 KB are stored in the database. Earlier releases left them on the server's disk; those are still read from there.
 - Events from the published Python SDK (0.1.0b1) are accepted. It sends unset fields as null.

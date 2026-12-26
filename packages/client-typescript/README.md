@@ -13,6 +13,8 @@
 npm install @reeprov/client
 ```
 
+npm has 0.1.0-beta.1: capture only. Acknowledgements, `registerCheckpoint`, host replay and forks need the version in the Reeprov repository.
+
 Requires Node.js `>=20`.
 
 ---

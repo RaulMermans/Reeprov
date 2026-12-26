@@ -26,6 +26,7 @@ import {
 
 import { getReeprovEnv } from "@/lib/config/env";
 import { getReeprovHome } from "@/lib/storage/dataPath";
+import { withRunLock } from "@/lib/storage/runLock";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
@@ -48,6 +49,13 @@ function safeId(id: string): string {
 function integrationPath(integrationId: string): string {
   return join(storeDir(), `${safeId(integrationId)}.json`);
 }
+
+/**
+ * Every change reads the store, then writes it. Unserialized, a run arriving
+ * while a key is revoked could write the old key back.
+ */
+const locked = <A extends unknown[], T>(change: (...args: A) => Promise<T>) =>
+  (...args: A): Promise<T> => withRunLock(join(storeDir(), ".locks"), "integrations", () => change(...args));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -105,7 +113,7 @@ async function upsertIndex(integration: ProjectIntegration): Promise<void> {
 
 export const fileIntegrationStore: IntegrationStore = {
 
-  async createIntegration(input: CreateIntegrationInput): Promise<ProjectIntegration> {
+  createIntegration: locked(async (input: CreateIntegrationInput): Promise<ProjectIntegration> => {
     await ensureStoreDir();
 
     const now = new Date().toISOString();
@@ -131,7 +139,7 @@ export const fileIntegrationStore: IntegrationStore = {
     await upsertIndex(integration);
 
     return integration;
-  },
+  }),
 
   async listIntegrations(filters): Promise<ProjectIntegration[]> {
     let entries = await readIndex();
@@ -168,7 +176,7 @@ export const fileIntegrationStore: IntegrationStore = {
     }
   },
 
-  async updateIntegration(integrationId: string, patch: UpdateIntegrationInput): Promise<ProjectIntegration | null> {
+  updateIntegration: locked(async (integrationId: string, patch: UpdateIntegrationInput): Promise<ProjectIntegration | null> => {
     try {
       const saved = await readSavedIntegration(integrationId);
       if (!saved) return null;
@@ -192,9 +200,9 @@ export const fileIntegrationStore: IntegrationStore = {
     } catch {
       return null;
     }
-  },
+  }),
 
-  async deleteIntegration(integrationId: string): Promise<boolean> {
+  deleteIntegration: locked(async (integrationId: string): Promise<boolean> => {
     try {
       await unlink(integrationPath(integrationId));
       const existing = await readIndex();
@@ -203,12 +211,12 @@ export const fileIntegrationStore: IntegrationStore = {
     } catch {
       return false;
     }
-  },
+  }),
 
-  async recordEventSeen(
+  recordEventSeen: locked(async (
     projectId: string,
     opts: { runId?: string; runStatus?: string },
-  ): Promise<ProjectIntegration | null> {
+  ): Promise<ProjectIntegration | null> => {
     try {
       const index = await readIndex();
       const match = index.find((e) => e.projectId === projectId);
@@ -259,9 +267,9 @@ export const fileIntegrationStore: IntegrationStore = {
     } catch {
       return null;
     }
-  },
+  }),
 
-  async generateIngestKey(integrationId: string): Promise<{ integration: ProjectIntegration; rawKey: string } | null> {
+  generateIngestKey: locked(async (integrationId: string): Promise<{ integration: ProjectIntegration; rawKey: string } | null> => {
     const saved = await readSavedIntegration(integrationId);
     if (!saved) return null;
 
@@ -276,9 +284,9 @@ export const fileIntegrationStore: IntegrationStore = {
     await writeSavedIntegration(updated);
     await upsertIndex(updated);
     return { integration: updated, rawKey };
-  },
+  }),
 
-  async revokeIngestKey(integrationId: string): Promise<ProjectIntegration | null> {
+  revokeIngestKey: locked(async (integrationId: string): Promise<ProjectIntegration | null> => {
     const saved = await readSavedIntegration(integrationId);
     if (!saved) return null;
 
@@ -292,7 +300,7 @@ export const fileIntegrationStore: IntegrationStore = {
     await writeSavedIntegration(updated);
     await upsertIndex(updated);
     return updated;
-  },
+  }),
 
   async findByIngestKeyHash(hash: string): Promise<ProjectIntegration | null> {
     const index = await readIndex();

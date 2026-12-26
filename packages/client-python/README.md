@@ -8,13 +8,12 @@
 
 ## Installation
 
-PyPI has only the older 0.1.0b1, without restorable checkpoints. For this version, from the Reeprov repository checkout:
-
 ```bash
-pip install ./packages/client-python
+pip install reeprov-client            # 0.1.0b1 from PyPI: capture only
+pip install ./packages/client-python  # this version, from a Reeprov checkout
 ```
 
-Requires Python `>=3.10`. Zero third-party dependencies required (built strictly using standard library `urllib`).
+Acknowledgements, `record_handoff` and `register_checkpoint` need this version. Tested on Python 3.10 to 3.13. Zero third-party dependencies required (built strictly using standard library `urllib`).
 
 ---
 

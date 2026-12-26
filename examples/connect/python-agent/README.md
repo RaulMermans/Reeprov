@@ -4,13 +4,11 @@ Minimal existing-agent style program: input → mock model → tool lookup → s
 
 ## Install
 
-PyPI has only the older 0.1.0b1. From the repository root:
-
 ```bash
-pip install ./packages/client-python
+pip install reeprov-client
 ```
 
-Or run with `PYTHONPATH=packages/client-python/src`.
+The example works with the published 0.1.0b1 and with the version in `packages/client-python`.
 
 ## Configure
 

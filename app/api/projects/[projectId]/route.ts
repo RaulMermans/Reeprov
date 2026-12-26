@@ -47,8 +47,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { projectId } = await params;
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE", projectId });
 
-    const { searchParams } = new URL(request.url);
-    const confirmation = searchParams.get("confirmation") || projectId;
+    // The caller repeats the project id. A missing confirmation is not one.
+    const confirmation = new URL(request.url).searchParams.get("confirmation") ?? "";
 
     const result = await ProjectDeletionManager.confirmDelete(projectId, confirmation);
     return NextResponse.json(result);
