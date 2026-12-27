@@ -8,6 +8,7 @@
  *   dist/release/reeprov-release-gate-sample.tgz  the reference project, ready to be a repository of its own
  *   dist/release/manifest.json, SHA256SUMS        what was built, and from which commit
  *
+ * `--out <directory>` writes them somewhere else.
  * Needs `npm run build` and `uv` (or `python3 -m build`).
  */
 import { execFileSync } from "node:child_process";
@@ -15,12 +16,14 @@ import console from "node:console";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 import process from "node:process";
+import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 import { packTypescriptSdk, root } from "./lib/studio-server.mjs";
 
-const out = join(root, "dist/release");
+const { values: options } = parseArgs({ options: { out: { type: "string", default: join(root, "dist/release") } } });
+const out = resolve(options.out);
 const stage = mkdtempSync(join(tmpdir(), "reeprov-dist-"));
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const run = (command, args, options = {}) => execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1e8, ...options });
@@ -32,8 +35,8 @@ mkdirSync(out, { recursive: true });
 // ── Server, Studio and CLI ──────────────────────────────────────────────────
 
 /** Files that the running server and the CLI read. Everything else of the repository stays out. */
-const SERVER = ["bin/reeprov.mjs", "bin/pulse.mjs", "bin/start-reeprov.mjs", "lib", "examples", "prompts", "public", ".next", "integrations/ci", "next.config.mjs", "LICENSE", "README.md", "CHANGELOG.md"];
-const SCRIPTS = ["pulse-cli.ts", "access-cli.ts", "gate-cli.ts", "host-runner-cli.ts", "start-reeprov.ts"];
+const SERVER = ["bin/reeprov.mjs", "bin/pulse.mjs", "bin/start-reeprov.mjs", "lib", "examples", "prompts", "public", ".next", "integrations/ci", "packages/client-typescript/src", "next.config.mjs", "LICENSE", "README.md", "CHANGELOG.md"];
+const SCRIPTS = ["pulse-cli.ts", "access-cli.ts", "gate-cli.ts", "host-runner-cli.ts", "start-reeprov.ts", "migrate-brand.ts", "lib/flags.ts"];
 const LEFT_OUT = /(^|\/)(__tests__|__fixtures__|node_modules|__pycache__|\.venv|\.output)(\/|$)|^\.next\/(cache|standalone|types|diagnostics|trace.*|dev)(\/|$)|\.nft\.json$|\.tgz$|\.map$|(^|\/)\.env/;
 
 function stageServer() {
@@ -63,10 +66,18 @@ cpSync(join(root, "packages/client-python"), python, { recursive: true, filter: 
 // One date for every file, so the same commit gives the same bytes.
 const epoch = run("git", ["log", "-1", "--format=%ct"], { cwd: root }).trim();
 const env = { ...process.env, SOURCE_DATE_EPOCH: epoch };
+function archive(from, directory, file) {
+  const tar = run("tar", ["--sort=name", "--format=gnu", "--mode=u=rwX,go=rX", `--mtime=@${epoch}`, "--owner=0", "--group=0", "--numeric-owner", "-cf", "-", "-C", from, directory], { encoding: "buffer" });
+  writeFileSync(file, gzipSync(tar));
+}
 const hasUv = (() => { try { run("uv", ["--version"]); return true; } catch { return false; } })();
 if (hasUv) run("uv", ["build", "--quiet", "--out-dir", out], { cwd: python, env });
 else run("python3", ["-m", "build", "--outdir", out], { cwd: python, env });
 rmSync(join(out, ".gitignore"), { force: true });
+// setuptools writes the time of the build into the source archive.
+const sdist = readdirSync(out).find((file) => file.endsWith(".tar.gz"));
+run("tar", ["-xzf", join(out, sdist), "-C", stage]);
+archive(stage, sdist.replace(/\.tar\.gz$/, ""), join(out, sdist));
 
 // ── The reference project ───────────────────────────────────────────────────
 
@@ -74,8 +85,7 @@ const sample = join(root, "examples/release-gate");
 if (existsSync(join(sample, "package.json"))) {
   const directory = join(stage, "reeprov-release-gate-sample");
   cpSync(sample, directory, { recursive: true, filter: (path) => !/node_modules|\.venv|__pycache__/.test(relative(sample, path)) });
-  const tar = run("tar", ["--sort=name", `--mtime=@${epoch}`, "--owner=0", "--group=0", "--numeric-owner", "-cf", "-", "-C", stage, "reeprov-release-gate-sample"], { encoding: "buffer" });
-  writeFileSync(join(out, "reeprov-release-gate-sample.tgz"), gzipSync(tar));
+  archive(stage, "reeprov-release-gate-sample", join(out, "reeprov-release-gate-sample.tgz"));
 }
 
 // ── What was built ──────────────────────────────────────────────────────────

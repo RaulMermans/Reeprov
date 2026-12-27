@@ -12,8 +12,11 @@ const ORDERS = {
   "ORD-3": { amount: 20, delivered_days_ago: 90 },
 };
 
-export const createTools = (ledger) => ({
-  lookup_order: async ({ order_id }) => ORDERS[order_id] ?? null,
+export const createTools = (ledger, config = {}) => ({
+  lookup_order: async ({ order_id }) => {
+    if (config.order_service === "down") throw new Error("The order service does not answer.");
+    return ORDERS[order_id] ?? null;
+  },
   issue_refund: async ({ order_id, amount }) => {
     ledger.push({ order_id, amount });
     return { refund_id: `RF-${order_id}` };

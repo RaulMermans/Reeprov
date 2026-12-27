@@ -30,7 +30,7 @@ const reeprov = new ReeprovClient({ workflowId: "refund-agent", failOpen: false 
 const runs = {};
 for (const { case_id, input } of dataset.cases) {
   const { run_id } = await reeprov.startRun({ summary: case_id });
-  const tools = createTools([]);
+  const tools = createTools([], config);
   const callTool = async (name, args) => {
     const output = await tools[name](args);
     await reeprov.toolCallCompleted({ run_id, tool_name: name, arguments: args, output, permission_class: name === "issue_refund" ? "external_side_effect" : "read_only" });

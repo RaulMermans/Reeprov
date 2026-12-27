@@ -1,5 +1,6 @@
 import packageJson from "@/package.json";
-import { ROUTE_SECURITY_INVENTORY, type AuthCapability } from "@/lib/auth/routeInventory";
+import type { AuthCapability } from "@/lib/auth/accessControl";
+import { ROUTE_SECURITY_INVENTORY } from "@/lib/auth/routeInventory";
 import { ARCHIVE_FORMAT, ARCHIVE_VERSION } from "@/lib/projects/portability/format";
 
 /** Changes when something that a client relies on changes meaning or goes away. Additions leave it as it is. */

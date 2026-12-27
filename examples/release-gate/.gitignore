@@ -2,3 +2,5 @@ node_modules
 keys.env
 runs*.json
 reeprov-gate.json
+campaign.json
+project*.json
