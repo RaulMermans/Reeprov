@@ -4,7 +4,7 @@ From an empty machine to a blocked regression, a moved project and an upgrade. Y
 
 Every command below is run as written, in this order and from empty directories, by [`scripts/qualify-guide.mjs`](../scripts/qualify-guide.mjs) in CI. The PostgreSQL part runs with a disposable database, the Docker part only in hosted CI.
 
-**You need** Node.js 22 with npm, and Python 3.10 to 3.13 for the Python SDK. Tested on Linux. The SDKs are also tested on macOS. Nothing is tested on Windows.
+**You need** Node.js 22 with npm, and Python 3.10 or newer for the Python SDK. The commands are for a Unix shell, on Linux or macOS. The packages also run on Windows; there, use WSL or Git Bash for the commands of this page. [Tested platforms](operations/support-and-limits.md)
 
 ## 1. Get the packages
 
@@ -99,7 +99,7 @@ curl -sS --fail-with-body "$REEPROV_URL/api/runs/$RUN_ID/reliability"
 curl -sS --fail-with-body "$REEPROV_URL/api/runs/$RUN_ID/canonical?content=inline"
 ```
 
-The first answer is the summary: state of the evidence, evaluations, replays and release decisions. The second is everything that was recorded. [What evidence proves](security/evidence-trust-model.md).
+The first answer is the summary: state of the evidence, evaluations, replays and release decisions. The second is everything that was recorded. [What evidence proves](security/evidence-trust-model.md) · [HTTP API](api-reference.md)
 
 Recorded is not replayable. For replay and forks an agent takes its model and tools as arguments: [replay contract](replay/host-contract.md).
 
@@ -150,7 +150,7 @@ docker compose up -d --build --wait
 | --- | --- | --- |
 | For | One machine | Several servers, or a server without a lasting disk |
 | Setting | `REEPROV_STORE_DIR`, `~/.reeprov` without it | `DATABASE_URL` |
-| Prepare | Nothing | A database, and a user who may create tables. Tested with version 16 |
+| Prepare | Nothing | A database, and a user who may create tables. Tested with versions 14 to 18 |
 
 The tables are created with the first request. Data does not move by itself when you change the setting: [section 9](#9-move-or-recover-a-project).
 
@@ -261,7 +261,10 @@ To go back, restore the backup and install the old package. An older release ref
 | 400 `invalid_json` or `invalid_request` | The message names the field |
 | 409 `project_exists` on import | The project is on this server already |
 | 409 `evidence_corrupted` | Stored evidence is damaged: [what to do](operations/migration-and-recovery.md#damaged-evidence) |
+| 413 `payload_too_large` | The request is above 32 MB. Send less, or set `REEPROV_MAX_REQUEST_MB` |
+| 403 `cross_origin_request` | A page of another origin tried to change something. Send changes from a program, with a key |
 | 413 `archive_too_large` | See the [limits](operations/project-portability.md#limits) |
+| 503 `persistence_unavailable` with PgBouncer | Prepared statements: [the setting](operations/support-and-limits.md#recommended-setups) |
 | 503 `schema_too_new` | A newer release migrated this database. Run that one |
 | Gate exit code 2 | A case has no run, or versions differ. Read `reason_codes` |
 | No run appears | The SDK is off without an ingest key. Set `REEPROV_INGEST_KEY`, and `failOpen: false` to see the error |

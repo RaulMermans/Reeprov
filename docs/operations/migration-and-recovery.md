@@ -13,10 +13,22 @@ A [project archive](project-portability.md) moves one project between servers. I
 
 To restore, put the directory back, or load the dump into an **empty** database with `psql`. Then start the release that made the backup, or a newer one.
 
-## Upgrade from Sprint 29, 32 or 33
+## Upgrade from 0.1.0-beta.1, the only published release
+
+The same steps as [from Sprint 28](#upgrade-from-sprint-28). What it recorded, also with the SDKs from npm and PyPI, is read as before. Its keys go on working, and so do its SDKs.
+
+**With Docker:** stop the old container, copy the volume, and start the new image with the same volume. Nothing else.
+
+```bash
+docker run --rm -u 0 --entrypoint tar -v reeprov-data:/data:ro -v "$PWD":/backup reeprov -czf /backup/reeprov.tgz -C /data .
+```
+
+`reeprov` is the name of your image. To restore, unpack that file into an empty volume the same way, with `-xzf`.
+
+## Upgrade from Sprint 29, 32, 33 or 34
 
 1. Back up, and stop every server.
-2. Install and start the new release. PostgreSQL goes from schema 2 to 3 with the first request: one new table and one new column. Files need no step.
+2. Install and start the new release. PostgreSQL goes from schema 2 to 3 with the first request: one new table and one new column. From Sprint 34 there is nothing to migrate. Files need no step.
 3. Run `reeprov storage verify`.
 
 Suites, baselines, keys and decisions go on working. Do not run old and new servers on one database: the old one refuses it with 503 `schema_too_new`. Before schema 3, PostgreSQL did not keep the canonical family of a recorded evaluation (`canonical_family`). Files did. What was not stored cannot be added later.
@@ -37,6 +49,10 @@ Suites, baselines, keys and decisions go on working. Do not run old and new serv
 | Schema 1, several servers start together | Schema 2 | Same | Runs once, the others wait | Same | Not needed |
 | Sprint 33, files | Sprint 34 | Copy of the directory | None | Runs with payloads, suite, dataset, baseline, keys, the same refusal, export and import | Copy restored, read by the earlier release |
 | Sprint 33, PostgreSQL (schema 2) | Schema 3 | `pg_dump` before | Automatic | The same | Dump restored, read by the earlier release |
+| 0.1.0-beta.1, files | Sprint 35 | Copy of the directory | None | Runs and calls of the published SDK, keys | Copy restored, read by the earlier release |
+| 0.1.0-beta.1, PostgreSQL | Schema 3 | `pg_dump` before | Automatic | The same | Dump restored, read by the earlier release |
+| 0.1.0-beta.1, container with a volume | Sprint 35 | Copy of the volume | None | The same, also after `kill -9` | Copy unpacked into a new volume |
+| Sprint 34, files and PostgreSQL | Sprint 35 | As above | None | As from Sprint 33 | Restored, read by the earlier release |
 | Newer schema than the release knows | None | Not applicable | Refused: 503 `schema_too_new` | Nothing is changed | Run the newer release |
 
 The database user needs the right to create tables. The migration only adds tables, columns and rows.

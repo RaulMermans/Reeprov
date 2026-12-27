@@ -335,7 +335,7 @@ jobs:
           name: release-candidate
           path: dist/release/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

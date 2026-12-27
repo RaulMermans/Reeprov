@@ -4,7 +4,25 @@ What was tested, what was measured, and which setup we recommend. "Qualified" me
 
 ## Platforms
 
-@@PLATFORMS@@
+| Qualified | Versions | How |
+| --- | --- | --- |
+| Linux x64 (Ubuntu 24.04) | Node.js 20, 22, 24, 26 | Hosted CI on every pull request |
+| Linux arm64 (Ubuntu 24.04) | Node.js 22 | Same |
+| macOS 15, Apple silicon | Node.js 22, 24 | Same |
+| macOS 15, Intel | Node.js 22 | Same |
+| Windows Server 2025 | Node.js 22, 24 | Same |
+| Python SDK | 3.10 to 3.14 | Same, spread over the systems above |
+| Storage in files | Every system above | Same |
+| PostgreSQL | 14 to 18, on Linux | Same, recorded there and restored to files, and the other way round |
+| Container, linux/amd64 | The image from `Dockerfile` | Same, with the volume of an earlier image, `kill -9`, and a restored copy |
+
+| Partially qualified | What is missing |
+| --- | --- |
+| A server on macOS or Windows with PostgreSQL | Only files were combined with those systems |
+| PgBouncer 1.22 in transaction mode | One run by hand, not repeated by CI |
+| Studio in a browser | Chromium on Linux only |
+| Container, linux/arm64 | The image was not built. The package runs on that system |
+| Windows 10 and 11 | Only Windows Server was tested |
 
 **Unsupported:** connection poolers in statement mode, several servers on one store directory over a network file system, Node.js before 20, Python before 3.10, serverless hosts for anything but a demo.
 

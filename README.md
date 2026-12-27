@@ -24,6 +24,8 @@
 
 ---
 
+> **What evidence means here.** *Recorded*: the SDK sent it. *Replayed*: the code ran again on recorded answers. *Signed*: a known key sent this result. *Independently evaluated*: the server graded it with a fixed suite. *Externally asserted*: somebody else says so. None of them stands for another: [trust model](docs/security/evidence-trust-model.md).
+
 ## When a trace is not enough
 
 An agent reports *"done."* But the API state is wrong, a tool was called twice, or the next run makes a different decision. A trace tells you **what** happened. It rarely gives you a safe way to reproduce **why**, change one variable, and determine whether a fix holds.
@@ -117,7 +119,7 @@ That acceptance also exercises changed-input replay, redacted-content partial ve
 
 ## Quick start
 
-**Requires Node.js 22 and npm.** The server is not on npm yet. Run it from source as below, or [build and install the package](docs/developer-guide.md). That guide goes from an empty machine to a blocked regression, and CI runs its commands.
+**Requires Node.js 22 and npm**, on Linux, macOS or Windows ([tested platforms and limits](docs/operations/support-and-limits.md)). The server is not on npm yet. Run it from source as below, or [build and install the package](docs/developer-guide.md). That guide goes from an empty machine to a blocked regression, and CI runs its commands.
 
 ~~~bash
 git clone https://github.com/RaulMermans/Reeprov.git
@@ -287,16 +289,16 @@ The standard CI pipeline runs without requiring live calls to external model pro
 
 ## Status & documentation
 
-**Public beta · local-first developer tooling.** Studio and CLI run from the repository; npm and PyPI carry only the older 0.1.0-beta.1 SDKs (capture without checkpoints); the current SDKs install from this repository. No claim of independent security certification, unattended production readiness or universal replay support.
+**Public beta · local-first developer tooling.** Studio and CLI run from the repository; npm and PyPI carry only the older 0.1.0-beta.1 SDKs (capture without checkpoints); the current SDKs install from this repository. **Not independently reviewed for security yet**, and no outside developer has tested it yet: [what V1.0 waits for](docs/sprints/S35-v1-qualification.md#final-gate). No claim of universal replay support.
 
 | Explore | Documentation |
 | :-- | :-- |
 | Maturity | [Capabilities and their evidence](docs/CAPABILITIES.md) · [Roadmap to V1.0](docs/ROADMAP.md) · [Known debt](docs/TECHNICAL_DEBT.md) |
 | Product | [Studio navigation](docs/product/studio-navigation.md) · [Connect an agent](docs/product/connect-agent.md) |
-| Engineering | [Architecture](docs/ARCHITECTURE.md) · [API stability](docs/architecture/api-stability.md) · [Data model](docs/DATA_MODEL.md) |
+| Engineering | [Architecture](docs/ARCHITECTURE.md) · [HTTP API](docs/api-reference.md) · [API stability](docs/architecture/api-stability.md) · [Data model](docs/DATA_MODEL.md) |
 | Evidence | [Golden lifecycle and release matrix](docs/testing/S26-acceptance.md) · [Research](docs/research/karma-police-h2-results.md) |
-| Operations | [Deployment](docs/DEPLOYMENT.md) · [AgentPulse migration](docs/migration/agentpulse-to-reeprov.md) |
-| Collaboration | [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) |
+| Operations | [Support and limits](docs/operations/support-and-limits.md) · [Upgrade and backup](docs/operations/migration-and-recovery.md) · [Deployment](docs/DEPLOYMENT.md) · [AgentPulse migration](docs/migration/agentpulse-to-reeprov.md) |
+| Collaboration | [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md) · [Security dossier](docs/security/security-dossier.md) |
 
 <div align="center">
 

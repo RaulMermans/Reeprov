@@ -1,6 +1,6 @@
 # External adoption test
 
-**Status: not started. No participants, no results.**
+**Status: not started. No participants, no results.** Sprint 35 changed nothing here except the questions.
 
 The question: can a developer who never saw Reeprov connect an agent and block a regression with the public documentation alone?
 
@@ -32,11 +32,14 @@ An observer keeps time and **does not help**. If the participant is stuck for 15
 | Date, version, SHA-256 of the packages | | | |
 | System, Node.js or Python version, files or PostgreSQL | | | |
 | Experience with agents, in one line | | | |
+| Minutes to a running installation | | | |
 | Minutes to the first recorded run | | | |
+| Minutes to the first evaluation | | | |
 | Minutes to the first release decision | | | |
 | Minutes to the first refused regression | | | |
 | Failed installations: command and message | | | |
 | Places where the documentation was missing or wrong | | | |
+| Defects: what they did, what happened | | | |
 | What they had to work around | | | |
 | Files of Reeprov they opened that the guide does not name | | | |
 | Finished without help: yes, no, up to which step | | | |
