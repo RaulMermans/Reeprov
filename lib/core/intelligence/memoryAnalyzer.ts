@@ -191,7 +191,7 @@ export function analyzeMemoryInjections(
   // 1. Through explicit context_injection_linkage on memory operations
   for (const op of memoryOps) {
     if (op.context_injection_linkage) {
-      const { context_item_id, context_snapshot_id } = op.context_injection_linkage;
+      const { context_item_id } = op.context_injection_linkage;
       const found = contextItemMap.get(context_item_id);
 
       if (!found) {

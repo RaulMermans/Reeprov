@@ -21,7 +21,7 @@
 
 import { NextResponse } from "next/server";
 // Migrated from requireAccessKey to authorizeRequest
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { apiErrorResponse } from "@/lib/api/errors";
 
 

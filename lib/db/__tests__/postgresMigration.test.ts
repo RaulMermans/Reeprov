@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AGENTPULSE_TABLES, REEPROV_TABLES } from "@/lib/db/storageHealth";
+import { REEPROV_TABLES } from "@/lib/db/storageHealth";
 import { _resetDbClient, _setDbClient } from "@/lib/db/client";
 import { _resetMigrationFlag } from "@/lib/db/migrate";
 import { _resetLoggedPostgresStore } from "@/lib/db/getStores";
@@ -12,8 +12,8 @@ type MockSql = {
   begin<T>(work: (tx: MockSql) => Promise<T>): Promise<T>;
 };
 
-let createdTables = new Set<string>();
-let executedQueries: string[] = [];
+const createdTables = new Set<string>();
+const executedQueries: string[] = [];
 
 describe("Postgres store migration", () => {
   const savedDatabaseUrl = process.env["DATABASE_URL"];

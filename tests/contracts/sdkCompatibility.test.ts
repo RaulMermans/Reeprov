@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { AgentPulseClient as TsClient } from "@/packages/client-typescript/src/index";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 

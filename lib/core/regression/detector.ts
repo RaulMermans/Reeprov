@@ -96,7 +96,6 @@ export class RegressionDetector {
     const {
       baseline,
       candidateRunId,
-      candidateConfigHash,
       baselineEvalRun,
       candidateEvalRun,
       baselineArtifact,

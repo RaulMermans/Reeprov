@@ -1,3 +1,6 @@
+import { parseField, readFields } from "@/lib/api/readJson";
+import { experimentMutationSchema } from "@/lib/core/contracts/lineage";
+import { apiErrorResponse } from "@/lib/api/errors";
 import { NextResponse } from "next/server";
 import { AccessControlError, authorizeRequest } from "@/lib/auth/accessControl";
 import { InvestigationConcurrencyError } from "@/lib/core/investigation/persistence";
@@ -47,7 +50,17 @@ export async function PATCH(
   try {
     const auth = await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
     const { investigationId } = await context.params;
-    const body = await request.json() as {
+    const body = (await readFields(request, {
+      string: [
+        "action", "title", "description", "severity", "status", "statement",
+        "failureCategory", "hypothesisId", "reason", "hypothesisStatus", "kind", "sourceId",
+        "runId", "boundaryId", "annotation", "evidenceId", "candidateRunId", "parentRunId",
+        "checkpointId", "comparisonId", "replayId", "mutation", "evaluationRunId", "reportId",
+        "summary", "remainingUncertainty", "resolutionKind", "mode", "experimentId", "runtimeAdapterId",
+        "evaluationSuiteId", "correlationNonce",
+      ],
+      number: ["expectedVersion", "evaluationSuiteVersion"],
+    })) as {
       expectedVersion?: number;
       action?: string;
       title?: string;
@@ -151,7 +164,7 @@ export async function PATCH(
         mode: body.mode ?? "independently_captured_candidate",
         hypothesisId: body.hypothesisId,
         checkpointId: body.checkpointId,
-        mutations: body.mutations as never,
+        mutations: body.mutations === undefined ? undefined : parseField("mutations", experimentMutationSchema.array(), body.mutations) as never,
         runtimeAdapterId: body.runtimeAdapterId,
         evaluationSuiteId: body.evaluationSuiteId,
         evaluationSuiteVersion: body.evaluationSuiteVersion,
@@ -197,5 +210,5 @@ function jsonError(error: unknown) {
   if (error instanceof InvestigationConcurrencyError) {
     return NextResponse.json({ error: error.message, code: "version_conflict", currentVersion: error.currentVersion }, { status: 409 });
   }
-  return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  return apiErrorResponse(error);
 }

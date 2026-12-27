@@ -20,7 +20,6 @@ export default function ProjectsPage() {
     project: Project;
     report: CaptureReadinessReport;
   } | null>(null);
-  const [loadingReadiness, setLoadingReadiness] = useState(false);
   const [deleteModal, setDeleteModal] = useState<{
     projectId: string;
     projectName: string;
@@ -49,7 +48,6 @@ export default function ProjectsPage() {
   }, []);
 
   async function handleOpenReadiness(project: Project) {
-    setLoadingReadiness(true);
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(project.id)}/readiness`);
       if (res.ok) {
@@ -58,19 +56,17 @@ export default function ProjectsPage() {
       }
     } catch {
       // ignore
-    } finally {
-      setLoadingReadiness(false);
     }
   }
 
   async function handleExport(projectId: string) {
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/export`);
-      if (res.ok) {
-        const bundle = await res.json();
-        const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-          type: "application/json",
-        });
+      if (!res.ok) {
+        const { message } = (await res.json().catch(() => ({}))) as { message?: string };
+        alert(message ?? "The project could not be exported.");
+      } else {
+        const blob = new Blob([await res.text()], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;

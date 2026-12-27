@@ -14,6 +14,7 @@ import type {
   ProjectStats,
   UpdateProjectInput,
 } from "./projectTypes";
+import { ApiError } from "@/lib/api/apiError";
 
 function slugify(name: string): string {
   return name
@@ -63,7 +64,7 @@ export class ProjectStore {
 
     const projects: Project[] = [];
     for (const integ of integrations) {
-      let runCount = integ.runCount ?? 0;
+      const runCount = integ.runCount ?? 0;
       let lastRunId = integ.lastRunId;
       let lastRunStatus = integ.lastRunStatus;
       let lastRunAt = integ.lastEventAt;
@@ -144,7 +145,7 @@ export class ProjectStore {
       // Verify uniqueness
       const existing = await integrationStore.getIntegrationByProjectId(projectId);
       if (existing) {
-        throw new Error(`Project with ID '${projectId}' already exists.`);
+        throw new ApiError(409, "project_exists", `Project with ID '${projectId}' already exists.`, true);
       }
 
       const integration = await integrationStore.createIntegration({

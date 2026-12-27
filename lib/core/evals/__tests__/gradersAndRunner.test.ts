@@ -5,7 +5,6 @@ import { runArtifactSchema, type RunArtifact } from "../../contracts/runArtifact
 import type { EvalDefinition, EvalSuite } from "../../contracts/evalDefinitions";
 import { DeterministicEvaluatorAdapter } from "../graders/deterministic";
 import { ModelJudgeEvaluatorAdapter } from "../graders/modelJudge";
-import { HumanEvaluatorAdapter } from "../graders/humanReview";
 import { evaluateRun, computeEvaluationSummary } from "../runner";
 import { enrichRunArtifactWithEvals } from "../enrichment";
 

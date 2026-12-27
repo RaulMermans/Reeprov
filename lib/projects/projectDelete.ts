@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/errors";
 import { deleteProjectCredentials } from "@/lib/auth/projectCredentials";
 import { deleteProjectRunnerKeys, deleteRunChallenges } from "@/lib/core/attestation/registry";
 import { withStoreTransaction } from "@/lib/storage/storeTransaction";
+import { deleteProjectOrigins } from "./portability/imports";
 import { ProjectStore } from "./projectStore";
 import { getRunStore } from "@/lib/db/getStores";
 import {
@@ -130,6 +131,7 @@ export class ProjectDeletionManager {
       await deleteProjectReleases(project.id);
       await deleteProjectCredentials(project.id);
       await deleteProjectRunnerKeys(project.id);
+      await deleteProjectOrigins(project.id);
       deletedRunsCount += await deleteRunsWithEvidence(await runIdsOf(project.id));
       return ProjectStore.deleteProject(project.id);
     });

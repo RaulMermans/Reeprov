@@ -16,7 +16,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { getIntegrationStore, getRunStore } from "@/lib/db/getStores";
 import { generateRunId } from "@/lib/runs/runId";

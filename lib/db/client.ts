@@ -113,3 +113,9 @@ export async function runInTransaction<T>(fn: () => Promise<T>): Promise<T> {
   if (transaction.getStore()) return fn();
   return (await getDb().begin((tx) => transaction.run(tx as unknown as Sql, fn))) as T;
 }
+
+/** Runs `fn` on one unchanging view of the database, so that records read one after another belong together. */
+export async function runInSnapshot<T>(fn: () => Promise<T>): Promise<T> {
+  if (transaction.getStore()) return fn();
+  return (await getDb().begin("isolation level repeatable read read only", (tx) => transaction.run(tx as unknown as Sql, fn))) as T;
+}

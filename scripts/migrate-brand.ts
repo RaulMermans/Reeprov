@@ -175,7 +175,7 @@ export async function runBrandMigration(options: MigrationOptions = {}): Promise
       fs.rmdirSync(dest); // safe only if empty (already checked)
     }
     fs.renameSync(tmpDest, dest);
-  } catch (err: any) {
+  } catch {
     // Cross-device fallback
     try {
       copyRecursive(tmpDest, dest);

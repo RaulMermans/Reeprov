@@ -138,11 +138,11 @@ export class ReferenceReplayHostAdapter<TState extends Record<string, unknown> =
     };
   }
 
-  async onStepStart(stepIndex: number, stepName: string): Promise<void> {
+  async onStepStart(_stepIndex: number, _stepName: string): Promise<void> {
     // Relays step start; can be observed or hook into step metrics
   }
 
-  async onStepComplete(stepIndex: number, stepName: string, stateUpdate?: Partial<TState>): Promise<void> {
+  async onStepComplete(_stepIndex: number, _stepName: string, stateUpdate?: Partial<TState>): Promise<void> {
     if (stateUpdate) {
       this.state = { ...this.state, ...stateUpdate };
     }

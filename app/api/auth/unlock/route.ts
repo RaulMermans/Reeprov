@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { apiErrorResponse } from "@/lib/api/errors";
+import { readOptionalJsonObject } from "@/lib/api/readJson";
 import { getOperatingMode } from "@/lib/auth/operatingMode";
 import { createSessionToken, getSessionCookieOptions, isRequestHttps } from "@/lib/auth/session";
 
@@ -26,8 +28,8 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const body = (await request.json().catch(() => ({}))) as { accessKey?: string };
-    const provided = body.accessKey || request.headers.get("x-reeprov-key") || request.headers.get("x-agentpulse-key");
+    const { accessKey } = await readOptionalJsonObject(request);
+    const provided = (typeof accessKey === "string" && accessKey) || request.headers.get("x-reeprov-key") || request.headers.get("x-agentpulse-key");
 
     const expected = process.env.REEPROV_ACCESS_KEY ?? process.env.AGENTPULSE_ACCESS_KEY;
     if (!expected) {
@@ -75,9 +77,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     return response;
   } catch (error) {
-    return NextResponse.json(
-      { ok: false, error: (error as Error).message },
-      { status: 500 }
-    );
+    return apiErrorResponse(error);
   }
 }

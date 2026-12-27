@@ -9,7 +9,7 @@ import { getRegressionBaseline, getRegressionGateResult } from "@/lib/core/regre
 import { GATE_EXIT_CODE, type RegressionGateResult } from "@/lib/core/contracts/regression";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { ApiError, apiErrorResponse } from "@/lib/api/errors";
-import { readJson } from "@/lib/api/readJson";
+import { readFields } from "@/lib/api/readJson";
 import { decisionValidity } from "@/lib/core/regression/releaseGate";
 import { withStoreTransaction } from "@/lib/storage/storeTransaction";
 
@@ -51,7 +51,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await readJson(request);
+    const body = await readFields(request, {
+      string: ["release_version", "agent_id", "candidate_run_id", "baseline_id", "gate_result_id", "capability_snapshot_id", "policy_snapshot_id", "git_sha", "approved_by"],
+      boolean: ["persist"],
+    });
     const {
       release_version,
       agent_id,

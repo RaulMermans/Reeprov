@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { checkpointReferenceSchema, experimentMutationSchema, type ExperimentMutation, type CheckpointReference } from "../contracts/lineage";
+import {  experimentMutationSchema } from "../contracts/lineage";
 import { type RunArtifact } from "../contracts/runArtifact";
 
 export const CANONICAL_FORK_SCHEMA_VERSION = "1.0.0-alpha";

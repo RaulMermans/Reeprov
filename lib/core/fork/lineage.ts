@@ -63,7 +63,6 @@ export function materializeLineageView(
   let logicalIndex = 0;
 
   // 1. Historical Prefix Steps from parent up to checkpoint step
-  let checkpointStepFound = false;
   for (const step of parent.trajectory) {
     steps.push({
       step_id: step.step_id,
@@ -77,7 +76,6 @@ export function materializeLineageView(
     });
 
     if (step.step_id === forkStepId || (checkpoint && step.step_id === checkpoint.step_id)) {
-      checkpointStepFound = true;
       break;
     }
   }

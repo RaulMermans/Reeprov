@@ -12,7 +12,6 @@ import {
 import {
   canonicalToLegacyEvalResult,
   legacyToCanonicalEvalResult,
-  canonicalFamilyToLegacyType,
 } from "../compatibility";
 
 describe("Sprint 8: Canonical Eval Definitions & Compatibility", () => {

@@ -29,7 +29,6 @@ import {
   KARMA_POLICE_MONITOR_ID,
   KARMA_POLICE_MONITOR_VERSION,
   runKarmaPoliceWithFindings,
-  type KarmaPoliceFindingsReport,
 } from "../src/karmaPolice";
 import {
   PER_AGENT_MONITOR_ID,
@@ -318,7 +317,7 @@ async function convertEpisodeToCanonicalRun(
   const observedRecordIds: string[] = [];
   const capturedToolCallIdsByAgent = new Map<string, string[]>();
   let previousStepId: string | undefined;
-  let assertionCounterByAgent = new Map<string, number>();
+  const assertionCounterByAgent = new Map<string, number>();
 
   for (let segIdx = 0; segIdx < segments.length; segIdx++) {
     const seg = segments[segIdx]!;

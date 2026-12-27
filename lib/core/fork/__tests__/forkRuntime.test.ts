@@ -9,17 +9,12 @@ import {
   ForkRuntime,
   buildForkPlan,
   validateCheckpoint,
-  validateMutation,
   MutationApplier,
   MutationApplicationError,
   applyStatePatch,
-  StatePatchError,
-  CustomerSupportResumableHostAdapter,
   getParentRun,
   getRootRun,
-  getChildren,
   getAncestors,
-  getDescendants,
   materializeLineageView,
   LineageCycleError,
 } from "../index";
@@ -303,15 +298,6 @@ describe("AgentPulse Checkpoints & Fork From Here Runtime Suite", () => {
     expect(result.child_artifact?.lineage.fork_checkpoint_id).toBe("chk_run_vertical_slice_ref_001_1");
 
     // Cycle detection test
-    const cyclicRunA: any = {
-      identity: { run_id: "run_A" },
-      lineage: { parent_run_id: "run_B" },
-    };
-    const cyclicRunB: any = {
-      identity: { run_id: "run_B" },
-      lineage: { parent_run_id: "run_A" },
-    };
-
     await saveCanonicalRun(runArtifactSchema.parse({
       ...verticalSliceArtifact,
       identity: { ...verticalSliceArtifact.identity, run_id: "run_cycle_a" },

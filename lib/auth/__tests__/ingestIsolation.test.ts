@@ -5,7 +5,6 @@ import { fileIntegrationStore } from "@/lib/integrations/integrationStore";
 describe("Ingest Isolation Layer (Sprint Item 7)", () => {
   const originalEnv = { ...process.env };
   let projectAKey: string;
-  let projectBKey: string;
 
   beforeEach(async () => {
     process.env = { ...originalEnv };
@@ -27,7 +26,6 @@ describe("Ingest Isolation Layer (Sprint Item 7)", () => {
     });
     const keyResultB = await fileIntegrationStore.generateIngestKey(integB.integrationId);
     expect(keyResultB).not.toBeNull();
-    projectBKey = keyResultB!.rawKey;
   });
 
   afterEach(() => {

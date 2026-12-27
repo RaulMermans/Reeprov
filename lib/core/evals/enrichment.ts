@@ -37,7 +37,7 @@ export async function enrichRunArtifactWithEvals(
   const now = new Date().toISOString();
 
   // 1. Annotate each eval result with evaluation provenance if not already set
-  const finalizedEvals: EvalResult[] = evalResults.map((ev, idx) => {
+  const finalizedEvals: EvalResult[] = evalResults.map((ev) => {
     return evalResultSchema.parse({
       ...ev,
       target_run_id: parsedArtifact.identity.run_id,
@@ -48,11 +48,7 @@ export async function enrichRunArtifactWithEvals(
     });
   });
 
-  // 2. Count passes and fails
-  const passedCount = finalizedEvals.filter((e) => e.passed).length;
-  const failedCount = finalizedEvals.filter((e) => !e.passed).length;
-
-  // 3. Generate VerificationEvents for lifecycle chronology
+  // 2. Generate VerificationEvents for lifecycle chronology
   const verificationEvents: VerificationEvent[] = finalizedEvals.map((ev, idx) => {
     return {
       event_id: `vevt_eval_${parsedArtifact.identity.run_id}_${idx}_${Date.now()}`,

@@ -13,8 +13,7 @@
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import {  join } from "node:path";
 import { runBenchmarkCase } from "../src/experiment";
 import { listBenchmarkCases, type Partition } from "../src/benchmark";
 import { createDetectorAccess } from "../src/detector";
@@ -30,7 +29,6 @@ function arg(flag: string): string | undefined {
   return process.argv[index + 1];
 }
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
 const defaultOutput = join(process.cwd(), "research/swarmguard-testbed/.output");
 
 if (!process.env["REEPROV_STORE_DIR"]) {

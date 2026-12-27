@@ -10,7 +10,6 @@ import {
 } from "../contextAnalyzer";
 import {
   contextIntelligenceReportSchema,
-  type ContextIntelligenceReport,
 } from "../../contracts/contextIntelligence";
 import {
   saveContextIntelligenceReport,

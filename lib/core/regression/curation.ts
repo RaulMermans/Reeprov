@@ -15,6 +15,7 @@
  * - Records durable provenance (source_run_id, incident, curated_by, failure_category).
  */
 
+import { ApiError } from "@/lib/api/apiError";
 import { type EvalCase } from "../contracts/evalDefinitions";
 import { saveRunAsEvalCase } from "../evals/persistence";
 import { getCanonicalRun } from "../capture/persistence";
@@ -40,7 +41,7 @@ export class RegressionCaseCuration {
   ): Promise<EvalCase & { dataset_id: string; dataset_version: number }> {
     const run = await getCanonicalRun(options.runId);
     if (!run) {
-      throw new Error(`Run "${options.runId}" not found; cannot curate into regression case.`);
+      throw new ApiError(404, "not_found", `Run "${options.runId}" not found.`, true);
     }
 
     const configHash = run.configuration_snapshot?.config_hash || "unknown_config";

@@ -10,11 +10,11 @@
  */
 
 import { readFileSync, existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { validateWorkflowSpec, validateTraceEvent } from "@/lib/proof-layer/index";
+import { validateWorkflowSpec } from "@/lib/proof-layer/index";
 import { fileRunStore } from "@/lib/runs/runStore";
 import { runRecordSchema, traceEventSchema, evalResultSchema } from "@/lib/proof-layer/schemas";
 import { generateRunId } from "@/lib/runs/runId";

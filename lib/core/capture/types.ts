@@ -4,18 +4,15 @@
 
 import type {
   ExecutionBoundary,
-  BoundaryType,
   ReplayabilityClass,
   SideEffectClass,
-  CapturedContentAvailability,
   RedactionStatus,
 } from "../contracts/replay";
 import type { ModelInvocation } from "../contracts/models";
 import type { ToolInvocation } from "../contracts/tools";
 import type { RetrievalOperation } from "../contracts/retrieval";
 import type { MemoryOperation, MemoryCategory, MemoryOperationType } from "../contracts/memory";
-import type { ContextSnapshot, ContextItem, ContextSourceType, ContextProvenance } from "../contracts/context";
-import type { RunArtifact } from "../contracts/runArtifact";
+import type { ContextSnapshot, ContextSourceType, ContextProvenance } from "../contracts/context";
 
 // ── Policy Configuration ────────────────────────────────────────────────────
 

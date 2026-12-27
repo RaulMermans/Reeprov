@@ -60,11 +60,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
     const body = await readJson(request);
-    await authorizeRequest(request, {
-      capability: "DASHBOARD_WRITE",
-      projectId: body.project_id ?? undefined,
-    });
     const action = body.action || "create";
 
     if (action === "revoke") {

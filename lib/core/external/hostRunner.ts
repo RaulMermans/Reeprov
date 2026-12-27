@@ -31,7 +31,6 @@ import type { ToolInvocation } from "../contracts/tools";
 import {
   type DivergenceType,
   type ReplayResult,
-  type ReplayDivergence,
   type ReplayEvent,
   type ReplayEventType,
   replayResultSchema,
@@ -57,7 +56,6 @@ import {
   toolBoundaryIdentity,
   type HostDependencies,
   type HostModelRequest,
-  type HostToolRequest,
   type ReeprovHostAdapter,
 } from "../../../packages/client-typescript/src/host";
 

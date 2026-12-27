@@ -104,6 +104,12 @@ export const fileIntegrationStore: IntegrationStore = {
     return integration;
   }),
 
+  restoreIntegration: locked(async (record): Promise<ProjectIntegration> => {
+    const integration = { ...record, integrationId: generateIntegrationId() };
+    await writeSavedIntegration(integration);
+    return integration;
+  }),
+
   async listIntegrations(filters): Promise<ProjectIntegration[]> {
     let entries = await readIndex();
     if (filters?.projectId) {

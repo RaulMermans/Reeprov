@@ -17,7 +17,6 @@ import { useDashboardAuth } from "@/lib/auth/dashboardAuthContext";
 import { exportReportMarkdown } from "@/lib/reports/exportMarkdown";
 import { DIRECT_ZIP_UPLOAD_MAX_BYTES, DIRECT_ZIP_UPLOAD_MAX_MB } from "@/lib/zip/limits";
 import { projectTypeLabel } from "@/lib/utils/format";
-import type { FormEvent } from "react";
 import type { ScanReport } from "@/lib/scanner/types";
 
 const ZIP_TOO_LARGE_CLIENT_MESSAGE = `This ZIP is too large for direct Vercel upload. Direct ZIP upload supports files up to ${DIRECT_ZIP_UPLOAD_MAX_MB} MB. Use GitHub repository scanning for larger repos.`;

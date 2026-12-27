@@ -34,7 +34,6 @@ import {
   type ApprovalEvidence,
   type SecurityEvent,
   type RunOutcome,
-  type RunEvidence,
   planEvidenceSchema,
   verificationEventSchema,
   testResultSchema,
@@ -1404,7 +1403,7 @@ export class ReeprovCaptureService {
       const artifact = await session.finishRun({ status: "completed" });
       return { result, artifact };
     } catch (err) {
-      const artifact = await session.finishRun({
+      await session.finishRun({
         status: "failed",
         error: { message: err instanceof Error ? err.message : String(err) },
       });

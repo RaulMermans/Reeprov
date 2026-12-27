@@ -24,7 +24,6 @@ export function computeGraphCompleteness(
   ).length;
 
   const agentsWithPrompts = manifestAgents.filter((a) => a.promptPaths.length > 0).length;
-  const agentsWithEvals = manifestAgents.filter((a) => a.evalPaths.length > 0).length;
 
   // Prompts explicitly referenced by agent manifests.
   const referencedPrompts = new Set(agents.flatMap((a) => a.promptPaths)).size;
@@ -76,7 +75,7 @@ export function computeGraphCompleteness(
     totalWorkflowSteps,
     workflowStepsWithPrompt: agentsWithPrompts,
     workflowStepsWithModel: stepsWithModel,
-    workflowStepsWithEval: agentsWithEvals,
+    workflowStepsWithEval: stepsWithEval,
     completenessScore,
   };
 }

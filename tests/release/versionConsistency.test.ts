@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it } from "vitest";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -68,7 +69,7 @@ describe("Release Version Consistency & Deterministic Alignment", () => {
   });
 
   describe("CLI execution of validate-release-version.mjs", () => {
-    const stripAnsi = (str: string) => str.replace(/\x1b\[[0-9;]*m/g, "");
+    const stripAnsi = stripVTControlCharacters;
 
     it("exits 0 with matching versions", () => {
       const rawOut = execFileSync(

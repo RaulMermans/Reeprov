@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AgentPulseCaptureService } from "../sdk";
 import { fixtureShape, goldenFixture } from "../../../../tests/helpers/goldenFixture";
 import { saveCanonicalRun, getCanonicalRun } from "../persistence";
-import { runArtifactSchema, type RunArtifact } from "../../contracts/runArtifact";
+import { runArtifactSchema } from "../../contracts/runArtifact";
 import { InMemoryContentStore, setContentStore } from "../contentStore";
 import { ReplayRuntime } from "../../replay/runtime";
 import { validateExecutionIntegrity } from "../integrity";

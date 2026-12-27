@@ -23,7 +23,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getRunStore, touchIntegrationForProject } from "@/lib/db/getStores";
 import { generateRunId } from "@/lib/runs/runId";
 import {

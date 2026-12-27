@@ -8,7 +8,6 @@
 import { modelInvocationSchema, type ModelInvocation } from "../../contracts/models";
 import { normalizeBoundary } from "../normalizeBoundary";
 import { buildContextSnapshot, type ContextItemInput } from "../contextSnapshotBuilder";
-import { hashPayload } from "../hashing";
 import { sanitizePayload, sanitizeCanonicalRecord } from "../redaction";
 import { resolvePolicy } from "../policy";
 import type { ModelCaptureInput, ModelCaptureResult, CapturePolicy } from "../types";

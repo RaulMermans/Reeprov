@@ -640,16 +640,17 @@
   {
    "id": "project-export",
    "area": "Operate and secure",
-   "name": "Project export",
-   "class": "IMPLEMENTED_UNVERIFIED",
+   "name": "Project export and import",
+   "class": "QUALIFIED",
    "evidence": [
-    "lib/projects/projectExport.ts",
-    "lib/projects/__tests__/projects.test.ts"
+    "tests/s34/portability.test.ts",
+    "scripts/qualify-crash.mjs",
+    "scripts/qualify-distribution.mjs"
    ],
    "runs": [
-    "ci"
+    "data-and-lifecycle"
    ],
-   "limits": "Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump."
+   "limits": "One project, between files and PostgreSQL in every direction. Without credentials, scan reports and the workflow registry, and never into a project that exists. Not a backup of the server: [portability](operations/project-portability.md)."
   },
   {
    "id": "cli",

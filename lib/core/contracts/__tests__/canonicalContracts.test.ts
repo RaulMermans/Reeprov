@@ -14,7 +14,6 @@ import {
 import {
   memoryOperationSchema,
   memoryCategorySchema,
-  memoryOperationTypeSchema,
 } from "../memory";
 import {
   evalResultSchema,

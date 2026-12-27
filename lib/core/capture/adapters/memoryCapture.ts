@@ -11,7 +11,6 @@ import {
   memoryOperationSchema,
   type MemoryOperation,
   type MemoryCategory,
-  type MemoryOperationType,
 } from "../../contracts/memory";
 import { normalizeBoundary } from "../normalizeBoundary";
 import { resolvePolicy } from "../policy";
@@ -27,7 +26,6 @@ export async function captureMemoryOperation(
 ): Promise<MemoryCaptureResult> {
   const policy = resolvePolicy(policyOverrides);
   const operationId = `mem_${input.runId}_${input.stepId || Date.now()}`;
-  const timestamp = input.timestamps.operationAt || new Date().toISOString();
 
   // 1. Determine boundary type and side effect class
   const isReadOp =

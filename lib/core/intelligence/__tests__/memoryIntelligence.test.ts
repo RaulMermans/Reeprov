@@ -4,12 +4,9 @@ import { join } from "node:path";
 import { runArtifactSchema, type RunArtifact } from "../../contracts/runArtifact";
 import {
   analyzeRunMemory,
-  buildMemoryLifecycles,
-  analyzeMemoryInjections,
 } from "../memoryAnalyzer";
 import {
   memoryIntelligenceReportSchema,
-  type MemoryIntelligenceReport,
 } from "../../contracts/memoryIntelligence";
 import {
   saveMemoryIntelligenceReport,

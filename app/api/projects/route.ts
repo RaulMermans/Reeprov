@@ -1,3 +1,4 @@
+import { readFields } from "@/lib/api/readJson";
 import { NextRequest, NextResponse } from "next/server";
 import { ProjectStore } from "@/lib/projects/projectStore";
 import { authorizeRequest } from "@/lib/auth/accessControl";
@@ -16,7 +17,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
+    const body = await readFields(request, {
+      string: ["id", "description", "language", "framework", "defaultWorkflowId", "repositoryUrl"],
+    });
 
     if (!body.name || typeof body.name !== "string" || !body.name.trim()) {
       return NextResponse.json(

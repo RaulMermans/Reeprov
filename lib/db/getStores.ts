@@ -24,7 +24,6 @@ import { fileDiagnosticStore } from "@/lib/diagnostics/fileDiagnosticStore";
 import { pgDiagnosticStore } from "@/lib/diagnostics/pgDiagnosticStore";
 import { authorizeRequest, AccessControlError, extractProvidedKey } from "@/lib/auth/accessControl";
 import { ApiError } from "@/lib/api/errors";
-import { hashIngestKey } from "@/lib/integrations/ingestKey";
 import type { IntegrationStore, ProjectIntegration } from "@/lib/integrations/integrationTypes";
 import type { RunStore } from "@/lib/runs/runTypes";
 import type { ReportStore } from "@/lib/reports/reportTypes";

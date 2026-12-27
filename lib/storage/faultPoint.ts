@@ -22,6 +22,7 @@ export const FAULT_POINTS = [
   "project.deleting",
   "journal.recovering",
   "migration.between",
+  "import.after_runs",
 ] as const;
 
 export type FaultPoint = (typeof FAULT_POINTS)[number];

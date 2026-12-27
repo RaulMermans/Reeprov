@@ -16,7 +16,7 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { TraceEvent, ToolCallRecord, EvalResult, RunRecord } from "@/lib/proof-layer/schemas";
+import type {  ToolCallRecord, RunRecord } from "@/lib/proof-layer/schemas";
 import type { AppendResult, RunStore, RunSummary, SavedRun, SaveRunResult } from "./runTypes";
 import { buildRunSummary } from "./runSummary";
 import { deleteStoredRun } from "./deleteRun";

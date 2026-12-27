@@ -15,7 +15,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getIntegrationStore } from "@/lib/db/getStores";
 
 type RouteContext = { params: Promise<{ integrationId: string }> };

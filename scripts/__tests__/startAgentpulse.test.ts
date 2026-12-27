@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   resolveLauncherConfig,
@@ -190,10 +191,9 @@ describe("Mode-Aware Launcher (start-agentpulse)", () => {
   });
 
   describe("resolveNextExecutable", () => {
-    it("locates next executable in cwd or falls back to 'next'", () => {
-      const exe = resolveNextExecutable(process.cwd());
-      expect(exe).toBeDefined();
-      expect(typeof exe).toBe("string");
+    it("finds the Next.js that this installation depends on, whatever the current directory is", () => {
+      vi.spyOn(process, "cwd").mockReturnValue("/");
+      expect(resolveNextExecutable()).toBe(resolve(import.meta.dirname, "../../node_modules/next/dist/bin/next"));
     });
   });
 

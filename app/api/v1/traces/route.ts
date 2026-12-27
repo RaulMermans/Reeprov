@@ -56,7 +56,8 @@ export async function POST(request: Request) {
         contentEncoding: request.headers.get("content-encoding"),
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : "malformed_otlp";
+      // The parser's own words quote the payload and say nothing about OTLP.
+      const message = error instanceof Error && !(error instanceof SyntaxError) ? error.message : "malformed_otlp";
       if (message.includes("too_large") || message === "payload_too_large" || message === "uncompressed_payload_too_large") {
         return NextResponse.json({ error: message }, { status: 413 });
       }

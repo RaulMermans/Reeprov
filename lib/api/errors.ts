@@ -13,6 +13,7 @@ export function apiErrorResponse(error: unknown) {
       error: apiError.error,
       message: apiError.message,
       recoverable: apiError.recoverable,
+      ...apiError.details,
     },
     { status: apiError.status },
   );

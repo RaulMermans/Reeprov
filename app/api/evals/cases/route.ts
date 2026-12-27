@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { saveRunAsEvalCase } from "@/lib/core/evals/persistence";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { readJson } from "@/lib/api/readJson";
+import { readFields } from "@/lib/api/readJson";
 
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await readJson(request);
+    const body = await readFields(request, {
+      string: ["run_id", "dataset_id", "case_name", "checkpoint_id"],
+      number: ["dataset_version"],
+      strings: ["tags"],
+    });
     const { run_id, dataset_id, dataset_version, case_name, checkpoint_id, expected, tags } = body;
 
     if (!run_id || !dataset_id || !case_name) {

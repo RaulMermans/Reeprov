@@ -16,9 +16,10 @@
  *     repositoryUrl?, language?, framework?, mode? }
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getIntegrationStore, getRunStore, getWorkflowStore } from "@/lib/db/getStores";
 import type {
   IntegrationLanguage,
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
 
-    const body = await request.json() as Record<string, unknown>;
+    const body = await readJsonObject(request);
 
     const projectId = body["projectId"];
     const projectName = body["projectName"];

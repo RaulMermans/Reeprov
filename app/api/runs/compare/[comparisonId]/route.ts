@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api/errors";
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
 import { getRunComparison } from "@/lib/core/comparison";
@@ -23,9 +24,6 @@ export async function GET(
     if (error instanceof AccessControlError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    return NextResponse.json(
-      { error: (error as Error).message },
-      { status: 500 }
-    );
+    return apiErrorResponse(error);
   }
 }

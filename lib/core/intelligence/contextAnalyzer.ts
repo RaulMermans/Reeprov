@@ -590,7 +590,6 @@ export function analyzeRunContext(
 ): ContextIntelligenceReport {
   const reportId = `ctx_rpt_${run.identity.run_id}_${Date.now()}`;
   const snapshots = run.context ?? [];
-  const runBoundaries = run.boundaries ?? [];
 
   const snapshotAnalyses: ContextSnapshotAnalysis[] = [];
   const runSignals: ContextDiagnosticSignal[] = [];

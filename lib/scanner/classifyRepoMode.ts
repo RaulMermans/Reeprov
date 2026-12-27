@@ -1,4 +1,4 @@
-import type { RepoFile, RepositoryMode, RepositoryModeResult, RepositoryModeScoringPolicy } from "./types";
+import type { RepoFile, RepositoryModeResult, RepositoryModeScoringPolicy } from "./types";
 
 // Path segments that indicate example/sample/demo content.
 const EXAMPLE_SEGMENTS = [

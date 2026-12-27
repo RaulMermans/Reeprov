@@ -67,6 +67,20 @@ const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: "project-imports",
+    up: async () => {
+      await getDb().unsafe(`
+        CREATE TABLE IF NOT EXISTS ap_project_imports (
+          project_id   TEXT PRIMARY KEY,
+          imported_at  TIMESTAMPTZ NOT NULL,
+          import_data  JSONB NOT NULL
+        );
+        ALTER TABLE ap_eval_results ADD COLUMN IF NOT EXISTS canonical_family TEXT;
+      `);
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version;

@@ -56,17 +56,17 @@ export const secretPatterns: SecretPattern[] = [
   // These fire only when the assigned value is long enough to plausibly be a secret.
   {
     name: "API key assignment",
-    regex: /\b[A-Z0-9_]*API[_-]?KEY\s*=\s*["']?([A-Za-z0-9+/=_\-]{20,})["']?/gi,
+    regex: /\b[A-Z0-9_]*API[_-]?KEY\s*=\s*["']?([A-Za-z0-9+/=_-]{20,})["']?/gi,
     confidence: "medium",
   },
   {
     name: "Secret assignment",
-    regex: /\b[A-Z0-9_]*SECRET[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_\-]{20,})["']?/gi,
+    regex: /\b[A-Z0-9_]*SECRET[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_-]{20,})["']?/gi,
     confidence: "medium",
   },
   {
     name: "Password assignment",
-    regex: /\b[A-Z0-9_]*PASSWORD[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_\-]{20,})["']?/gi,
+    regex: /\b[A-Z0-9_]*PASSWORD[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_-]{20,})["']?/gi,
     confidence: "medium",
   },
   // Token assignment: only match when the value looks like a credential, not
@@ -74,7 +74,7 @@ export const secretPatterns: SecretPattern[] = [
   // Requires the value to be ≥ 20 chars of base64/hex-like characters.
   {
     name: "Token assignment",
-    regex: /\b[A-Z_]*ACCESS[_-]?TOKEN[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_\-]{20,})["']?/gi,
+    regex: /\b[A-Z_]*ACCESS[_-]?TOKEN[A-Z0-9_]*\s*=\s*["']?([A-Za-z0-9+/=_-]{20,})["']?/gi,
     confidence: "medium",
   },
 ];

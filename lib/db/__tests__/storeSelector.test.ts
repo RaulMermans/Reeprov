@@ -9,7 +9,7 @@
  * in beforeEach/afterEach without needing vi.resetModules().
  */
 
-import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it } from "vitest";
 import { hasDatabaseUrl } from "@/lib/db/client";
 import { getIntegrationStore, getRunStore, getReportStore, getWorkflowStore } from "@/lib/db/getStores";
 import { fileIntegrationStore } from "@/lib/integrations/integrationStore";

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import type { ArmAggregate } from "@/lib/core/contracts/experiment";
 import type { campaignDefinition, campaignResult } from "@/lib/api/campaigns";
 
 type Campaign = ReturnType<typeof campaignDefinition>;
@@ -10,9 +9,7 @@ type CampaignResult = ReturnType<typeof campaignResult>;
 import type { EvalSuite } from "@/lib/core/contracts/evalDefinitions";
 
 export function EvaluationCampaignsView() {
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [suites, setSuites] = useState<EvalSuite[]>([]);
-  const [selectedExp, setSelectedExp] = useState<Campaign | null>(null);
   const [selectedResult, setSelectedResult] = useState<CampaignResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [executing, setExecuting] = useState(false);
@@ -26,7 +23,7 @@ export function EvaluationCampaignsView() {
   const [formVarType, setFormVarType] = useState<"prompt" | "context_exclusion" | "memory_exclusion">("prompt");
   const [formVarTarget, setFormVarTarget] = useState("system_prompt");
   const [formVarValues, setFormVarValues] = useState('["Prompt v8 (structured)", "Prompt v9 (concise)"]');
-  const [formMaxCost, setFormMaxCost] = useState(5.0);
+  const [formMaxCost] = useState(5.0);
   const [activeTab, setActiveTab] = useState<"results" | "new">("results");
   const [matrixPreview, setMatrixPreview] = useState<{ total_arms: number; total_trials: number; single_variable: boolean } | null>(null);
 
@@ -39,7 +36,6 @@ export function EvaluationCampaignsView() {
           fetch("/api/evals/suites").then((r) => (r.ok ? r.json() : { suites: [] })),
         ]);
 
-        setCampaigns(expRes.campaigns ?? []);
         setSuites(suitesRes.suites ?? []);
         if (expRes.results?.length > 0) {
           setSelectedResult(expRes.results[0]);

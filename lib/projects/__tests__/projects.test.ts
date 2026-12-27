@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { ProjectStore } from "../projectStore";
-import { ProjectExporter } from "../projectExport";
+import { exportProject } from "../portability/exportProject";
 import { ProjectDeletionManager } from "../projectDelete";
 import { computeCaptureReadiness } from "../captureReadiness";
 import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
@@ -55,12 +55,11 @@ describe("Canonical Project Store & Model", () => {
 });
 
 describe("Safe Project Export & Deletion", () => {
-  it("exports sanitized project bundle without exposing raw keys", async () => {
-    const bundle = await ProjectExporter.exportProject("autonomous-support-bot");
-    expect(bundle.project.id).toBe("autonomous-support-bot");
-    expect(bundle.project).not.toHaveProperty("ingestKeyPreview");
-    expect(bundle.version).toBe("1.0.0");
-    expect(Array.isArray(bundle.runs)).toBe(true);
+  it("exports the project without its ingest key's hash and preview", async () => {
+    const archive = await exportProject("autonomous-support-bot");
+    expect(archive).toMatchObject({ format: "reeprov.project", version: "2.0", project: { projectId: "autonomous-support-bot" }, entries: [] });
+    const text = JSON.stringify(archive);
+    for (const secret of ["ingestKeyPreview", "ingestKeyHash", "ree_live_"]) expect(text).not.toContain(secret);
   });
 
   it("previews deletion impact with resource counts", async () => {

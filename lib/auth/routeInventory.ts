@@ -250,7 +250,16 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
     isWrite: false,
     projectScope: "required",
     sensitivePayload: true,
-    description: "Sanitized project export without credentials.",
+    description: "Project archive: evidence, decisions and public runner keys, without credentials.",
+  },
+  {
+    pathPattern: "/api/project-imports",
+    methods: ["POST"],
+    capability: "ADMIN",
+    isWrite: true,
+    projectScope: "none",
+    sensitivePayload: true,
+    description: "Import a project archive, whole or not at all.",
   },
   {
     pathPattern: "/api/projects/[projectId]/readiness",
@@ -338,11 +347,11 @@ export const ROUTE_SECURITY_INVENTORY: RouteSecurityDeclaration[] = [
   {
     pathPattern: "/api/contracts",
     methods: ["GET"],
-    capability: "DASHBOARD_READ",
+    capability: "PROJECT_READ",
     isWrite: false,
     projectScope: "none",
     sensitivePayload: false,
-    description: "Versions and vocabulary of the boundary, host and replay contracts.",
+    description: "What this server speaks: API version, routes for project keys, replay and archive contracts.",
   },
   {
     pathPattern: "/api/runs/[runId]/replay-eligibility",

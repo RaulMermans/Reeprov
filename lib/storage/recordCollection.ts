@@ -51,8 +51,21 @@ export interface CollectionSpec<T> {
 
 export interface StoredFile { path: string; id?: string; problem?: string }
 
-/** Every collection, for verification and clean-up of the whole store. */
-export const collections: Array<{ name: string; files: () => Promise<StoredFile[]>; rows: () => Promise<StoredFile[]> }> = [];
+export interface AnyCollection {
+  name: string;
+  files: () => Promise<StoredFile[]>;
+  rows: () => Promise<StoredFile[]>;
+  /** Every readable record, by id. */
+  records: () => Promise<Map<string, unknown>>;
+  /** The record as this release reads it, with its id. Throws when it does not fit the schema. */
+  parse: (value: unknown) => { id: string; record: unknown };
+  /** Stores a record whose id is free. An existing one is never changed. */
+  insertNew: (value: unknown) => Promise<"CREATED" | "SAME" | "TAKEN">;
+  lockKey: (id: string) => string;
+}
+
+/** Every collection, for work on the whole store: verification, clean-up, export and import. */
+export const collections: AnyCollection[] = [];
 
 export function recordCollection<T>(spec: CollectionSpec<T>) {
   const suffix = spec.suffix ?? ".json";
@@ -100,6 +113,11 @@ export function recordCollection<T>(spec: CollectionSpec<T>) {
     return [...records.values()];
   }
 
+  const rowOf = (record: T) => ({
+    ...Object.fromEntries(Object.entries(spec.columns(record)).map(([column, value]) => [column, value ?? null])),
+    [spec.dataColumn]: getDb().json(sealRecord(spec.dbData?.(record) ?? record) as never),
+  });
+
   const collection = {
     lockKey,
 
@@ -118,8 +136,7 @@ export function recordCollection<T>(spec: CollectionSpec<T>) {
         }
         const sql = getDb();
         await guard?.(sql);
-        const row = Object.fromEntries(Object.entries(columns).map(([column, value]) => [column, value ?? null]));
-        const values = { ...row, [spec.dataColumn]: sql.json(sealRecord(spec.dbData?.(parsed) ?? parsed) as never) };
+        const values = rowOf(parsed);
         const updates = Object.keys(values).filter((column) => !spec.key.includes(column));
         await sql`
           INSERT INTO ${sql(spec.table)} ${sql(values)}
@@ -173,7 +190,9 @@ export function recordCollection<T>(spec: CollectionSpec<T>) {
         stored.push(record);
       }
       const order = (record: T) => String(spec.columns(record)[spec.orderBy] ?? "");
-      return stored.sort((a, b) => order(b).localeCompare(order(a)));
+      const id = (record: T) => fileId(spec.columns(record));
+      // Records of one request can carry the same time. Their order must not depend on the store.
+      return stored.sort((a, b) => order(b).localeCompare(order(a)) || (id(a) < id(b) ? 1 : -1));
     },
 
     async remove(key: Record<string, string | number>): Promise<void> {
@@ -216,8 +235,38 @@ export function recordCollection<T>(spec: CollectionSpec<T>) {
     },
   };
 
+  const same = (a: unknown, b: unknown) => sealRecord(a)["_integrity"] === sealRecord(b)["_integrity"];
+  const keyOf = (record: T) => {
+    const columns = spec.columns(record);
+    return Object.fromEntries(spec.key.map((column) => [column, columns[column] as string | number]));
+  };
+
   collections.push({
     name,
+    lockKey,
+    records: async () => new Map((await collection.list()).map((record) => [fileId(spec.columns(record)), record])),
+    parse(value) {
+      const record = spec.schema.parse(value);
+      return { id: fileId(spec.columns(record)), record };
+    },
+    async insertNew(value) {
+      const record = spec.schema.parse(value);
+      const id = fileId(spec.columns(record));
+      const compare = (existing: T | null) => (existing && same(existing, record) ? "SAME" as const : "TAKEN" as const);
+      if (hasDatabaseUrl()) {
+        // No lock: the key constraint decides, and thousands of locks are more than PostgreSQL has.
+        await ensureSchema();
+        const sql = getDb();
+        const { count } = await sql`INSERT INTO ${sql(spec.table)} ${sql(rowOf(record))} ON CONFLICT (${sql(spec.key)}) DO NOTHING`;
+        return count > 0 ? "CREATED" : compare(await collection.get(keyOf(record)));
+      }
+      return withStoreTransaction([lockKey(id)], async () => {
+        const existing = await collection.get(keyOf(record));
+        if (existing) return compare(existing);
+        await collection.save(record);
+        return "CREATED";
+      });
+    },
     async files() {
       const found: StoredFile[] = [];
       await eachFile((path, value) => {

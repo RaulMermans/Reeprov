@@ -1,3 +1,5 @@
+import { apiErrorResponse } from "@/lib/api/errors";
+import { parseField, readFields } from "@/lib/api/readJson";
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
@@ -26,17 +28,16 @@ export async function GET(request: NextRequest) {
     if (error instanceof AccessControlError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    return NextResponse.json(
-      { error: (error as Error).message },
-      { status: 500 }
-    );
+    return apiErrorResponse(error);
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_READ" });
-    const body = await request.json();
+    const body = await readFields(request, {
+      string: ["baseline_run_id", "candidate_run_id", "baseline_evaluation_run_id", "candidate_evaluation_run_id", "baseline_replay_id"],
+    });
     const {
       baseline_run_id, candidate_run_id, enable_semantic, policy,
       baseline_evaluation_run_id, candidate_evaluation_run_id, baseline_replay_id,
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Runs of different projects cannot be compared." }, { status: 409 });
     }
 
-    const parsedPolicy = policy ? comparisonPolicySchema.parse(policy) : undefined;
+    const parsedPolicy = policy ? parseField("policy", comparisonPolicySchema, policy) : undefined;
 
     const comparison = await compareRuns(baseline, candidate, {
       enableSemantic: Boolean(enable_semantic),
@@ -100,9 +101,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof AccessControlError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    return NextResponse.json(
-      { error: (error as Error).message },
-      { status: 500 }
-    );
+    return apiErrorResponse(error);
   }
 }

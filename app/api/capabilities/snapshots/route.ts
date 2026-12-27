@@ -1,3 +1,4 @@
+import { readFields } from "@/lib/api/readJson";
 import { NextRequest, NextResponse } from "next/server";
 import {
   listCapabilitySnapshots,
@@ -38,7 +39,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
+    const body = await readFields(request, {
+      string: ["agent_id", "agent_version", "configuration_hash", "suite_id", "dataset_id", "run_id", "project_id"],
+      number: ["suite_version", "dataset_version"],
+      boolean: ["persist"],
+    });
     const {
       agent_id,
       agent_version = "1.0.0",

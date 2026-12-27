@@ -33,7 +33,7 @@ import { EvidenceCorruptError, readOwnedJson, writeOwnedJson } from "@/lib/stora
 import { isSealed, openRecord, sealRecord } from "@/lib/storage/sealedRecord";
 import { settleStore, storeRoot, withRunTransaction } from "@/lib/storage/storeTransaction";
 import { readSavedRun, writeSavedRun } from "../../runs/runStore";
-import { insertProjectedRecords, wholeMs } from "../../runs/pgRunStore";
+import { insertProjectedRecords, insertRunRow, restoreRunRow, wholeMs } from "../../runs/pgRunStore";
 
 export const canonicalDir = () => join(storeRoot(), "runs");
 export const canonicalRunId = (artifact: { identity?: { run_id?: string } }) => artifact?.identity?.run_id;
@@ -138,6 +138,32 @@ export async function saveCanonicalRun(artifact: RunArtifact): Promise<{ success
 }
 
 /** Runs inside a store transaction: everything here is stored, or nothing. */
+/**
+ * Stores an imported run as it was, times included. False when the id is taken.
+ * Call it in the import's transaction. In PostgreSQL it takes no lock of its
+ * own: the key constraint decides, and one lock per run is more than the
+ * server has for a large project.
+ */
+export async function restoreRun(saved: SavedRun, canonical: RunArtifact | null): Promise<boolean> {
+  const runId = saved.runRecord.run_id;
+  if (hasDatabaseUrl()) {
+    const sql = getDb();
+    if (!(await insertRunRow(sql, saved))) return false;
+    await insertProjectedRecords(sql, saved);
+    if (canonical) {
+      await persistCanonicalRun(canonical);
+      await restoreRunRow(sql, saved);
+    }
+    return true;
+  }
+  return withRunTransaction(runId, async () => {
+    if ((await readSavedRun(runId)) || (await readStoredArtifact(runId))) return false;
+    if (canonical) await persistCanonicalRun(canonical);
+    await writeSavedRun(saved);
+    return true;
+  });
+}
+
 async function persistCanonicalRun(received: RunArtifact): Promise<{ success: boolean; runId: string }> {
   const startMs = Date.now();
   const runId = received.identity.run_id;

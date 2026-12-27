@@ -21,7 +21,6 @@ export function RunSummaryView({
   evalResults = [],
   artifact,
   onInspectTrace,
-  onCompare,
   onReplay,
   onFork,
 }: RunSummaryViewProps) {

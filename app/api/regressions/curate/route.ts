@@ -2,12 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { RegressionCaseCuration } from "@/lib/core/regression/curation";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { readJson } from "@/lib/api/readJson";
+import { readFields } from "@/lib/api/readJson";
 
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await readJson(request);
+    const body = await readFields(request, {
+      string: ["run_id", "dataset_id", "case_name", "failure_category", "curated_by", "source_incident"],
+      number: ["dataset_version"],
+      strings: ["tags"],
+    });
     const {
       run_id,
       dataset_id,

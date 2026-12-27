@@ -83,6 +83,24 @@ export const pgIntegrationStore: IntegrationStore = {
     return rowToIntegration(rows[0] as Record<string, unknown>);
   },
 
+  async restoreIntegration(record): Promise<ProjectIntegration> {
+    await ensureSchema();
+    const date = (value: string | undefined) => (value ? new Date(value) : null);
+    const rows = await getDb()`
+      INSERT INTO ap_integrations (
+        integration_id, project_id, project_name, description, default_workflow_id, repository_url, language, framework,
+        status, mode, last_event_at, last_run_id, last_run_status, run_count, created_at, updated_at
+      ) VALUES (
+        ${generateIntegrationId()}, ${record.projectId}, ${record.projectName}, ${record.description ?? null},
+        ${record.defaultWorkflowId ?? null}, ${record.repositoryUrl ?? null}, ${record.language ?? null}, ${record.framework ?? null},
+        ${record.status}, ${record.mode}, ${date(record.lastEventAt)}, ${record.lastRunId ?? null}, ${record.lastRunStatus ?? null},
+        ${record.runCount}, ${date(record.createdAt)}, ${date(record.updatedAt)}
+      )
+      RETURNING *
+    `;
+    return rowToIntegration(rows[0] as Record<string, unknown>);
+  },
+
   async listIntegrations(filters): Promise<ProjectIntegration[]> {
     await ensureSchema();
     const sql = getDb();

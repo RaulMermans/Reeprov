@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   canonicalJsonStringify,
-  computeSha256,
-  computeSha512,
   hashPayload,
   verifyPayloadHash,
 } from "../hashing";

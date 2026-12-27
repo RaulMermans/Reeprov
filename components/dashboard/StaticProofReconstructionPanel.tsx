@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -56,7 +55,6 @@ function MappingRow({ label, value, total }: { label: string; value: number; tot
 }
 
 export function StaticProofReconstructionPanel({ report }: Props) {
-  const router = useRouter();
   const { onUnauthorized } = useDashboardAuth();
   const [reconstruction, setReconstruction] = useState<StaticProofReconstruction | null>(null);
   const [loading, setLoading] = useState(false);

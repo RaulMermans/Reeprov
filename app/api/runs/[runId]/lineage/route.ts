@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import {
   getParentRun,
@@ -51,7 +51,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     return NextResponse.json({
       run_id: runId,
       parent_run_id: canonical.lineage?.parent_run_id ?? null,
-      root_run_id: canonical.lineage?.root_run_id ?? runId,
+      root_run_id: canonical.lineage?.root_run_id ?? root?.identity.run_id ?? runId,
       fork_checkpoint_id: canonical.lineage?.fork_checkpoint_id ?? null,
       fork_step_id: canonical.lineage?.fork_step_id ?? null,
       mutations: canonical.lineage?.mutations ?? [],

@@ -13,7 +13,8 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { getOperatingMode, isLoopbackAddress, validateHostBinding, type OperatingMode } from "../lib/auth/operatingMode";
@@ -138,15 +139,18 @@ export function validateLauncherConfig(
   };
 }
 
-/**
- * Resolves the Next.js CLI executable path.
- */
-export function resolveNextExecutable(cwd: string = process.cwd()): string {
-  const localNext = resolve(cwd, "node_modules/.bin/next");
-  if (existsSync(localNext)) {
-    return localNext;
-  }
-  return "next";
+/** Where Reeprov is installed: this repository, or `node_modules/reeprov` of whoever installed the package. */
+const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+
+/** The Next.js command line that this installation of Reeprov depends on. */
+export function resolveNextExecutable(from: string = packageRoot): string {
+  return createRequire(resolve(from, "package.json")).resolve("next/dist/bin/next");
+}
+
+/** The server runs in the package's directory, so paths that were given relative to the caller's are made absolute. */
+function absolutePaths(env: NodeJS.ProcessEnv): Record<string, string> {
+  const names = ["REEPROV_HOME", "REEPROV_STORE_DIR", "AGENTPULSE_HOME", "AGENTPULSE_STORE_DIR"];
+  return Object.fromEntries(names.filter((name) => env[name]).map((name) => [name, resolve(env[name]!)]));
 }
 
 /**
@@ -181,70 +185,28 @@ export async function runLauncher(options?: {
     throw new Error(validation.error);
   }
 
-  const standaloneServer = resolve(process.cwd(), ".next/standalone/server.js");
   // A local `next build` does not copy public/ and .next/static into the
-  // standalone directory. Docker does that explicitly; local npm start uses
-  // next start unless a packaged standalone runtime is requested.
-  if (!config.isDev && env.REEPROV_USE_STANDALONE === "true" && existsSync(standaloneServer)) {
-    console.log(`[Reeprov] Launching standalone server: ${process.execPath} ${standaloneServer}`);
-    const child = spawn(process.execPath, [standaloneServer], {
-      stdio: "inherit",
-      env: {
-        ...env,
-        REEPROV_MODE: config.mode,
-        REEPROV_HOST: config.host,
-        AGENTPULSE_MODE: config.mode,
-        AGENTPULSE_HOST: config.host,
-        HOSTNAME: config.host,
-        PORT: String(config.port),
-      },
-      shell: process.platform === "win32",
-    });
-
-    child.on("error", (err) => {
-      console.error(`[Reeprov] Failed to spawn standalone process: ${err.message}`);
-      if (exitOnError) {
-        process.exit(1);
-      }
-    });
-
-    child.on("exit", (code, signal) => {
-      if (signal) {
-        process.kill(process.pid, signal);
-      } else if (exitOnError) {
-        process.exit(code ?? 0);
-      }
-    });
-
-    const forwardSignal = (sig: NodeJS.Signals) => {
-      if (child && !child.killed) {
-        child.kill(sig);
-      }
-    };
-
-    process.on("SIGINT", () => forwardSignal("SIGINT"));
-    process.on("SIGTERM", () => forwardSignal("SIGTERM"));
-
-    return child;
+  // standalone directory. Docker does that explicitly; everything else uses
+  // `next start` unless a packaged standalone runtime is requested.
+  const standaloneServer = resolve(packageRoot, ".next/standalone/server.js");
+  const standalone = !config.isDev && env.REEPROV_USE_STANDALONE === "true" && existsSync(standaloneServer);
+  if (!standalone && !config.isDev && !existsSync(resolve(packageRoot, ".next/BUILD_ID"))) {
+    const error = `There is no production build in ${packageRoot}. Run "npm run build" there first.`;
+    console.error(error);
+    if (exitOnError) process.exit(1);
+    throw new Error(error);
   }
+  const command = standalone
+    ? [standaloneServer]
+    : [resolveNextExecutable(), config.isDev ? "dev" : "start", "-H", config.host, "-p", String(config.port), ...config.extraArgs];
+  console.log(`[Reeprov] Starting: ${process.execPath} ${command.join(" ")}`);
 
-  const nextBin = resolveNextExecutable(process.cwd());
-  const nextSubcommand = config.isDev ? "dev" : "start";
-  const nextArgs = [
-    nextSubcommand,
-    "-H",
-    config.host,
-    "-p",
-    String(config.port),
-    ...config.extraArgs,
-  ];
-
-  console.log(`[Reeprov] Spawning: ${nextBin} ${nextArgs.join(" ")}`);
-
-  const child = spawn(nextBin, nextArgs, {
+  const child = spawn(process.execPath, command, {
+    cwd: packageRoot,
     stdio: "inherit",
     env: {
       ...env,
+      ...absolutePaths(env),
       REEPROV_MODE: config.mode,
       REEPROV_HOST: config.host,
       AGENTPULSE_MODE: config.mode,
@@ -252,11 +214,10 @@ export async function runLauncher(options?: {
       HOSTNAME: config.host,
       PORT: String(config.port),
     },
-    shell: process.platform === "win32",
   });
 
   child.on("error", (err) => {
-    console.error(`[Reeprov] Failed to spawn Next.js process: ${err.message}`);
+    console.error(`[Reeprov] The server could not be started: ${err.message}`);
     if (exitOnError) {
       process.exit(1);
     }
