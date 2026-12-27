@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Upgrade steps for this release
+- **PostgreSQL** goes to schema 3 with the first request. Back up first, and stop servers of earlier releases: they refuse the newer schema. [Upgrade](docs/operations/migration-and-recovery.md)
+- `POST /api/projects` with an id that exists answers 409 `project_exists`. It was 500.
+
+### Added
+- Projects can be imported: `reeprov project export` and `import`, `POST /api/project-imports`. The archive now holds everything, with checksums. Exports of version 1.0.0 cannot be imported. [Portability](docs/operations/project-portability.md)
+- The server, Studio and command as one npm package, built by `npm run release:build`. **Not published.** It runs from any directory.
+- `GET /api/contracts` answers project keys, with the API version and the routes that they open.
+- [Developer guide](docs/developer-guide.md), whose commands CI runs as written.
+
+### Fixed
+- Dashboard routes answer damaged JSON and wrong types with 400, not 500, and no error names internals.
+- PostgreSQL lost the canonical family of a recorded evaluation, and lists could come in another order than with files.
+- A lineage that names no root run shows its real root.
+- The scanner counted agents where it meant workflow stages with an evaluation.
+
 ### Upgrade steps for release gates
 - **Datasets** stored earlier can gate again after `reeprov dataset release <id>@<version>`. They could change before, so nothing releases them automatically.
 - **Baselines** approved earlier have no record of their evidence and answer `NOT_COMPARABLE`. Approve new ones.

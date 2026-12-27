@@ -1,5 +1,7 @@
 # Deployment Checklist
 
+> New here? Start with the [developer guide](developer-guide.md): installation, files or PostgreSQL, Docker, keys, upgrade. This page is about Vercel and about checking a private deployment.
+
 Reeprov is a private personal dashboard. Deploy it only with server-side secrets, read-only GitHub access, and API access-key protection.
 
 ## Local Validation
@@ -39,8 +41,8 @@ If a future scheduled scan workflow is added, it should use only a server-side r
 
 Production persistence uses Postgres via `lib/db/`. `lib/db/getStores.ts` selects `pg*Store` implementations whenever `DATABASE_URL` is set, and throws a startup error if `NODE_ENV=production` and `DATABASE_URL` is unset — there is no silent fallback to file storage in production.
 
-- Tables are prefixed `ap_`: `ap_integrations`, `ap_runs`, `ap_trace_events`, `ap_tool_calls`, `ap_eval_results`, `ap_reports`, `ap_workflow_specs`.
-- Schema migration (`lib/db/migrate.ts`) only adds tables, columns and indexes, and is safe to run on every cold start. Going back to an earlier release needs no down-migration: it ignores the additions.
+- Tables are prefixed `ap_`. `GET /api/storage/health` lists them.
+- Schema migration (`lib/db/migrate.ts`) only adds tables, columns and indexes, and is safe to run on every cold start. **Going back to an earlier release needs the backup:** it refuses a newer schema (503 `schema_too_new`). [Upgrade and recovery](operations/migration-and-recovery.md).
 - TLS follows `sslmode` in `DATABASE_URL`: `disable`, `require`, `verify-full` and the other libpq values. Without it, remote hosts use TLS and local ones do not.
 - If the database cannot be reached, requests fail. Nothing is written to files in its place.
 - `ensureSchema()` runs automatically before every Postgres store call (via a wrapping proxy in `getStores.ts`), so a fresh database self-migrates on first request.
@@ -58,7 +60,7 @@ If `DATABASE_URL` is unset locally, Reeprov falls back to file-backed stores und
 | Route | Auth | Purpose |
 |-------|------|---------|
 | `GET /api/health` | None | Lightweight liveness check, no database access. Returns `{ ok, environment, version, time }`. Safe for uptime monitors. |
-| `GET /api/storage/health` | `x-reeprov-key` | Storage diagnostics: `{ driver, databaseUrlPresent, tablesPresent, missingTables, runCount, environment, version }`. In production this should report `driver: "postgres"`, all 7 `ap_%` tables in `tablesPresent`, and `missingTables: []`. |
+| `GET /api/storage/health` | `x-reeprov-key` | Storage diagnostics: `{ driver, databaseUrlPresent, tablesPresent, missingTables, runCount, environment, version }`. In production this should report `driver: "postgres"`, `missingTables: []`. |
 | `POST /api/admin/migrate` | `x-reeprov-key` | Runs `ensureSchema()` then returns `{ ok: true, ...storageHealth }`. Use after provisioning a new database or to confirm migrations applied. |
 
 `environment` is derived from Vercel's `VERCEL_ENV` (`production` / `preview` / `development`), falling back to `NODE_ENV`. `version` is the short Vercel git commit SHA (`VERCEL_GIT_COMMIT_SHA`), falling back to the `package.json` version.
@@ -139,7 +141,7 @@ Vercel builds run in a clean environment each time, so the cache restore timeout
 18. Call `POST /api/traces/events` without a key and confirm 401.
 19. Call `POST /api/traces/events` with a malformed event body and confirm 400 with an error message.
 20. Call `POST /api/traces/events` with a duplicate `event_id` and confirm 200 with `{ appended: false }`.
-21. Call `GET /api/runs` with the ingest key and confirm runs are listed.
+21. Call `GET /api/runs` with the ingest key and confirm 403.
 22. If `REEPROV_STORE_DIR=/tmp/reeprov` on Vercel, confirm run data appears after ingestion.
    Note: data will be lost on redeployment or if a different function instance handles the request.
 

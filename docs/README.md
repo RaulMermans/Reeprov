@@ -5,6 +5,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 ---
 
 ## 1. Getting Started
+- **[Developer guide](developer-guide.md)** — Install, record, evaluate, block a regression, move and upgrade. CI runs its commands.
 - [Quick Start Guide](../README.md#quick-start) — Local clone, installation, and first launch.
 - [Migration Guide](migration/agentpulse-to-reeprov.md) — Upgrading from AgentPulse to Reeprov.
 - [Connect Your Agent](product/connect-agent.md) — unified five-stage onboarding.
@@ -19,6 +20,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 28 replay and checkpoints](sprints/S28-replay-and-checkpoints.md) · [acceptance](testing/S28-acceptance.md)
 - [Sprint 29 evidence integrity](sprints/S29-evidence-integrity.md) · [acceptance](testing/S29-acceptance.md)
 - [Sprint 32 release gates in CI](sprints/S32-continuous-reliability.md) · [acceptance](testing/S32-acceptance.md)
+- [Sprint 34 distribution and adoption](sprints/S34-distribution-and-adoption.md) · [acceptance](testing/S34-acceptance.md)
 - **[Block a release from CI](integrations/ci-release-gate.md)** — with [the gate contract](evaluation/release-gate.md) and [datasets](evaluation/datasets.md).
 - **[Replay contracts](replay/host-contract.md)** — make an agent replayable, with or without Studio.
 - [Investigation architecture](architecture/investigations.md)
@@ -93,6 +95,8 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Trace Schema](trace_schema.md) — Canonical trace event schema.
 - [Workflow Specification](workflow_spec.md) — Declarative agent workflow schemas.
 - [Evaluation Plan](evaluation_plan.md) — Evaluation framework design.
+- [Move a project between servers](operations/project-portability.md) — Archive format, guarantees and limits.
+- [Publication checklist](releases/publication-checklist.md) · [External adoption test](testing/external-adoption-protocol.md) — Both open.
 - [Upgrade, backup and recovery](operations/migration-and-recovery.md) — For operators.
 - [Deployment Guide](DEPLOYMENT.md) — Infrastructure deployment options.
 - [Roadmap](ROADMAP.md) — The way to V1.0, and history.

@@ -1,5 +1,7 @@
 # First-Run Onboarding Experience
 
+> To install and connect an agent step by step, also without Studio: [developer guide](../developer-guide.md).
+
 When an operator launches Reeprov for the first time, the Studio automatically detects that no projects or traces exist and presents the **First-Run Onboarding Experience**.
 
 ## Onboarding Flow

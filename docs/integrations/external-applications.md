@@ -1,6 +1,6 @@
 # Show reliability information in your own application
 
-For an application with its own backend and interface that wants to show what Reeprov knows about its agents. Reeprov needs no change and no Studio.
+For any application, whatever it is built with, that has its own backend and interface that wants to show what Reeprov knows about its agents. Reeprov needs no change and no Studio.
 
 ## Setup
 
@@ -17,10 +17,30 @@ if (!res.ok) throw new Error(`Reeprov answered ${res.status}`);
 const { evidence, evaluations, replays, gates } = await res.json();
 ```
 
+## Before you rely on it
+
+`GET /api/contracts` takes any project key and answers with `api.version`, `api.server_version`, the replay and archive versions, and `endpoints`: every route that a project key opens, and which kind of key. It is made from the server's own access rules. Stop, or show "unknown", if `api.version` is not the one you know. [What is stable](../architecture/api-stability.md)
+
+## Connect your records to Reeprov's
+
+Store Reeprov's ids with your own record of the execution.
+
+| Id | From | Finds |
+| --- | --- | --- |
+| `run_id` | `startRun`. Or send your own: any id that is unique on the server | `/api/runs/{id}/reliability` |
+| `workflow_id` | You choose it | Which agent or process it was |
+| `candidate_ref` | You send it to the gate, for example a commit | The decision about that version |
+| `gate_id`, `baseline_id`, `evaluation_run_id` | The gate's answer | The decision, and what it was made from |
+
+Deleting a run in Reeprov does not tell your application. Expect 404 for an id that you stored.
+
+[`status.mjs`](../../examples/release-gate/status.mjs) is a complete example, and CI runs it with a key that only reads.
+
 ## Endpoints for a read-only key
 
 | Request | Gives | Scope |
 | --- | --- | --- |
+| `GET /api/contracts` | Versions, and the routes for project keys | `runs:read` |
 | `GET /api/runs` | The runs of the key's project, without free text | `runs:read` |
 | `GET /api/runs/{id}/reliability` | State of the evidence, evaluations, replays, forks, gates, and who produced what | `runs:read` |
 | `GET /api/baselines?project_id=…` | The approved baselines, with suite and dataset version | `runs:read` |
@@ -54,4 +74,4 @@ The server never runs agent code, so no endpoint starts a replay. Run `reeprov h
 
 ## Not there yet
 
-Requirements for later work, not implemented: short-lived tokens for browsers, components to embed, an MCP server, notifications when a run changes, and keys that cover several projects.
+Possible after V1.0 if somebody needs them, not implemented: short-lived tokens for browsers, components to embed, an MCP server, notifications when a run changes, and keys that cover several projects.
