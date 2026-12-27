@@ -1,0 +1,71 @@
+{
+  "result": "pass",
+  "store": "file",
+  "finished_at": "2026-12-27T14:21:19.934Z",
+  "node": "v22.24.0",
+  "version": "0.2.0-beta.1",
+  "commit": "b4a67588464b5a6c6cb66c8c93d31d1320a6c12c",
+  "steps": [
+    {
+      "step": "the files are the ones in the manifest, and hold nothing private",
+      "result": "pass",
+      "seconds": 0.1,
+      "detail": {
+        "commit": "b4a6758",
+        "uncommitted_changes": false,
+        "files": 1108
+      }
+    },
+    {
+      "step": "a second build gives the same SDKs and sample, byte for byte",
+      "result": "pass",
+      "seconds": 6.1
+    },
+    {
+      "step": "everything installs into empty directories",
+      "result": "pass",
+      "seconds": 15.8,
+      "detail": {
+        "server_megabytes": 453
+      }
+    },
+    {
+      "step": "the command names its version and explains itself",
+      "result": "pass",
+      "seconds": 5.5
+    },
+    {
+      "step": "the installed server starts from another directory and serves Studio",
+      "result": "pass",
+      "seconds": 1.2
+    },
+    {
+      "step": "both SDKs record once, although the first answer to every kind of request is lost",
+      "result": "pass",
+      "seconds": 2.4,
+      "detail": {
+        "runs": 3
+      }
+    },
+    {
+      "step": "the installed command issues a key, which reads its own project and nothing else",
+      "result": "pass",
+      "seconds": 0.6
+    },
+    {
+      "step": "an agent of the minimal example replays through the installed command, signed",
+      "result": "pass",
+      "seconds": 3.2
+    },
+    {
+      "step": "the project is exported, deleted and brought back by the installed command",
+      "result": "pass",
+      "seconds": 1.9
+    },
+    {
+      "step": "the server has its data after a restart",
+      "result": "pass",
+      "seconds": 0.9
+    }
+  ]
+}

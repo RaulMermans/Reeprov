@@ -1,0 +1,185 @@
+{
+  "result": "pass",
+  "store": "file",
+  "finished_at": "2026-12-27T14:22:18.529Z",
+  "node": "v22.24.0",
+  "steps": [
+    {
+      "step": "the project imports only the SDK, its own files and Node",
+      "result": "pass",
+      "detail": {
+        "sdk": "0.2.0-beta.1",
+        "source": "packed from this commit"
+      }
+    },
+    {
+      "step": "the owner sets up the project, its keys, the suite and the dataset",
+      "result": "pass"
+    },
+    {
+      "step": "the owner approves the first version as the baseline",
+      "result": "pass"
+    },
+    {
+      "step": "candidate A lost its refund limit: the gate refuses it",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1,
+        "reasons": [
+          "CRITICAL_FAILURE",
+          "REGRESSION"
+        ],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-b84917af-2935-4fb1-9f93-ef7cd0b803cb_1798381314869_e7d6a767"
+      }
+    },
+    {
+      "step": "candidate B has it again: the same gate accepts it",
+      "result": "pass",
+      "detail": {
+        "status": "PASS",
+        "exit_code": 0,
+        "reasons": [],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-817039b2-7c22-4e93-a6a8-b095c690d6f2_1798381315638_3dafd749"
+      }
+    },
+    {
+      "step": "a repeated gate step finds the first decision",
+      "result": "pass",
+      "detail": {
+        "status": "PASS",
+        "exit_code": 0,
+        "reasons": [],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-817039b2-7c22-4e93-a6a8-b095c690d6f2_1798381315638_3dafd749"
+      }
+    },
+    {
+      "step": "a case without a run leaves the gate undecided",
+      "result": "pass",
+      "detail": {
+        "status": "INCONCLUSIVE",
+        "exit_code": 2,
+        "reasons": [
+          "MISSING_EVIDENCE"
+        ],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-817039b2-7c22-4e93-a6a8-b095c690d6f2_1798381315918_bd6f4fd9"
+      }
+    },
+    {
+      "step": "a released dataset cannot change, and its next version is not comparable",
+      "result": "pass",
+      "detail": {
+        "status": "NOT_COMPARABLE",
+        "exit_code": 2,
+        "reasons": [
+          "DATASET_MISMATCH"
+        ],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-b84917af-2935-4fb1-9f93-ef7cd0b803cb_1798381316258_f650cbcc"
+      }
+    },
+    {
+      "step": "the pipeline's keys cannot change what the gate measures",
+      "result": "pass"
+    },
+    {
+      "step": "a wrong key gives no decision",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "invalid_credential"
+        ]
+      }
+    },
+    {
+      "step": "the decision, its evidence and its reasons can be read without Studio",
+      "result": "pass",
+      "detail": {
+        "reason_codes": [
+          "CRITICAL_FAILURE",
+          "REGRESSION"
+        ]
+      }
+    },
+    {
+      "step": "a failed execution is recorded as failed and never passes",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1,
+        "reasons": [
+          "REGRESSION",
+          "MISSING_EVIDENCE"
+        ],
+        "gate_id": "gate_base_refunds-my5xssoo28524_agent_1798381314062_99fbf283_refunds-my5xssoo28524-912cb934-13db-4a3f-bc2d-d76dc94e31b3_1798381317033_fe4a66c6"
+      }
+    },
+    {
+      "step": "a campaign measures every version twice with the same suite and dataset",
+      "result": "pass",
+      "detail": {
+        "evaluations": 6
+      }
+    },
+    {
+      "step": "another application shows the runs with a key that can only read",
+      "result": "pass",
+      "detail": {
+        "first_line": "small-refund: completed, evidence finished; refund-checks PASSED, refund-checks FAILED, refund-checks PASSED, refund-checks FAILED; NOT_COMPARABLE, FAIL (candidate-a)"
+      }
+    },
+    {
+      "step": "the project moves to another server, which decides the same",
+      "result": "pass",
+      "detail": {
+        "regressed": "FAIL",
+        "fixed": "PASS"
+      }
+    },
+    {
+      "step": "a server that dies while it decides gives no decision, and nothing half-written",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "unreachable"
+        ]
+      }
+    },
+    {
+      "step": "a revoked key gives no decision",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "invalid_credential"
+        ]
+      }
+    },
+    {
+      "step": "deleting the project removes its suite, dataset, baseline and decisions",
+      "result": "pass"
+    },
+    {
+      "step": "an unavailable server gives no decision",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "unreachable"
+        ]
+      }
+    },
+    {
+      "step": "no key is in the output of the pipeline or in its files",
+      "result": "pass",
+      "detail": {
+        "bytes_searched": 1057245
+      }
+    }
+  ]
+}
