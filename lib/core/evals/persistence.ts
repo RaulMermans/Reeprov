@@ -237,7 +237,7 @@ export async function saveRunAsEvalCase(
 ): Promise<EvalCase & { dataset_id: string; dataset_version: number }> {
   const artifact = await getCanonicalRun(runId);
   if (!artifact) {
-    throw new Error(`Run ${runId} not found; cannot create eval case`);
+    throw new ApiError(404, "not_found", `Run "${runId}" not found.`, true);
   }
 
   const caseId = `case_run_${fileKey(runId)}_${randomUUID().slice(0, 8)}`;

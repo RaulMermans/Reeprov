@@ -3,7 +3,6 @@ import JSZip from "jszip";
 import { shouldIgnorePath } from "@/lib/scanner/ignoreRules";
 import {
   defaultZipExtractLimits,
-  type ExtractedZipFile,
   type SafeExtractZipResult,
   type ZipExtractLimits,
   type ZipIgnoredFile,

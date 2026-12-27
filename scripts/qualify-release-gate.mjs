@@ -8,7 +8,10 @@
  * It talks to a production server over HTTP, with the keys a pipeline has.
  * Needs `npm run build` first.
  *
- * GATE_DATABASE_URL uses PostgreSQL. GATE_SDK=published installs the SDK from
+ * With REEPROV_INSTALLED, that server is the installed npm package.
+ *
+ * GATE_DATABASE_URL uses PostgreSQL, and files for the server that the project
+ * is recovered on. GATE_SDK=published installs the SDK from
  * npm. GATE_EVIDENCE writes the results to that file.
  */
 import assert from "node:assert/strict";
@@ -28,6 +31,8 @@ const accessKey = `owner-${stamp}`;
 const work = await mkdtemp(join(tmpdir(), "reeprov-gate-"));
 const app = join(work, "refund-agent");
 const studio = new StudioServer({ accessKey, store: join(work, "store"), databaseUrl, verbose: Boolean(process.env.GATE_VERBOSE) });
+/** The server that the project moves to: always on files. */
+const other = new StudioServer({ accessKey, store: join(work, "other-store") });
 const steps = [];
 /** Everything that a pipeline would have logged. */
 const logged = [];
@@ -55,7 +60,7 @@ async function must(file, args, env) {
   return result.stdout.trim();
 }
 const owner = () => ({ REEPROV_URL: studio.url, REEPROV_ACCESS_KEY: accessKey, REEPROV_PROJECT_ID: project });
-const pipeline = () => ({ REEPROV_URL: studio.url, REEPROV_PROJECT_ID: project, ...keys });
+const pipeline = () => ({ REEPROV_URL: studio.url, REEPROV_PROJECT_ID: project, REEPROV_INGEST_KEY: keys.REEPROV_INGEST_KEY, REEPROV_GATE_KEY: keys.REEPROV_GATE_KEY });
 
 const record = async (config, out, dataset = "refund-cases@1") => {
   await must("node", ["run-cases.mjs", "--config", `config/${config}.json`, "--dataset", dataset, "--out", out], pipeline());
@@ -93,7 +98,7 @@ async function main() {
     return { sdk: JSON.parse(await readFile(join(app, "node_modules/@reeprov/client/package.json"), "utf8")).version, source: published ? "npm" : "packed from this commit" };
   });
 
-  await step("the owner sets up the project, its two pipeline keys, the suite and the dataset", async () => {
+  await step("the owner sets up the project, its keys, the suite and the dataset", async () => {
     await must("node", ["setup.mjs"], owner());
     keys = Object.fromEntries((await readFile(join(app, "keys.env"), "utf8")).trim().split("\n").map((l) => l.split("=")));
     await rm(join(app, "keys.env"));
@@ -178,6 +183,49 @@ async function main() {
     return { reason_codes: stored.gateResult.reason_codes };
   });
 
+  await step("a failed execution is recorded as failed and never passes", async () => {
+    const runs = await record("outage", "runs-outage.json");
+    const { body } = await studio.api("GET", `/api/runs/${runs["small-refund"]}/reliability`, undefined, keys.REEPROV_READ_KEY);
+    assert.deepEqual([body.status.toLowerCase(), body.evidence.state], ["failed", "FINISHED"]);
+    const result = await gate("runs-outage.json", ["--ref", "candidate-outage"]);
+    assert.notEqual(result.code, 0);
+    return result.detail;
+  });
+
+  await step("a campaign measures every version twice with the same suite and dataset", async () => {
+    await must("node", ["campaign.mjs", "--dataset", "refund-cases@1", "--suite", "refund-checks@1", "--repeat", "2", "approved", "regressed", "fixed"], pipeline());
+    const { results } = JSON.parse(await readFile(join(app, "campaign.json"), "utf8"));
+    const verdicts = results.map((r) => `${r.version} ${r.verdict}`);
+    assert.deepEqual(verdicts, ["approved PASSED", "approved PASSED", "regressed FAILED", "regressed FAILED", "fixed PASSED", "fixed PASSED"]);
+    return { evaluations: results.length };
+  });
+
+  await step("another application shows the runs with a key that can only read", async () => {
+    const shown = await must("node", ["status.mjs", "runs-a.json"], { REEPROV_URL: studio.url, REEPROV_READ_KEY: keys.REEPROV_READ_KEY });
+    assert.match(shown, /over-limit: completed, evidence finished; .*FAILED.*; .*FAIL \(candidate-a\)/);
+    assert.equal((await studio.api("POST", "/api/regressions/gate", {}, keys.REEPROV_READ_KEY)).status, 403);
+    return { first_line: shown.split("\n")[0] };
+  });
+
+  await step("the project moves to another server, which decides the same", async () => {
+    await must("node", ["archive.mjs", "export", "project.json"], owner());
+    await other.start();
+    const there = { ...owner(), REEPROV_URL: other.url };
+    await must("node", ["archive.mjs", "import", "project.json"], there);
+    for (const [name, value] of Object.entries(keys)) {
+      assert.ok(!(await readFile(join(app, "project.json"), "utf8")).includes(value), name);
+      assert.ok([401, 403].includes((await other.api("GET", `/api/regressions/gate?id=${refused.gate_id}`, undefined, value)).status), name);
+    }
+    const kept = await other.ok("GET", `/api/regressions/gate?id=${refused.gate_id}`);
+    assert.deepEqual(kept.gateResult.reason_codes, refused.reason_codes);
+    const { key } = await other.ok("POST", `/api/projects/${project}/credentials`, { role: "gate", label: "ci" });
+    const env = { REEPROV_URL: other.url, REEPROV_GATE_KEY: key };
+    const a = await expectGate(1, refused.reason_codes, "runs-a.json", ["--ref", "moved-a"], env);
+    const b = await expectGate(0, [], "runs-b.json", ["--ref", "moved-b"], env);
+    await other.kill();
+    return { regressed: a.status, fixed: b.status };
+  });
+
   await step("a server that dies while it decides gives no decision, and nothing half-written", async () => {
     await studio.kill();
     await studio.start({ REEPROV_FAULT_POINT: "tx.before_commit" });
@@ -227,7 +275,7 @@ try {
   failure = error;
   console.error(error);
 } finally {
-  await studio.kill();
+  await Promise.all([studio.kill(), other.kill()]);
   await rm(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 const report = { result: failure ? "fail" : "pass", store: databaseUrl ? "postgres" : "file", finished_at: new Date().toISOString(), node: process.version, steps, ...(failure ? { error: String(failure.message ?? failure).slice(0, 2000) } : {}) };

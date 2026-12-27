@@ -10,7 +10,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { requireRunAccess } from "@/lib/auth/runAccess";
 import { inlinePayloads } from "@/lib/core/capture/payloads";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";

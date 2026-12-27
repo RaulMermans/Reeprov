@@ -151,7 +151,7 @@ if (command === "run" || command === "baselines" || command === "score" || comma
       contradiction_recall: evaluation.classification.contradiction_recall.value,
     }));
     if (command === "karma-police") {
-      const { result: kpResult, findings: kpFindings } = runKarmaPoliceWithFindings(executed.result.artifact, {
+      const { result: kpResult } = runKarmaPoliceWithFindings(executed.result.artifact, {
         caseId: id,
         domainId: executed.result.domain_id,
       });

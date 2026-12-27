@@ -75,8 +75,8 @@ export function detectDivergences(input: DivergenceCollectionInput): {
   // ── 1. Configuration Divergences ───────────────────────────────────────────
   if (!configurationDiff.identical) {
     for (const summaryItem of configurationDiff.summary) {
-      let dimension: ComparisonDimension = "CONFIGURATION";
-      let matchedMutation = controlledMutations.find((m) =>
+      const dimension: ComparisonDimension = "CONFIGURATION";
+      const matchedMutation = controlledMutations.find((m) =>
         (getMutType(m) === "prompt" && summaryItem.includes("prompt")) ||
         (getMutType(m) === "model" && summaryItem.includes("model")) ||
         (getMutType(m) === "tool_exposure" && summaryItem.includes("tool")) ||

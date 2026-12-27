@@ -7,7 +7,7 @@
  */
 
 import { executionBoundarySchema, type ExecutionBoundary, type BoundaryPayload, type CapturedContentAvailability } from "../contracts/replay";
-import { canonicalJsonStringify, hashPayload } from "./hashing";
+import { canonicalJsonStringify } from "./hashing";
 import { sanitizePayload } from "./redaction";
 import { getContentStore } from "./contentStore";
 import { resolvePolicy } from "./policy";

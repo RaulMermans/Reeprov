@@ -53,6 +53,7 @@ export const REEPROV_TABLES = [
   "ap_project_credentials",
   "ap_runner_keys",
   "ap_result_challenges",
+  "ap_project_imports",
 ] as const;
 
 /** Legacy alias during AgentPulse -> Reeprov migration */

@@ -414,7 +414,7 @@ export function ContextIntelligenceStudio({ runId }: { runId: string }) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="font-mono text-xs font-semibold text-slate-900">
-                          Query: "{adm.query}"
+                          Query: &ldquo;{adm.query}&rdquo;
                         </span>
                         {adm.service_name && (
                           <span className="ml-2 text-[11px] text-slate-500 font-mono">({adm.service_name})</span>

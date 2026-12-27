@@ -3,7 +3,6 @@ import { authorizeRequest, AccessControlError } from "../accessControl";
 import { getOperatingMode, isLoopbackAddress, validateHostBinding } from "../operatingMode";
 import { createSessionToken, verifySessionToken, revokeSessionToken, SESSION_COOKIE_NAME } from "../session";
 import { fileIntegrationStore } from "@/lib/integrations/integrationStore";
-import { hashIngestKey } from "@/lib/integrations/ingestKey";
 
 describe("Operating Modes & Loopback Privacy Guarantee", () => {
   const originalEnv = { ...process.env };

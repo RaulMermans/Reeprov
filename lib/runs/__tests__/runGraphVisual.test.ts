@@ -18,9 +18,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildRunGraph } from "@/lib/runs/runGraph";
 import type {
-  EvalResult,
+  
   RunRecord,
-  ToolCallRecord,
   TraceEvent,
   WorkflowEdge,
   WorkflowNode,

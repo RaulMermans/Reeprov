@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
 import { requireIngestAuth } from "@/lib/db/getStores";
 import { fileIntegrationStore } from "@/lib/integrations/integrationStore";
-import { ReeprovClient, AgentPulseClient } from "@/packages/client-typescript/src/index";
+import { ReeprovClient } from "@/packages/client-typescript/src/index";
 import { getCanonicalRun, saveCanonicalRun } from "@/lib/core/capture/persistence";
 import { runArtifactSchema } from "@/lib/core/contracts/runArtifact";
 import { computeCaptureReadiness } from "@/lib/projects/captureReadiness";
@@ -16,7 +16,6 @@ import { isRequestHttps, getSessionCookieOptions } from "@/lib/auth/session";
 describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
   const originalEnv = { ...process.env };
   let projectAKey: string;
-  let projectBKey: string;
 
   beforeAll(async () => {
     const fixtureDir = path.resolve(process.cwd(), "tests/fixtures/dogfood");
@@ -57,8 +56,7 @@ describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
       projectId: "project-external",
       projectName: "Other External Agent",
     });
-    const keyB = await fileIntegrationStore.generateIngestKey(integB.integrationId);
-    projectBKey = keyB!.rawKey;
+    await fileIntegrationStore.generateIngestKey(integB.integrationId);
   });
 
   afterEach(() => {

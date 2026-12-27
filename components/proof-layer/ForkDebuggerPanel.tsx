@@ -49,7 +49,7 @@ export function ForkDebuggerPanel({ runId }: { runId: string }) {
   >("tool_result_override");
   const [targetIdentifier, setTargetIdentifier] = useState("get_customer_account");
   const [mutatedValueRaw, setMutatedValueRaw] = useState('{\n  "customerId": "cus_1001",\n  "balance": 300,\n  "currency": "USD",\n  "status": "active"\n}');
-  const [description, setDescription] = useState("Controlled fork test mutation");
+  const [description] = useState("Controlled fork test mutation");
 
   // Fork Execution state
   const [forking, setForking] = useState(false);

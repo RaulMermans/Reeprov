@@ -1,5 +1,5 @@
 /**
- * Runner keys, project credentials and storage maintenance.
+ * Runner keys, project credentials, project archives and storage maintenance.
  *
  *   reeprov runner-key create --out <private.pem>
  *   reeprov runner-key import --from <file.pem> --out <private.pem>
@@ -12,21 +12,25 @@
  *   reeprov credentials list --project <id>
  *   reeprov credentials revoke --project <id> --id <credential id>
  *
+ *   reeprov project export --project <id> --out <file> [--allow-incomplete]
+ *   reeprov project import --from <file> [--dry-run]
+ *
  *   reeprov storage verify | gc [--apply] | quarantine --run <id>
  *
  * create, import and show work on this machine only: a private key is never
- * sent anywhere. The commands with --project talk to a running server
+ * sent anywhere. project and the commands with --project talk to a running server
  * (--server, REEPROV_URL, or http://127.0.0.1:3000) as its owner, with
  * REEPROV_ACCESS_KEY. storage works on the store that this environment names.
  */
 
-import { chmod, open, readFile } from "node:fs/promises";
+import { chmod, open, readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getReeprovEnv } from "../lib/config/env";
 import { generateRunnerKey, keyFingerprint, publicKeyPem, readPrivateKey } from "../lib/core/attestation/envelope";
+import type { ProjectArchive } from "../lib/projects/portability/format";
 import { parseFlags, type Flags } from "./lib/flags";
 
-export const ACCESS_COMMANDS = ["runner-key", "credentials", "storage"] as const;
+export const ACCESS_COMMANDS = ["runner-key", "credentials", "project", "storage"] as const;
 
 const USAGE = `Usage:
   reeprov runner-key create --out <private.pem>
@@ -38,6 +42,8 @@ const USAGE = `Usage:
   reeprov credentials issue --project <id> --role read|runner|gate --label <text> [--content] [--expires-days <n>]
   reeprov credentials list --project <id>
   reeprov credentials revoke --project <id> --id <credential id>
+  reeprov project export --project <id> --out <file> [--allow-incomplete]
+  reeprov project import --from <file> [--dry-run]
   reeprov storage verify | gc [--apply] | quarantine --run <id>`;
 
 class UsageError extends Error {}
@@ -59,17 +65,26 @@ async function writePrivateKey(path: string, pem: string): Promise<void> {
   await chmod(resolve(path), 0o600);
 }
 
-async function asOwner(flags: Flags, method: string, path: string, body?: unknown): Promise<unknown> {
+const asOwner = async (flags: Flags, method: string, path: string, body?: unknown): Promise<unknown> =>
+  JSON.parse(await textAsOwner(flags, method, path, body === undefined ? undefined : JSON.stringify(body)));
+
+async function textAsOwner(flags: Flags, method: string, path: string, body?: string): Promise<string> {
   const server = typeof flags["server"] === "string" ? flags["server"] : getReeprovEnv("REEPROV_URL") ?? "http://127.0.0.1:3000";
   const key = getReeprovEnv("REEPROV_ACCESS_KEY");
   const response = await fetch(`${server.replace(/\/+$/, "")}${path}`, {
     method,
     headers: { "content-type": "application/json", ...(key ? { "x-reeprov-key": key } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body,
   });
-  const answer = await response.json().catch(() => ({})) as { message?: string; error?: string };
-  if (!response.ok) throw new Error(`HTTP ${response.status}: ${answer.message ?? answer.error ?? "refused"}`);
-  return answer;
+  const text = await response.text();
+  if (response.ok) return text;
+  let answer: { message?: string; error?: string } = {};
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    // a proxy's page
+  }
+  throw new Error(`HTTP ${response.status}: ${answer.message ?? answer.error ?? "refused"}`);
 }
 
 async function runnerKey(action: string | undefined, flags: Flags): Promise<unknown> {
@@ -116,6 +131,25 @@ async function credentials(action: string | undefined, flags: Flags): Promise<un
   throw new UsageError("Unknown credentials command.");
 }
 
+async function project(action: string | undefined, flags: Flags): Promise<unknown> {
+  if (action === "export") {
+    const out = resolve(need(flags, "out"));
+    const path = `/api/projects/${encodeURIComponent(need(flags, "project"))}/export${flags["allow-incomplete"] === true ? "?allow_incomplete=true" : ""}`;
+    const text = await textAsOwner(flags, "GET", path);
+    const { digest, counts, missing_references, omitted } = JSON.parse(text) as ProjectArchive;
+    // Complete or absent: a file that a full disk cut short must not look like an archive.
+    const partial = `${out}.partial`;
+    await writeFile(partial, text, { mode: 0o600 });
+    await rename(partial, out);
+    return { written: out, digest, counts, missing_references: missing_references.length, omitted };
+  }
+  if (action === "import") {
+    const text = await readFile(resolve(need(flags, "from")), "utf8");
+    return JSON.parse(await textAsOwner(flags, "POST", `/api/project-imports${flags["dry-run"] === true ? "?dry_run=true" : ""}`, text));
+  }
+  throw new UsageError("Unknown project command.");
+}
+
 /** Prints JSON, so that scripts and people read the same. */
 export async function runAccessCli(argv: string[]): Promise<number> {
   const [command, action] = argv;
@@ -123,6 +157,7 @@ export async function runAccessCli(argv: string[]): Promise<number> {
   try {
     if (command === "runner-key") console.log(JSON.stringify(await runnerKey(action, flags), null, 2));
     else if (command === "credentials") console.log(JSON.stringify(await credentials(action, flags), null, 2));
+    else if (command === "project") console.log(JSON.stringify(await project(action, flags), null, 2));
     else return await storage(action, flags);
     return 0;
   } catch (error) {

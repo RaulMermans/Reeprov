@@ -95,7 +95,7 @@ jobs:
       - name: SDK tests
         run: npm run test:sdk
       - name: Data integrity on files and PostgreSQL
-        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s32 tests/s19/postgres.test.ts
+        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s32 tests/s34 tests/s19/postgres.test.ts
       - name: Build Studio
         run: npm run build
       - name: Golden lifecycle on files
@@ -248,6 +248,101 @@ jobs:
           path: |
             release-gate-*.json
             gate-candidate-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # What a stranger installs: the packed server, command and SDKs, in empty directories, and the
+  # developer guide as it is written. Publishes nothing.
+  distribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      PG: postgres://postgres@127.0.0.1:5432
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      # The release before this one, for the upgrade.
+      - name: Checkout Sprint 33
+        uses: actions/checkout@v4
+        with:
+          ref: 0887f43fa27ebba71534f6d1e772849b8b2d69e6
+          path: .earlier-release
+      - name: Move it out of this checkout
+        run: mv .earlier-release "$RUNNER_TEMP/earlier"
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --quiet uv==0.11.32
+          npm ci
+      - name: Build this release and the earlier one
+        run: |
+          npm run build
+          (cd "$RUNNER_TEMP/earlier" && npm ci && npm run build)
+      - name: Create databases
+        run: for name in dist gate guide upgrade; do psql "$PG" -c "CREATE DATABASE $name"; done
+      - name: Build the packages
+        run: npm run release:build
+      - name: Install and use the packages, on files
+        run: npm run test:distribution
+        env:
+          DIST_EVIDENCE: distribution-files.json
+          DIST_KEEP: ${{ runner.temp }}/installed
+      - name: Install and use the packages, on PostgreSQL
+        run: npm run test:distribution
+        env:
+          DIST_EVIDENCE: distribution-postgres.json
+          DIST_DATABASE_URL: ${{ env.PG }}/dist
+      - name: The reference project against the installed server, on files and PostgreSQL
+        run: |
+          export REEPROV_INSTALLED="$(cat "$RUNNER_TEMP/installed")"
+          GATE_EVIDENCE=reference-files.json npm run test:release-gate
+          GATE_EVIDENCE=reference-postgres.json GATE_DATABASE_URL="$PG/gate" npm run test:release-gate
+      - name: Upgrade from Sprint 33 and back, on files and PostgreSQL
+        run: |
+          export REEPROV_INSTALLED="$(cat "$RUNNER_TEMP/installed")" UPGRADE_FROM="$RUNNER_TEMP/earlier"
+          UPGRADE_EVIDENCE=upgrade-files.json npm run test:upgrade
+          UPGRADE_EVIDENCE=upgrade-postgres.json UPGRADE_DATABASE_URL="$PG/upgrade" npm run test:upgrade
+      - name: The developer guide as written
+        run: npm run test:guide
+        env:
+          GUIDE_DATABASE_URL: ${{ env.PG }}/guide
+      - name: The Docker part of the developer guide
+        run: npm run test:guide
+        env:
+          GUIDE_DOCKER: "1"
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/release/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-evidence
+          path: |
+            distribution-*.json
+            reference-*.json
+            upgrade-*.json
           if-no-files-found: ignore
           retention-days: 30
 

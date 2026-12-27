@@ -1,21 +1,14 @@
 import { fixtureShape, goldenFixture } from "../../../../tests/helpers/goldenFixture";
 import { describe, it, expect, beforeEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
 import {
   agentConfigurationSnapshotSchema,
   buildAgentConfigurationSnapshot,
-  computeConfigurationHashes,
   diffConfiguration,
-  normalizeConfigurationSets,
-  sanitizeConfigurationInput,
   type AgentConfigurationSnapshot,
 } from "../configuration";
 import {
   planEvidenceSchema,
   verificationEventSchema,
-  testResultSchema,
-  reviewResultSchema,
   approvalEvidenceSchema,
   securityEventSchema,
   runOutcomeSchema,
@@ -28,7 +21,7 @@ import {
 } from "../evidence";
 import { runArtifactSchema, type RunArtifact } from "../runArtifact";
 import { CaptureSession } from "../../capture/sdk";
-import { saveCanonicalRun, getCanonicalRun } from "../../capture/persistence";
+import {  getCanonicalRun } from "../../capture/persistence";
 import { ForkRuntime } from "../../fork/runtime";
 import { runCli } from "../../../../scripts/pulse-cli";
 

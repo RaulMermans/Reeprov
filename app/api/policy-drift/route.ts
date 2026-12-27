@@ -1,9 +1,9 @@
+import { readFields } from "@/lib/api/readJson";
 import { NextRequest, NextResponse } from "next/server";
 import {
   listPolicyDriftReports,
   getPolicyDriftReport,
   getPolicyBehaviorSnapshot,
-  savePolicyBehaviorSnapshot,
 } from "@/lib/core/policyDrift/persistence";
 import { PolicySnapshotEngine } from "@/lib/core/policyDrift/snapshot";
 import { PolicyDriftDetector } from "@/lib/core/policyDrift/detector";
@@ -35,7 +35,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
+    const body = await readFields(request, {
+      string: ["baseline_run_id", "candidate_run_id", "baseline_snapshot_id", "candidate_snapshot_id", "policy_id"],
+      number: ["policy_version"],
+      boolean: ["persist"],
+    });
     const {
       baseline_run_id,
       candidate_run_id,

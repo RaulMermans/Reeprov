@@ -13,8 +13,7 @@
  */
 
 import { z } from "zod";
-import { experimentMutationSchema, type ExperimentMutation } from "./lineage";
-import { hashPayload } from "../capture/hashing";
+import { experimentMutationSchema } from "./lineage";
 
 export const CANONICAL_EXPERIMENT_SCHEMA_VERSION = "1.0.0";
 

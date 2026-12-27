@@ -1,7 +1,7 @@
 /**
  * Sprint 18 real incident-triage experiment: host replay, host fork, compare, eval, verify, persist.
  */
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -134,7 +134,7 @@ describe("S18 incident-triage qualification", () => {
       experimentId: expId,
     });
     expect(resolved.resolution?.verificationStatus).toBe("verified");
-    // eslint-disable-next-line no-console
+     
     const demoEvidence = {
       generatedAt: new Date().toISOString(),
       source: "tests/s18/qualification.test.ts",

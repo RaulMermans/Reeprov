@@ -11,7 +11,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getReeprovHome, getPrivacyPosture, getStorageSubdirectories } from "../lib/storage/dataPath";
 import { ProjectStore } from "../lib/projects/projectStore";
-import { ProjectExporter } from "../lib/projects/projectExport";
+import { exportProject } from "../lib/projects/portability/exportProject";
 import { DemoProjectManager } from "../lib/projects/demoProject";
 import { getCanonicalRun } from "../lib/core/capture/persistence";
 import { runArtifactSchema, type RunArtifact } from "../lib/core/contracts/runArtifact";
@@ -57,14 +57,11 @@ import {
 } from "../lib/core/regression";
 import {
   listCapabilitySnapshots,
-  getCapabilitySnapshot,
   CapabilityDriftEngine,
-  CapabilitySnapshotEngine,
 } from "../lib/core/capability";
 import {
   PolicySnapshotEngine,
   PolicyDriftDetector,
-  getPolicyBehaviorSnapshot,
 } from "../lib/core/policyDrift";
 
 export interface BaselineListCliOptions {
@@ -717,7 +714,8 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     reeprov data-path [--json]              Inspect storage data root and privacy posture
     reeprov migrate-brand [opts]            Safely migrate ~/.agentpulse data to ~/.reeprov
     reeprov projects list [--json]          List configured projects and ingest keys
-    reeprov export project <id> [--out <f>] Export complete project bundle
+    reeprov project export --project <id> --out <file>   Archive one project
+    reeprov project import --from <file> [--dry-run]     Bring an archive into a server, whole or not at all
     reeprov demo setup [--json]             Initialize deterministic demo project
     reeprov demo reset [--json]             Reset demo project to clean state
     reeprov diff <run-a> <run-b> [opts]     Side-by-side execution comparison
@@ -1770,28 +1768,14 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     }
 
     if (options.command === "project-export") {
-      const bundle = await ProjectExporter.exportProject(options.projectId);
-      if (options.outPath) {
-        await writeFile(resolve(process.cwd(), options.outPath), JSON.stringify(bundle, null, 2), "utf8");
-        if (!options.json) {
-          console.log(`\nExported project "${bundle.project.name}" (${options.projectId}) to ${options.outPath}`);
-          console.log(`Contents: ${bundle.runs.length} runs, ${bundle.evalSuites.length} eval suites, ${bundle.evalDatasets.length} datasets, ${bundle.baselines.length} baselines.\n`);
-        }
-      }
+      const archive = await exportProject(options.projectId);
+      const text = JSON.stringify(archive);
+      if (options.outPath) await writeFile(resolve(process.cwd(), options.outPath), text, { encoding: "utf8", mode: 0o600 });
       if (options.json) {
-        console.log(JSON.stringify(bundle, null, 2));
-      } else if (!options.outPath) {
-        console.log(`\n========================================================================`);
-        console.log(` Reeprov Project Export: ${bundle.project.name} (${bundle.project.id})`);
-        console.log(`========================================================================`);
-        console.log(`Exported At:   ${bundle.exportedAt}`);
-        console.log(`Format:        v${bundle.version}`);
-        console.log(`Runs:          ${bundle.runs.length}`);
-        console.log(`Eval Suites:   ${bundle.evalSuites.length}`);
-        console.log(`Eval Datasets: ${bundle.evalDatasets.length}`);
-        console.log(`Baselines:     ${bundle.baselines.length}`);
-        console.log(`(Use --out <path> to save to file, or --json to output raw JSON)`);
-        console.log(`========================================================================\n`);
+        console.log(text);
+      } else {
+        console.log(`Project ${archive.project.projectId}: ${Object.entries(archive.counts).map(([kind, n]) => `${n} ${kind}`).join(", ") || "no records"}.`);
+        console.log(options.outPath ? `Written to ${options.outPath}` : "Use --out <path> to save the archive, or --json to print it.");
       }
       return 0;
     }

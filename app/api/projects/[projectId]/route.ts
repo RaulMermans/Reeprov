@@ -1,3 +1,4 @@
+import { readFields } from "@/lib/api/readJson";
 import { NextRequest, NextResponse } from "next/server";
 import { ProjectStore } from "@/lib/projects/projectStore";
 import { ProjectDeletionManager } from "@/lib/projects/projectDelete";
@@ -29,7 +30,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const { projectId } = await params;
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE", projectId });
 
-    const body = await request.json();
+    const body = await readFields(request, {
+      string: ["name", "status", "description", "language", "framework", "defaultWorkflowId", "repositoryUrl"],
+    });
     const updated = await ProjectStore.updateProject(projectId, body);
 
     if (!updated) {

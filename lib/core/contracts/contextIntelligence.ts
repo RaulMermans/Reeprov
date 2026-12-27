@@ -13,8 +13,6 @@ import { z } from "zod";
 import {
   contextSourceTypeSchema,
   tokenMeasurementMethodSchema,
-  type ContextSourceType,
-  type TokenMeasurementMethod,
 } from "./context";
 
 export const CONTEXT_INTELLIGENCE_SCHEMA_VERSION = "1.0.0-alpha";

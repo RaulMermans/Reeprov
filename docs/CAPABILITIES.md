@@ -8,9 +8,9 @@ This is the only place that states how mature a capability is. Its source is [ca
 
 | Class | Meaning | Count |
 | --- | --- | --- |
-| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 25 |
+| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 26 |
 | PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 8 |
-| IMPLEMENTED_UNVERIFIED | The code exists; nothing proves the whole path | 4 |
+| IMPLEMENTED_UNVERIFIED | The code exists; nothing proves the whole path | 3 |
 | EXPERIMENTAL | Usable, may change, not to be relied on | 3 |
 | PLANNED | Not implemented | 1 |
 | UNSUPPORTED | Not implemented and not promised | 5 |
@@ -100,10 +100,10 @@ Where the evidence runs:
 | Read-only, runner and gate credentials (`scoped-credentials`) | QUALIFIED | [scopedAccess.test.ts](../tests/s29/scopedAccess.test.ts), [qualify-replay.mjs](../scripts/qualify-replay.mjs), [gateCredential.test.ts](../tests/s32/gateCredential.test.ts), [qualify-release-gate.mjs](../scripts/qualify-release-gate.mjs) | ci | One project per key. For a backend: there are no short-lived tokens for browsers. |
 | Access modes (`access-modes`) | QUALIFIED | [routeSecurityContract.test.ts](../lib/auth/__tests__/routeSecurityContract.test.ts), [selfHosted.test.ts](../lib/auth/__tests__/selfHosted.test.ts), [accessBoundary.test.ts](../tests/s26/accessBoundary.test.ts), [localTrust.test.ts](../tests/s27/localTrust.test.ts), [qualify-local-trust.mjs](../scripts/qualify-local-trust.mjs) | ci | One owner. personal_local answers only connections from the same machine, however the server was started. Behind a proxy, use self_hosted. |
 | Multiple users or tenants (`multi-user`) | UNSUPPORTED | none | nothing | One access key per deployment. |
-| Project export (`project-export`) | IMPLEMENTED_UNVERIFIED | [projectExport.ts](../lib/projects/projectExport.ts), [projects.test.ts](../lib/projects/__tests__/projects.test.ts) | ci | Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump. |
-| Command line (`cli`) | PARTIALLY_QUALIFIED | [cli.test.ts](../tests/s26/cli.test.ts), [persistenceAndCli.test.ts](../lib/core/evals/__tests__/persistenceAndCli.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-replay.mjs](../scripts/qualify-replay.mjs) | ci | Runs from a checkout. Not published. |
+| Project export and import (`project-export`) | QUALIFIED | [portability.test.ts](../tests/s34/portability.test.ts), [qualify-crash.mjs](../scripts/qualify-crash.mjs), [qualify-distribution.mjs](../scripts/qualify-distribution.mjs) | ci | One project, between files and PostgreSQL in every direction. Without credentials, scan reports and the workflow registry, and never into a project that exists. Not a backup of the server: [portability](operations/project-portability.md). |
+| Command line (`cli`) | PARTIALLY_QUALIFIED | [cli.test.ts](../tests/s26/cli.test.ts), [persistenceAndCli.test.ts](../lib/core/evals/__tests__/persistenceAndCli.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-replay.mjs](../scripts/qualify-replay.mjs), [qualify-distribution.mjs](../scripts/qualify-distribution.mjs), [qualify-guide.mjs](../scripts/qualify-guide.mjs) | ci | Runs from the packed npm package or a checkout. The package is not published. Commands outside the developer guide are tested less. |
 | Container image (`container`) | PARTIALLY_QUALIFIED | [Dockerfile](../Dockerfile), [cloud-demo.yml](../.github/workflows/cloud-demo.yml) | ci, local | CI builds and starts both images. An upgrade on an existing volume was not tested. |
-| SDKs on npm and PyPI (`sdk-registries`) | PARTIALLY_QUALIFIED | [qualify-connectivity.mjs](../scripts/qualify-connectivity.mjs), [api-stability.md](../docs/architecture/api-stability.md) | ci | Only 0.1.0-beta.1 / 0.1.0b1 are published. CI installs and runs those. The current version is not published. |
+| SDKs on npm and PyPI (`sdk-registries`) | PARTIALLY_QUALIFIED | [qualify-connectivity.mjs](../scripts/qualify-connectivity.mjs), [qualify-distribution.mjs](../scripts/qualify-distribution.mjs), [api-stability.md](../docs/architecture/api-stability.md) | ci | Only 0.1.0-beta.1 / 0.1.0b1 are published. CI installs and runs those, and the packed files of the current version. That version is not published. |
 | Repository scanner (`repository-scanner`) | PARTIALLY_QUALIFIED | [scanner.test.ts](../lib/scanner/__tests__/scanner.test.ts), [governance.test.ts](../lib/scanner/__tests__/governance.test.ts) | ci | Static files only. Reading from GitHub was not part of this qualification. |
 | LLM auditors (`llm-auditors`) | IMPLEMENTED_UNVERIFIED | [client.ts](../lib/llm/client.ts) | nothing | Off by default. |
 

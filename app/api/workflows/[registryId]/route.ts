@@ -6,9 +6,10 @@
  * All protected by REEPROV_ACCESS_KEY (x-reeprov-key header).
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getWorkflowStore } from "@/lib/db/getStores";
 import type { WorkflowRegistryStatus } from "@/lib/workflows/workflowTypes";
 
@@ -39,12 +40,7 @@ export async function PATCH(
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
     const { registryId } = await params;
 
-    let body: Record<string, unknown>;
-    try {
-      body = (await request.json()) as Record<string, unknown>;
-    } catch {
-      throw invalidRequest("Body must be valid JSON.");
-    }
+    const body = await readJsonObject(request);
 
     const status = body["status"] as string | undefined;
     if (!status || !VALID_STATUSES.includes(status as WorkflowRegistryStatus)) {

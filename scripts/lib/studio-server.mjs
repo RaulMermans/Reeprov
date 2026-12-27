@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { cp } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -38,18 +39,25 @@ export async function packTypescriptSdk(directory) {
   return join(directory, stdout.trim());
 }
 
-/** The production build, started by the shipped launcher in self_hosted mode. Needs `npm run build`. */
+/**
+ * A production server in self_hosted mode, started by the shipped launcher: the
+ * build of this repository (needs `npm run build`) or, with REEPROV_INSTALLED,
+ * the package that npm installed into that directory.
+ */
 export class StudioServer {
-  constructor({ accessKey, store, databaseUrl, verbose = false }) {
-    Object.assign(this, { accessKey, store, databaseUrl, verbose, url: "" });
+  /** `checkout` starts the build of another checkout, such as an earlier release. */
+  constructor({ accessKey, store, databaseUrl, checkout, verbose = false }) {
+    Object.assign(this, { accessKey, store, databaseUrl, checkout, verbose, url: "" });
   }
 
   /** `env` adds variables for this start only. */
   async start(env = {}) {
     const port = await freePort();
     this.url = `http://127.0.0.1:${port}`;
-    this.process = spawn(process.execPath, ["bin/start-reeprov.mjs"], {
-      cwd: root,
+    const installed = this.checkout ? undefined : process.env.REEPROV_INSTALLED;
+    this.process = spawn(process.execPath, installed ? [join(installed, "node_modules/reeprov/bin/reeprov.mjs"), "start"] : ["bin/start-reeprov.mjs"], {
+      // An installed server has to work from any directory.
+      cwd: installed ? tmpdir() : this.checkout ?? root,
       env: cleanEnv({
         REEPROV_MODE: "self_hosted",
         REEPROV_HOST: "127.0.0.1",

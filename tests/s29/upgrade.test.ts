@@ -133,7 +133,7 @@ describe.skipIf(!PG_URL)("a Sprint 28 database", () => {
 
   it("is migrated on first use, with every record readable from the database alone", async () => {
     await ensureSchema();
-    expect((await getDb()`SELECT version FROM ap_schema_migrations ORDER BY version`).map((r) => r["version"])).toEqual([1, SCHEMA_VERSION]);
+    expect((await getDb()`SELECT version FROM ap_schema_migrations ORDER BY version`).map((r) => r["version"])).toEqual(Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1));
     await expectAllReadable();
   });
 

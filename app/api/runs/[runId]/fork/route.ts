@@ -5,13 +5,14 @@
  * Auth: x-reeprov-key
  */
 
+import { parseField, readFields } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import { ForkRuntime } from "@/lib/core/fork/runtime";
-import type { ExperimentMutation } from "@/lib/core/contracts/lineage";
-import type { ForkExecutionMode } from "@/lib/core/fork/contracts";
+import { experimentMutationSchema } from "@/lib/core/contracts/lineage";
+import { forkExecutionModeSchema } from "@/lib/core/fork/contracts";
 
 interface RouteParams {
   params: Promise<{ runId: string }>;
@@ -30,12 +31,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       );
     }
 
-    const body = (await request.json()) as {
-      checkpoint_id?: string;
-      checkpointId?: string;
-      mutations?: ExperimentMutation[];
-      execution_mode?: ForkExecutionMode;
-    };
+    const body = await readFields(request, { string: ["checkpoint_id", "checkpointId"] });
 
     const checkpointId = body.checkpoint_id ?? body.checkpointId;
     if (!checkpointId) {
@@ -46,8 +42,8 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
 
     const runtime = new ForkRuntime(source, checkpointId, {
-      mutations: body.mutations ?? [],
-      executionMode: body.execution_mode ?? "SAFE_OFFLINE_FORK",
+      mutations: parseField("mutations", experimentMutationSchema.array(), body.mutations ?? []),
+      executionMode: parseField("execution_mode", forkExecutionModeSchema, body.execution_mode ?? "SAFE_OFFLINE_FORK"),
       persist: true,
     });
 

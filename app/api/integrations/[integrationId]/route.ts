@@ -7,9 +7,10 @@
  * Deleting an integration does NOT delete associated runs/reports/workflows.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getDiagnosticStore, getIntegrationStore, getRunStore, getWorkflowStore } from "@/lib/db/getStores";
 import type { IntegrationLanguage, IntegrationMode, IntegrationStatus } from "@/lib/integrations/integrationTypes";
 import type { RunSummary } from "@/lib/runs/runTypes";
@@ -93,7 +94,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
 
     const { integrationId } = await context.params;
-    const body = await request.json() as Record<string, unknown>;
+    const body = await readJsonObject(request);
 
     const patch = {
       ...(typeof body["projectName"] === "string" ? { projectName: body["projectName"] } : {}),

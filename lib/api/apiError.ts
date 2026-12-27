@@ -5,6 +5,8 @@ export class ApiError extends Error {
     public error: string,
     message: string,
     public recoverable: boolean,
+    /** More fields for the answer. They must not hold recorded content. */
+    public details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";

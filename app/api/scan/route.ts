@@ -1,7 +1,8 @@
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getGitHubClient } from "@/lib/github/client";
 import { fetchRepoFiles } from "@/lib/github/fetchRepoFiles";
 import { mockReport } from "@/lib/reports/buildReport";
@@ -58,15 +59,7 @@ export async function POST(request: Request) {
 }
 
 async function parseScanBody(request: Request) {
-  let json: unknown;
-
-  try {
-    json = await request.json();
-  } catch {
-    throw invalidRequest("Request body must be valid JSON.");
-  }
-
-  const parsed = scanRequestSchema.safeParse(json);
+  const parsed = scanRequestSchema.safeParse(await readJsonObject(request));
 
   if (!parsed.success) {
     throw invalidRequest("Request body must include valid scan parameters.");

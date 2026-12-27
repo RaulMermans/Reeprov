@@ -244,7 +244,7 @@ describe("fileWorkflowStore", () => {
         evals: ["eval_x", "eval_y", "eval_z"],
       };
 
-      const saved = await fileWorkflowStore.saveWorkflow({
+      await fileWorkflowStore.saveWorkflow({
         ...makeInput(),
         workflowId: "summary-test",
         spec,

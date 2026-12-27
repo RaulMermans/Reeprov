@@ -2,6 +2,8 @@
 
 Reeprov observes workflows that run elsewhere. An integration is the stable project identity and telemetry connection used to group runs, events, and optional WorkflowSpecs. Reeprov does not execute or edit the connected workflow.
 
+New to Reeprov? The [developer guide](developer-guide.md) starts from an empty machine.
+
 ## Quickstart
 
 1. Open `/dashboard/integrations`, choose **Add integration**, and enter stable project and workflow IDs.

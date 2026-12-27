@@ -18,9 +18,10 @@
  *   { ok: true, registryId, redirectTo: "/dashboard/workflows/registry/{registryId}" }
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getReportStore, getWorkflowStore } from "@/lib/db/getStores";
 import { reconstructFromScanReport } from "@/lib/reconstruction/reconstructWorkflowSpec";
 import { workflowSpecSchema } from "@/lib/proof-layer/schemas";
@@ -45,16 +46,7 @@ export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
 
-    let body: Record<string, unknown>;
-    try {
-      body = (await request.json()) as Record<string, unknown>;
-    } catch {
-      throw invalidRequest("Body must be valid JSON.");
-    }
-
-    if (!body || typeof body !== "object") {
-      throw invalidRequest("Body must be a JSON object.");
-    }
+    const body = await readJsonObject(request);
 
     // ── Path C: inline spec + metadata ───────────────────────────────────────
 

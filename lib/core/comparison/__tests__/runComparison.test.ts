@@ -4,7 +4,6 @@ import path from "node:path";
 import { runArtifactSchema, type RunArtifact } from "../../contracts/runArtifact";
 import {
   runComparisonSchema,
-  type RunComparison,
 } from "../../contracts/comparison";
 import {
   compareRuns,

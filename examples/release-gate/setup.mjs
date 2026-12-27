@@ -6,8 +6,8 @@
  *   node setup.mjs --baseline runs.json     approves these runs as the baseline
  *
  * Needs REEPROV_URL, REEPROV_PROJECT_ID and the owner's REEPROV_ACCESS_KEY.
- * The first form writes the two keys of the pipeline to `keys.env`. Move them to
- * the secrets of your CI and delete the file.
+ * The first form writes three keys to `keys.env`: two for the pipeline and one
+ * that only reads. Move them to where they are used and delete the file.
  */
 
 import { readFile, writeFile } from "node:fs/promises";
@@ -40,8 +40,9 @@ if (options.baseline) {
 } else {
   const { rawIngestKey } = await post("/api/projects", { id: project_id, name: project_id });
   const gate = await post(`/api/projects/${project_id}/credentials`, { role: "gate", label: "ci" });
+  const read = await post(`/api/projects/${project_id}/credentials`, { role: "read", label: "status page" });
   await post("/api/evals/suites", { ...(await json("suite.json")), project_id });
   await post("/api/evals/datasets", { ...(await json("dataset.json")), project_id });
-  await writeFile("keys.env", `REEPROV_INGEST_KEY=${rawIngestKey}\nREEPROV_GATE_KEY=${gate.key}\n`, { mode: 0o600, flag: "wx" });
-  console.log("Suite refund-checks@1 and dataset refund-cases@1 are stored. The keys of the pipeline are in keys.env.");
+  await writeFile("keys.env", `REEPROV_INGEST_KEY=${rawIngestKey}\nREEPROV_GATE_KEY=${gate.key}\nREEPROV_READ_KEY=${read.key}\n`, { mode: 0o600, flag: "wx" });
+  console.log("Suite refund-checks@1 and dataset refund-cases@1 are stored. The keys are in keys.env.");
 }

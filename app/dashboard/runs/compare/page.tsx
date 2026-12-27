@@ -12,7 +12,7 @@ import { RunCompareView } from "@/components/proof-layer/RunCompareView";
 import { buildRunGraph, type RunGraph } from "@/lib/runs/runGraph";
 import type { RunComparison } from "@/lib/core/contracts/comparison";
 import type { ImprovementClaim } from "@/lib/core/comparison/improvementClaim";
-import type { RunRecord, TraceEvent, ToolCallRecord, EvalResult } from "@/lib/proof-layer/schemas";
+import type { RunRecord, TraceEvent } from "@/lib/proof-layer/schemas";
 
 function ComparePageContent() {
   const searchParams = useSearchParams();

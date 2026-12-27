@@ -5,17 +5,14 @@ import type {
   RegressionBaseline,
   RegressionGateResult,
   RegressionReport,
-  RegressionFinding,
-  RegressionCaseResult,
 } from "@/lib/core/contracts/regression";
 import { GATE_EXIT_CODE } from "@/lib/core/contracts/gateExitCode";
 import type {
   CapabilitySnapshot,
-  CapabilityDriftReport,
   CapabilityHistory,
 } from "@/lib/core/contracts/capability";
 import type {
-  PolicyBehaviorSnapshot,
+  
   PolicyDriftReport,
 } from "@/lib/core/contracts/policyDrift";
 import type { ReleaseEvidenceSnapshot } from "@/lib/core/contracts/releaseEvidence";
@@ -31,19 +28,19 @@ type StudioTab =
 
 export function RegressionStudioView() {
   const [activeTab, setActiveTab] = useState<StudioTab>("gate");
-  const [loading, setLoading] = useState(true);
+  const [, setLoading] = useState(true);
 
   // Data states
   const [baselines, setBaselines] = useState<RegressionBaseline[]>([]);
   const [selectedBaseline, setSelectedBaseline] = useState<RegressionBaseline | null>(null);
-  const [reports, setReports] = useState<RegressionReport[]>([]);
+  const [, setReports] = useState<RegressionReport[]>([]);
   const [currentReport, setCurrentReport] = useState<RegressionReport | null>(null);
   const [currentGate, setCurrentGate] = useState<RegressionGateResult | null>(null);
 
-  const [snapshots, setSnapshots] = useState<CapabilitySnapshot[]>([]);
+  const [, setSnapshots] = useState<CapabilitySnapshot[]>([]);
   const [capabilityHistory, setCapabilityHistory] = useState<CapabilityHistory | null>(null);
   const [policyReports, setPolicyReports] = useState<PolicyDriftReport[]>([]);
-  const [releases, setReleases] = useState<ReleaseEvidenceSnapshot[]>([]);
+  const [, setReleases] = useState<ReleaseEvidenceSnapshot[]>([]);
 
   // Baseline approval modal
   const [showBaselineModal, setShowBaselineModal] = useState(false);

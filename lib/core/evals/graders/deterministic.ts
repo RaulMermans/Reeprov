@@ -388,10 +388,10 @@ export class DeterministicEvaluatorAdapter implements EvaluatorAdapter {
 
     let payload: unknown = tool.input;
     if (typeof payload === "string") {
-      try { payload = JSON.parse(payload); } catch {}
+      try { payload = JSON.parse(payload); } catch { /* not JSON: the text itself is the payload */ }
     }
     if (!payload && typeof tool.input_summary === "string") {
-      try { payload = JSON.parse(tool.input_summary); } catch {}
+      try { payload = JSON.parse(tool.input_summary); } catch { /* not JSON: there is no payload */ }
     }
     if (!payload && typeof tool.input_summary === "object" && tool.input_summary !== null) {
       payload = tool.input_summary;

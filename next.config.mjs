@@ -1,6 +1,7 @@
-import type { NextConfig } from "next";
+import process from "node:process";
 
-const nextConfig: NextConfig = {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   output: "standalone",
   experimental: {
     webpackBuildWorker: false,

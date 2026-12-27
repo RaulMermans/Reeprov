@@ -117,7 +117,7 @@ That acceptance also exercises changed-input replay, redacted-content partial ve
 
 ## Quick start
 
-**Requires Node.js 20+ and npm.** The root application runs from source; it is not published as an npm package.
+**Requires Node.js 22 and npm.** The server is not on npm yet. Run it from source as below, or [build and install the package](docs/developer-guide.md). That guide goes from an empty machine to a blocked regression, and CI runs its commands.
 
 ~~~bash
 git clone https://github.com/RaulMermans/Reeprov.git

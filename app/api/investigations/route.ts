@@ -1,3 +1,5 @@
+import { readFields } from "@/lib/api/readJson";
+import { apiErrorResponse } from "@/lib/api/errors";
 import { NextResponse } from "next/server";
 import { AccessControlError, authorizeRequest } from "@/lib/auth/accessControl";
 import { InvestigationConcurrencyError } from "@/lib/core/investigation/persistence";
@@ -28,7 +30,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const auth = await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json() as {
+    const body = (await readFields(request, { string: ["projectId", "baselineRunId", "title", "description"] })) as {
       projectId?: string;
       baselineRunId?: string;
       title?: string;
@@ -62,5 +64,5 @@ function jsonError(error: unknown) {
   if (error instanceof InvestigationConcurrencyError) {
     return NextResponse.json({ error: error.message, code: "version_conflict", currentVersion: error.currentVersion }, { status: 409 });
   }
-  return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+  return apiErrorResponse(error);
 }

@@ -141,10 +141,6 @@ describe("Campaign Sandbox reconstruction", () => {
     const result = reconstructFromScanReport(campaignReport);
     const spec = result.workflowSpecs[0]!;
     expect(spec.missingFields).toContain("model_provider");
-    // Missing links should include model gaps
-    const modelLinks = result.missingLinks.filter(
-      (l) => l.type === "stage_missing_model" || l.type === "model_unmapped",
-    );
     // Campaign Sandbox has no model declared → expect model missing links
     expect(result.missingLinks.length).toBeGreaterThan(0);
     // Not inventing a model

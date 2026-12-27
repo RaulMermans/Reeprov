@@ -60,7 +60,7 @@ The containerized self-hosted path was completely corrected and executed live in
 1. **Removed Invalid Optional COPY:** Replaced broken Dockerfile instruction `COPY ... public ... 2>/dev/null || true` with clean conditional handling.
 2. **Eliminated Missing `public/` Directory Reference:** Cleaned up multi-stage runner references.
 3. **Decoupled Launcher Script:** Made `scripts/start-reeprov.ts` standalone by internalizing operating mode resolution rather than importing `@/lib/auth/operatingMode`.
-4. **Standalone Compiled Runtime:** Configured Next.js with `output: "standalone"` in `next.config.ts`. The runner stage packages only compiled standalone server assets (`.next/standalone`, `.next/static`) rather than copying raw source.
+4. **Standalone Compiled Runtime:** Configured Next.js with `output: "standalone"` in `next.config.mjs`. The runner stage packages only compiled standalone server assets (`.next/standalone`, `.next/static`) rather than copying raw source.
 5. **Storage Root Enforcement:** Configured `REEPROV_STORE_DIR=/home/nextjs/.reeprov` and `REEPROV_HOME=/home/nextjs/.reeprov` with volume mount `/home/nextjs/.reeprov` to ensure persistence across restarts.
 
 ### Live Execution Results

@@ -3,19 +3,18 @@ import { rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { type RunArtifact } from "../../contracts/runArtifact";
 import {
-  type EvalSuite,
-  type EvalCase,
+  
+  
   type EvaluationRun,
 } from "../../contracts/evalDefinitions";
 import { type EvalResult } from "../../contracts/evals";
 import {
-  type RegressionBaseline,
+  
   type RegressionGatePolicy,
   regressionGatePolicySchema,
 } from "../../contracts/regression";
 import { BaselineManager } from "../baseline";
 import { ComparabilityEngine } from "../comparability";
-import { RegressionDetector } from "../detector";
 import { RegressionGateEngine } from "../gate";
 import { RegressionCaseCuration } from "../curation";
 import { CapabilitySnapshotEngine } from "../../capability/snapshot";
@@ -634,7 +633,7 @@ describe("Sprint 9: AgentPulse Regression & Drift Reference Proofs A–G", () =>
         max_absolute_score_drop: 0.02,
       });
 
-      const { gateResult, report } = await RegressionGateEngine.evaluateGate({
+      const { report } = await RegressionGateEngine.evaluateGate({
         baseline,
         candidateRunId: "run_cand_stoch",
         candidateConfigHash: "config_hash_v2",
@@ -710,7 +709,7 @@ describe("Sprint 9: AgentPulse Regression & Drift Reference Proofs A–G", () =>
     });
 
     it("revokes a baseline with auditable rationale without erasing historical record", async () => {
-      const base = await BaselineManager.createBaseline({
+      await BaselineManager.createBaseline({
         baselineId: "base_flawed_v1",
         projectId: "proj_support",
         configurationHash: "cfg_hash_flawed",

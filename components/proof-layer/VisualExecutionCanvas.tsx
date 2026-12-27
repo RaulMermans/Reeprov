@@ -233,10 +233,6 @@ function metricChips(node: VisualNode): string[] {
   return chips;
 }
 
-function visualNodeWithReplayStatus(node: VisualNode, replayFrame: VisualReplayFrame): VisualNode {
-  return { ...node, status: replayFrame.nodeStatuses.get(node.id) ?? node.status };
-}
-
 function EvidencePill({ type, count }: { type: VisualNodeType; count: number }) {
   const def = visualNodeTypeDefinition(type);
   return (

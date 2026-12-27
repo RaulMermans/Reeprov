@@ -332,7 +332,7 @@ export function MemoryIntelligenceStudio({ runId }: { runId: string }) {
                     </div>
                     {node.summary_preview && (
                       <p className="mt-1 text-slate-600 italic">
-                        "{node.summary_preview}"
+                        &ldquo;{node.summary_preview}&rdquo;
                       </p>
                     )}
                     {node.provider && (

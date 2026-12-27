@@ -73,51 +73,6 @@ function generateWorkflowSpecJson(
 
 // ── AI System YAML ─────────────────────────────────────────────────────────────
 
-/** Very lightweight YAML serializer — no external dependency. */
-function toYaml(obj: unknown, indent = 0): string {
-  const pad = "  ".repeat(indent);
-  if (obj === null || obj === undefined) return "null";
-  if (typeof obj === "boolean") return String(obj);
-  if (typeof obj === "number") return String(obj);
-  if (typeof obj === "string") {
-    // Quote strings that need it.
-    if (
-      obj.includes(":") ||
-      obj.includes("#") ||
-      obj.includes("\n") ||
-      obj.startsWith("{") ||
-      obj.startsWith("[") ||
-      obj === "" ||
-      obj === "true" ||
-      obj === "false"
-    ) {
-      return `"${obj.replace(/"/g, '\\"')}"`;
-    }
-    return obj;
-  }
-  if (Array.isArray(obj)) {
-    if (obj.length === 0) return "[]";
-    return obj.map((item) => `${pad}- ${toYaml(item, indent + 1)}`).join("\n");
-  }
-  if (typeof obj === "object") {
-    const entries = Object.entries(obj).filter(([, v]) => v !== undefined && v !== null);
-    if (entries.length === 0) return "{}";
-    return entries
-      .map(([k, v]) => {
-        if (typeof v === "object" && v !== null) {
-          const inner = toYaml(v, indent + 1);
-          if (Array.isArray(v)) {
-            return `${pad}${k}:\n${inner}`;
-          }
-          return `${pad}${k}:\n${inner}`;
-        }
-        return `${pad}${k}: ${toYaml(v, indent)}`;
-      })
-      .join("\n");
-  }
-  return String(obj);
-}
-
 function generateAISystemYaml(
   specs: SuggestedWorkflowSpec[],
   report: ScanReport,

@@ -22,7 +22,7 @@ import {
   type ExperimentTrial,
   type ExperimentArm,
 } from "../contracts/experiment";
-import { type EvalSuite, type EvaluationRun, type EvalDataset, type EvalCase } from "../contracts/evalDefinitions";
+import { type EvalSuite, type EvalDataset, type EvalCase } from "../contracts/evalDefinitions";
 import { ExperimentPlanner } from "./planner";
 import { ExperimentBudgetGovernor } from "./budgetGovernor";
 import { ExperimentAggregator, type ArmTrialExecutionData } from "./aggregator";
@@ -58,8 +58,6 @@ export class ExperimentRunner {
     definition: ExperimentDefinition,
     options: ExperimentRunOptions = {}
   ): Promise<ExperimentResult> {
-    const startedAt = Date.now();
-
     // 1. Preflight plan & matrix validation
     const plan = ExperimentPlanner.plan(definition);
     if (!plan.valid) {

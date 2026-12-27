@@ -115,7 +115,7 @@ export function staticScanFromFiles(
   const detectedLLMInfrastructure = detectLLMInfrastructure(scannedFiles);
 
   const detectedTools = detectTools(scannedFiles);
-  const detectedAgents = detectAgents(scannedFiles, detectedPrompts, detectedTools, detectedEvals);
+  const detectedAgents = detectAgents(scannedFiles, detectedPrompts);
   const detectedWorkflowsDetailed = detectWorkflows(scannedFiles);
   const detectedCIWorkflows = detectCIWorkflows(scannedFiles);
 
@@ -951,8 +951,6 @@ function formatAgentName(filename: string): string {
 function detectAgents(
   files: RepoFile[],
   promptPaths: string[],
-  toolNames: string[],
-  evalPaths: string[],
 ): DetectedAgent[] {
   // Exclude assistant tooling files from ALL agent detection paths.
   const configs = files.filter(

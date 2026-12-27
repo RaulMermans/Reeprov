@@ -1,6 +1,6 @@
 # Upgrade, backup and recovery
 
-For an operator. Tests: `tests/s29/upgrade.test.ts`, `tests/s29/recovery.test.ts`, with a store written by Sprint 28 (`tests/fixtures/s28-store`).
+For an operator. Tests: `tests/s29/upgrade.test.ts` and `tests/s29/recovery.test.ts` with a store written by Sprint 28 (`tests/fixtures/s28-store`), and `scripts/qualify-upgrade.mjs`, which runs the earlier release itself.
 
 ## Back up
 
@@ -9,7 +9,17 @@ For an operator. Tests: `tests/s29/upgrade.test.ts`, `tests/s29/recovery.test.ts
 | Files | Stop the server. Copy the whole store directory |
 | PostgreSQL | `pg_dump --no-owner "$DATABASE_URL" > reeprov.sql` |
 
-A project export is not a backup: it has no import and leaves out large payloads.
+A [project archive](project-portability.md) moves one project between servers. It is not a backup: it leaves out keys, scan reports and the workflow registry.
+
+To restore, put the directory back, or load the dump into an **empty** database with `psql`. Then start the release that made the backup, or a newer one.
+
+## Upgrade from Sprint 29, 32 or 33
+
+1. Back up, and stop every server.
+2. Install and start the new release. PostgreSQL goes from schema 2 to 3 with the first request: one new table and one new column. Files need no step.
+3. Run `reeprov storage verify`.
+
+Suites, baselines, keys and decisions go on working. Do not run old and new servers on one database: the old one refuses it with 503 `schema_too_new`. Before schema 3, PostgreSQL did not keep the canonical family of a recorded evaluation (`canonical_family`). Files did. What was not stored cannot be added later.
 
 ## Upgrade from Sprint 28
 
@@ -25,9 +35,11 @@ A project export is not a backup: it has no import and leaves out large payloads
 | Sprint 28, PostgreSQL (schema 1) | Schema 2 | `pg_dump` before | Automatic, one transaction per version | The same, from the database alone | Dump restored and migrated again |
 | Schema 1, migration killed between versions | Schema 2 | Same | Goes on at the next start | Same | Not needed |
 | Schema 1, several servers start together | Schema 2 | Same | Runs once, the others wait | Same | Not needed |
+| Sprint 33, files | Sprint 34 | Copy of the directory | None | Runs with payloads, suite, dataset, baseline, keys, the same refusal, export and import | Copy restored, read by the earlier release |
+| Sprint 33, PostgreSQL (schema 2) | Schema 3 | `pg_dump` before | Automatic | The same | Dump restored, read by the earlier release |
 | Newer schema than the release knows | None | Not applicable | Refused: 503 `schema_too_new` | Nothing is changed | Run the newer release |
 
-The database user needs the right to create tables. The migration only adds tables and rows.
+The database user needs the right to create tables. The migration only adds tables, columns and rows.
 
 ## Go back
 

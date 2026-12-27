@@ -88,6 +88,8 @@ export interface UpdateIntegrationInput {
 
 export interface IntegrationStore {
   createIntegration(input: CreateIntegrationInput): Promise<ProjectIntegration>;
+  /** Stores the record of an imported project as it was, under a new id and without an ingest key. */
+  restoreIntegration(record: Omit<ProjectIntegration, "integrationId" | "ingestKeyHash" | "ingestKeyPreview">): Promise<ProjectIntegration>;
   listIntegrations(filters?: {
     status?: IntegrationStatus;
     mode?: IntegrationMode;

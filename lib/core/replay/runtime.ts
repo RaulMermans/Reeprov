@@ -19,7 +19,6 @@ import { getContentStore } from "../capture/contentStore";
 import { hashPayload } from "../capture/hashing";
 import {
   type ReplayResult,
-  type ReplayPlan,
   type ReplayEvent,
   type ReplayMode,
   type ReplayStatus,
@@ -226,8 +225,6 @@ export class ReplayRuntime {
     let finalOutput: unknown;
     let liveCallsAttempted = 0;
     let liveCallsBlocked = 0;
-    let lastSuccessfulStepId: string | undefined;
-    let lastSubstitutedBoundaryId: string | undefined;
 
     // 4. Execute Logic within Network Guard
     try {
@@ -334,8 +331,8 @@ export class ReplayRuntime {
 
     // Determine last successful step/boundary
     const lastBoundary = source.boundaries?.[Math.max(0, resolver.getSubstitutedCount() - 1)];
-    lastSubstitutedBoundaryId = lastBoundary?.boundary_id;
-    lastSuccessfulStepId = lastBoundary?.step_id;
+    const lastSubstitutedBoundaryId = lastBoundary?.boundary_id;
+    const lastSuccessfulStepId = lastBoundary?.step_id;
 
     const finalOutputHash = finalOutput !== undefined ? hashPayload(finalOutput) : undefined;
 

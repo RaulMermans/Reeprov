@@ -8,7 +8,6 @@
  */
 
 import { z } from "zod";
-import { type ConfigurationDiff } from "./configuration";
 
 export const configurationDiffSchema = z.object({
   identical: z.boolean(),

@@ -1,0 +1,14 @@
+{
+  "result": "pass",
+  "from": "0887f43fa27ebba71534f6d1e772849b8b2d69e6",
+  "store": "postgres",
+  "finished_at": "2026-12-27T14:22:06.308Z",
+  "steps": [
+    "the earlier release records, approves and refuses",
+    "a backup is made as documented",
+    "this release reads all of it unchanged",
+    "the old keys still work, and the old baseline still refuses the same candidate",
+    "a project recorded by the earlier release can be exported, deleted and imported",
+    "the way back: the backup is restored and the earlier release reads it"
+  ]
+}

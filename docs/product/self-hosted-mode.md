@@ -15,9 +15,11 @@ Enable self-hosted mode by configuring the environment:
 
 ```bash
 export REEPROV_MODE=self_hosted
-export REEPROV_ACCESS_KEY=your-secure-instance-access-key
-npm start
+export REEPROV_ACCESS_KEY=$(openssl rand -hex 32)
+npx reeprov start
 ```
+
+From a checkout, `npm run build` once and then `npm start`. The whole way, with Docker, keys and PostgreSQL: [developer guide](../developer-guide.md#5-host-it-for-others).
 
 ## Authentication Options
 

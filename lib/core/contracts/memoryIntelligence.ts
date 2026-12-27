@@ -14,8 +14,6 @@ import { z } from "zod";
 import {
   memoryCategorySchema,
   memoryOperationTypeSchema,
-  type MemoryCategory,
-  type MemoryOperationType,
 } from "./memory";
 
 export const MEMORY_INTELLIGENCE_SCHEMA_VERSION = "1.0.0-alpha";

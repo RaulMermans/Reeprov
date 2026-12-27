@@ -16,7 +16,6 @@ import {
   type TokenMeasurementMethod,
 } from "../contracts/context";
 import { sanitizePayload, sanitizeCanonicalValue } from "./redaction";
-import { hashPayload } from "./hashing";
 import { getContentStore } from "./contentStore";
 import { resolvePolicy } from "./policy";
 import type { CapturePolicy } from "./types";

@@ -14,7 +14,6 @@
 import {
   type ExperimentDefinition,
   type ExperimentArm,
-  type ExperimentVariable,
   experimentArmSchema,
 } from "../contracts/experiment";
 import type { ExperimentMutation } from "../contracts/lineage";

@@ -3,7 +3,7 @@ import { captureModelInvocation } from "../adapters/modelCapture";
 import { captureToolInvocation } from "../adapters/toolCapture";
 import { captureRetrievalOperation } from "../adapters/retrievalCapture";
 import { captureMemoryOperation, ExampleInstrumentedMemoryProvider } from "../adapters/memoryCapture";
-import { captureHttpCall, sanitizeUrl } from "../adapters/httpCapture";
+import { captureHttpCall } from "../adapters/httpCapture";
 import { InMemoryContentStore, setContentStore } from "../contentStore";
 
 describe("Boundary Capture Adapters", () => {

@@ -15,7 +15,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getDiagnosticStore, getIntegrationStore, getRunStore, getWorkflowStore } from "@/lib/db/getStores";
 import { getBuiltInWorkflowSpec } from "@/lib/workflows/builtInWorkflowSpecs";
 import { buildIntegrationBlueprint, DEFAULT_BLUEPRINT_RUN_WINDOW } from "@/lib/integrations/buildIntegrationBlueprint";

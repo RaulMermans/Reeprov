@@ -1,50 +1,41 @@
-# Reeprov Public API & Contract Stability Classification
+# API stability
 
-This document formally defines the stability taxonomy and compatibility commitments for Reeprov interfaces as of version `0.2.0-beta.1`.
+What you can build on, for version 0.2.0-beta.1. `GET /api/contracts` answers any project key with the versions of a running server and the routes that project keys open. Check `api.version` when your application starts.
 
----
+| Class | Promise |
+| --- | --- |
+| **Public** | A change that breaks a client gets a new version of the contract and an entry in the [changelog](../../CHANGELOG.md). In the beta it can still happen between releases |
+| **Experimental** | Can change in any release |
+| **Internal** | No promise. Do not call or import it |
 
-## 1. Stability Classification Taxonomy
+| Interface | Class | Version | Contract |
+| --- | --- | --- | --- |
+| Capture over HTTP, `/v1/traces` | Public | `api.version` 1, boundary contract 1.0 | [Integration guide](../INTEGRATION_GUIDE.md), [OpenTelemetry](../integrations/opentelemetry.md) |
+| Reading runs, reliability and decisions with a project key | Public | `api.version` 1 | [External applications](../integrations/external-applications.md) |
+| Evaluation and release gate | Public | `api.version` 1 | [Release gate](../evaluation/release-gate.md), [datasets](../evaluation/datasets.md) |
+| Replay host adapter, signed results | Public, TypeScript only | Host contract 1.0 | [Replay contracts](../replay/host-contract.md) |
+| Project archive | Public | `reeprov.project` 2.0 | [Portability](../operations/project-portability.md) |
+| `@reeprov/client`, `reeprov-client` | Public | Package version | Their READMEs |
+| `reeprov` commands named in the [developer guide](../developer-guide.md) | Public | Package version | `reeprov --help` |
+| Other commands, other routes for the owner's key | Experimental | | |
+| Studio pages, `lib/`, `components/`, database tables, files in the store | Internal | | |
 
-| Level | Definition | Deprecation Policy |
-|---|---|---|
-| **`PUBLIC`** | Stable, supported external contract. Backwards compatibility maintained across minor beta versions. | Minimum 1 release deprecation warning before removal. |
-| **`EXPERIMENTAL`** | Available for evaluation and feedback. Signature or semantics may change across minor releases. | May change without deprecation window. |
-| **`INTERNAL`** | Private implementation details. Not intended for external consumption. | No stability guarantees. |
-| **`LEGACY`** | Deprecated interfaces retained for temporary backward compatibility. | Subject to removal in next major release. |
+## Rules for a client
 
----
+- Ignore fields that you do not know. New ones are not a new version.
+- Treat an unknown status or reason code as "not decided", never as success.
+- Read `error` in an answer, not the text of `message`.
+- Capture is strict: a field that the server does not know is refused or reported in the acknowledgement, not dropped silently.
 
-## 2. Core Interface Inventory
+## Versions together
 
-| Interface / Component | Classification | Package / Location | Notes |
-|---|---|---|---|
-| **HTTP Ingest API** | `PUBLIC` | `POST /api/runs/*`, `POST /api/traces/*` | Standard JSON contracts for external agents. |
-| **TypeScript Client SDK** | `PUBLIC` | `@reeprov/client` | npm has 0.1.0-beta.1; the current version is in this repository. |
-| **Python Client SDK** | `PUBLIC` | `reeprov-client` | PyPI has 0.1.0b1; the current version is in this repository. |
-| **CLI (`pulse`)** | `REPO-LOCAL PUBLIC/BETA` | `bin/pulse.mjs` (`npm run pulse -- ...`) | Repo-local developer tool commands (`data-path`, `projects`, `replay`, `diff`, `regression check`). Not registry-distributed; run via `npm run pulse -- <cmd>` within repository. |
-| **RunArtifact Schema** | `PUBLIC` (Beta) | `lib/core/contracts/runArtifact.ts` | Serialized canonical execution evidence envelope (`schema_version: 1.0.0-alpha`). |
-| **Execution Boundary Schema** | `PUBLIC` (Beta) | `lib/core/contracts/replay.ts` | Model calls, tool invocations, retrieval operations, and checkpoints. |
-| **Evaluation Suite Schema** | `PUBLIC` (Beta) | `lib/core/contracts/evalDefinitions.ts` | Declarative eval suites and test case assertions. |
-| **Project Export Bundle** | `PUBLIC` (Beta) | `lib/projects/projectExport.ts` | Portable JSON project export manifest (`version: 1`). |
-| **Advanced Evaluators** | `EXPERIMENTAL` | `lib/core/evals/` | Semantic trajectory matching and custom scoring adapters. |
-| **Context/Memory Ablation** | `EXPERIMENTAL` | `lib/core/intelligence/` | State ablation simulation engines. |
-| **Storage Adapters** | `INTERNAL` | `lib/storage/`, `lib/db/` | Direct filesystem and Postgres query layers. |
-| **Studio Web Components** | `INTERNAL` | `app/`, `components/` | React dashboard UI implementation. |
+| Server | SDK 0.1.0 (published) | SDK 0.2.0-beta.1 / 0.2.0b1 |
+| --- | --- | --- |
+| 0.2.0-beta.1 | Works, capture only. After a lost answer it can store one boundary twice | Works. Tested from the packed files |
+| Earlier than Sprint 13 | Works | Not tested |
 
----
+The npm package `reeprov` of the server is built and tested, and **not published**. Neither are the 0.2.0 SDKs. [Publication checklist](../releases/publication-checklist.md).
 
-## 3. Data Format Compatibility & Evolution
+## What replay does not promise
 
-### Schema Evolution Rules
-1. **Additive Changes:** New optional fields may be added to `RunArtifact` and `TraceEvent` without breaking backward compatibility.
-2. **Schema Versioning:** Serialized artifacts specify `schemaVersion`. Importers and evaluators reject unsupported future major versions cleanly.
-3. **Export Manifests:** Project export bundles contain `version: 1` metadata. If an export contains unrecognized properties, the importer ignores them safely.
-
----
-
-## 4. Replay Limitations
-
-Reeprov provides **deterministic offline boundary substitution**, not process virtualization:
-- **What is guaranteed:** If an external boundary (LLM call, tool output, retrieval query) was captured with complete input hashes and recorded responses, the replay engine substitutes the recorded response without network access.
-- **What is NOT supported:** Arbitrary OS process snapshots, in-memory heap virtualization, or unrecorded non-deterministic runtime interactions.
+Replay answers calls from a recording. It does not restore a process, and it is not a sandbox. [Limits](../replay/host-contract.md).

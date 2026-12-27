@@ -36,7 +36,7 @@ const keys = recordCollection<RunnerKey>({
 });
 
 /** One registration per project and key, so that a revoked key cannot come back under a new record. */
-const registrationId = (projectId: string, keyId: string) => `rk_${hashPayload([projectId, keyId]).replace(/[^a-f0-9]/g, "").slice(-32)}`;
+export const registrationId = (projectId: string, keyId: string) => `rk_${hashPayload([projectId, keyId]).replace(/[^a-f0-9]/g, "").slice(-32)}`;
 
 export const runnerKeyLock = (projectId: string, keyId: string): string => keys.lockKey(registrationId(projectId, keyId));
 

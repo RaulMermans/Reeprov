@@ -177,6 +177,7 @@ function rowToEvalResult(row: Record<string, any>): EvalResult {
     severity: (row["severity"] as EvalResult["severity"]) ?? "info",
     findings: arrayOrEmpty<string>(row["findings"]),
     recommendation: (row["recommendation"] as string | null) ?? undefined,
+    canonical_family: (row["canonical_family"] as string | null) ?? undefined,
     metadata: objectOrUndefined(row["metadata"]),
   } as EvalResult & { metadata?: Record<string, unknown> };
   return evalResult;
@@ -229,11 +230,11 @@ async function insertEval(sql: SqlHandle, runId: string, evalResult: EvalResult)
   const metadata = (evalResult as EvalResult & { metadata?: unknown }).metadata;
   const rows = await sql`
     INSERT INTO ap_eval_results (
-      eval_id, run_id, node_id, name, type, score, passed, severity, findings, recommendation, metadata
+      eval_id, run_id, node_id, name, type, score, passed, severity, findings, recommendation, metadata, canonical_family
     ) VALUES (
       ${evalResult.eval_id}, ${runId}, ${evalResult.node_id ?? null}, ${evalResult.name}, ${evalResult.type},
       ${evalResult.score ?? null}, ${evalResult.passed}, ${evalResult.severity}, ${sql.json(evalResult.findings)},
-      ${evalResult.recommendation ?? null}, ${jsonOrNull(sql, metadata)}
+      ${evalResult.recommendation ?? null}, ${jsonOrNull(sql, metadata)}, ${evalResult.canonical_family ?? null}
     )
     ON CONFLICT (eval_id, run_id) DO NOTHING
     RETURNING eval_id
@@ -296,6 +297,26 @@ async function finishRun(runId: string, status: RunRecord["status"], patch: Part
     return false;
   }
 }
+
+/** Writes a run's own row exactly as given, times included. Returns false when the id is taken. */
+export async function insertRunRow(sql: SqlHandle, { runRecord: r, createdAt, updatedAt }: SavedRun): Promise<boolean> {
+  const { count } = await sql`
+    INSERT INTO ap_runs ${sql(runRow(r, createdAt, updatedAt))} ON CONFLICT (run_id) DO NOTHING`;
+  return count > 0;
+}
+
+export async function restoreRunRow(sql: SqlHandle, { runRecord: r, createdAt, updatedAt }: SavedRun): Promise<void> {
+  const { run_id, ...row } = runRow(r, createdAt, updatedAt);
+  await sql`UPDATE ap_runs SET ${sql(row)} WHERE run_id = ${run_id}`;
+}
+
+const runRow = (r: RunRecord, createdAt: string, updatedAt: string) => ({
+  run_id: r.run_id, project_id: r.project_id, workflow_id: r.workflow_id, project_name: r.project_name,
+  status: r.status, summary: r.summary, started_at: new Date(r.started_at), completed_at: r.completed_at ? new Date(r.completed_at) : null,
+  total_cost_usd: r.total_cost_usd ?? null, total_duration_ms: wholeMs(r.total_duration_ms),
+  model_calls_count: r.model_calls_count, tool_calls_count: r.tool_calls_count, evals_passed: r.evals_passed, evals_failed: r.evals_failed,
+  approval_status: r.approval_status ?? null, artifact_refs: r.artifact_refs, created_at: new Date(createdAt), updated_at: new Date(updatedAt),
+});
 
 // ── Postgres implementation ───────────────────────────────────────────────────
 

@@ -7,7 +7,7 @@
  */
 
 import { z } from "zod";
-import { evalFamilySchema, graderTypeSchema, evalSeveritySchema, evalResultSchema, type EvalFamily, type GraderType, type EvalSeverity, type EvalResult } from "./evals";
+import { evalFamilySchema, graderTypeSchema, evalSeveritySchema, evalResultSchema } from "./evals";
 import { hashPayload } from "../capture/hashing";
 
 export const CANONICAL_EVAL_DEFINITION_SCHEMA_VERSION = "1.0.0";

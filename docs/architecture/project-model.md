@@ -20,4 +20,4 @@ Each project record comprises:
 1. **Project Listing & Creation**: Handled via `GET /api/projects` and `POST /api/projects`.
 2. **Project Detail & Mutation**: Handled via `GET`, `PATCH`, and `DELETE` on `/api/projects/[projectId]`.
 3. **Delete Preview**: `GET /api/projects/[projectId]/delete-preview` computes dependent run, comparison, and eval counts before destructive deletion.
-4. **Sanitized Export**: `GET /api/projects/[projectId]/export` bundles runs and configurations into a portable JSON package with credentials stripped.
+4. **Sanitized Export**: `GET /api/projects/[projectId]/export` gives a [project archive](../operations/project-portability.md) that another server can import. It holds no credentials.

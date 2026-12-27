@@ -15,9 +15,10 @@
  * `staticProofReconstructionSchema` before being returned.
  */
 
+import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { authorizeRequest } from "@/lib/auth/accessControl";
 
 import { reconstructFromScanReport } from "@/lib/reconstruction/reconstructWorkflowSpec";
 import { staticProofReconstructionSchema } from "@/lib/reconstruction/schema";
@@ -30,16 +31,7 @@ export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
 
-    let body: Record<string, unknown>;
-    try {
-      body = (await request.json()) as Record<string, unknown>;
-    } catch {
-      throw invalidRequest("Body must be valid JSON.");
-    }
-
-    if (!body || typeof body !== "object") {
-      throw invalidRequest('Body must be an object with "reportId" or "report".');
-    }
+    const body = await readJsonObject(request);
 
     const hasReportId = typeof body["reportId"] === "string" && (body["reportId"] as string).length > 0;
     const hasReport = typeof body["report"] === "object" && body["report"] !== null;

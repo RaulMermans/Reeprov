@@ -16,7 +16,6 @@ import {
   type ComparabilityAssessment,
   comparabilityAssessmentSchema,
 } from "../contracts/regression";
-import type { EvaluationRun, EvalSuite, EvalDataset } from "../contracts/evalDefinitions";
 
 export interface CandidateEvaluationContext {
   suite_id: string;
@@ -46,7 +45,7 @@ export class ComparabilityEngine {
     const suiteIdMatch = baseline.eval_suite_id === candidate.suite_id;
     const suiteVersionMatch = baseline.eval_suite_version === candidate.suite_version;
     const suiteMatch = suiteIdMatch && suiteVersionMatch;
-    let suiteDetails = suiteMatch
+    const suiteDetails = suiteMatch
       ? `Identical EvalSuite ${candidate.suite_id}@${candidate.suite_version}`
       : `Suite mismatch: baseline uses ${baseline.eval_suite_id}@${baseline.eval_suite_version}, candidate uses ${candidate.suite_id}@${candidate.suite_version}`;
 

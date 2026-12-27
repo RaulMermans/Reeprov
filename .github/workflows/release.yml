@@ -56,58 +56,21 @@ jobs:
       - name: Audit Private Paths
         run: npm run audit:paths
 
-      - name: Build & Package TypeScript SDK
+      - name: Build every package
         run: |
-          cd packages/client-typescript
-          npm install
-          npm run build
-          npm test
-          npm pack
+          python -m pip install --quiet uv==0.11.32 twine
+          npm run test:sdk
+          npm run release:build
+          twine check dist/release/*.whl dist/release/reeprov_client-*.tar.gz
 
-      - name: Fresh Project TypeScript Install Proof
-        run: |
-          mkdir /tmp/fresh-ts-app
-          cd /tmp/fresh-ts-app
-          npm init -y
-          TARBALL=$(ls $GITHUB_WORKSPACE/packages/client-typescript/reeprov-client-*.tgz)
-          npm install "$TARBALL"
-          node -e "
-            const { ReeprovClient } = require('@reeprov/client');
-            const client = new ReeprovClient({ endpoint: 'http://127.0.0.1:3000', apiKey: 'test' });
-            console.log('TypeScript SDK successfully verified from packaged tarball');
-          "
+      - name: Install and use the packages in empty directories
+        run: npm run test:distribution
 
-      - name: Build & Package Python SDK
-        run: |
-          cd packages/client-python
-          python -m pip install --upgrade pip build twine
-          python -m build
-          twine check dist/*
-
-      - name: Fresh Virtualenv Python Install Proof
-        run: |
-          python -m venv /tmp/fresh-py-env
-          source /tmp/fresh-py-env/bin/activate
-          WHEEL=$(ls $GITHUB_WORKSPACE/packages/client-python/dist/*.whl)
-          pip install "$WHEEL"
-          python -c "
-          from reeprov_client import ReeprovClient
-          client = ReeprovClient(url='http://127.0.0.1:3000', ingest_key='test')
-          print('Python SDK successfully verified from built wheel')
-          "
-
-      - name: Upload TypeScript SDK Tarball
+      - name: Upload the tested packages
         uses: actions/upload-artifact@v4
         with:
-          name: typescript-sdk-tarball
-          path: packages/client-typescript/reeprov-client-*.tgz
-          if-no-files-found: error
-
-      - name: Upload Python SDK Dist
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-sdk-dist
-          path: packages/client-python/dist/*
+          name: release-packages
+          path: dist/release/
           if-no-files-found: error
 
   publish-packages:
@@ -135,38 +98,32 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Download TypeScript SDK Tarball
+      - name: Download the tested packages
         uses: actions/download-artifact@v4
         with:
-          name: typescript-sdk-tarball
-          path: packages/client-typescript
+          name: release-packages
+          path: release
 
-      - name: Download Python SDK Dist
-        uses: actions/download-artifact@v4
-        with:
-          name: python-sdk-dist
-          path: packages/client-python/dist
-
-      - name: Promote & Publish TypeScript SDK
+      - name: Verify the packages
         run: |
-          TARBALL=$(ls packages/client-typescript/reeprov-client-*.tgz)
-          echo "Promoting pre-built verified tarball: $TARBALL"
+          cd release && sha256sum --check SHA256SUMS
+          mkdir ../python-dist && cp reeprov_client-* ../python-dist/
+
+      # The server package `reeprov` is not published here: docs/releases/publication-checklist.md.
+      - name: Publish TypeScript SDK
+        run: |
+          TARBALL=$(ls ./release/reeprov-client-*.tgz)
           if [ "${{ inputs.dry_run }}" = "false" ]; then
             npm publish "$TARBALL" --access public --provenance --tag latest
           else
-            npm publish "$TARBALL" --access public --dry-run
+            npm publish "$TARBALL" --access public --tag latest --dry-run
           fi
-
-      - name: Verify Python SDK artifacts
-        run: |
-          python -m pip install --upgrade twine
-          twine check packages/client-python/dist/*
 
       - name: Publish Python SDK through PyPI trusted publisher
         if: ${{ inputs.dry_run == false }}
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: packages/client-python/dist/
+          packages-dir: python-dist/
 
       - name: Create GitHub Release
         if: ${{ inputs.dry_run == false }}
@@ -177,8 +134,7 @@ jobs:
           body_path: CHANGELOG.md
           prerelease: true
           files: |
-            packages/client-typescript/reeprov-client-*.tgz
-            packages/client-python/dist/*
+            release/*
 
   publish-verified-beta:
     if: ${{ inputs.publish_verified_beta && inputs.version == '0.1.0-beta.1' && github.ref == 'refs/heads/main' }}

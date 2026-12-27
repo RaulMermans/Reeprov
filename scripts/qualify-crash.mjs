@@ -73,6 +73,7 @@ const REQUESTS = {
   "project deletion": {
     send: (studio, s) => studio.api("DELETE", `/api/projects/${s.project.id}?confirmation=${s.project.id}`), run: "finished", deletes: true, has: (e) => e === null,
   },
+  "project import": { send: (studio, s) => studio.api("POST", "/api/project-imports", s.archive), run: "finished", arrives: true, has: (e) => e !== null },
 };
 
 /** The point, the request, whether the change must be there after the crash, and the answer to the repeated request. */
@@ -97,17 +98,22 @@ const CASES = [
   ["project.deleting", "project deletion", false, 200],
   ["project.deleting:2", "project deletion", false, 200],
   ["tx.after_commit", "project deletion", true, 404],
+  ["tx.after_run_record", "project import", false, 201],
+  ["import.after_runs", "project import", false, 201],
+  ["tx.before_commit", "project import", false, 201],
+  ["tx.after_commit", "project import", true, 200],
   ...(databaseUrl ? [] : [
     ["journal.applying", "calls with a large payload", true, 200],
     ["journal.applying", "completion", true, 200],
     ["journal.applying", "project deletion", true, 404],
+    ["journal.applying", "project import", true, 200, "journal.recovering"],
     // Killed while applying, and again while the next server recovers.
     ["journal.applying", "signed replay result", true, 200, "journal.recovering"],
   ]),
 ];
 
 /** What a healthy server acknowledged before the crash. */
-async function seedCase(studio) {
+async function seedCase(studio, request) {
   const project = await newProject(studio);
   const finished = await recordRun(studio, project);
   const open = unique("open");
@@ -121,6 +127,11 @@ async function seedCase(studio) {
   const replay = await signedReplay(studio, project, finished);
   const seed = { project, finished, open, fresh: unique("fresh"), replay };
   seed.before = { finished: await storedEvidence(studio, finished), open: await storedEvidence(studio, open) };
+  if (REQUESTS[request]?.arrives) {
+    // The archive of a project that this store no longer has.
+    seed.archive = (await studio.api("GET", `/api/projects/${project.id}/export`)).body;
+    assert.equal((await studio.api("DELETE", `/api/projects/${project.id}?confirmation=${project.id}`)).status, 200);
+  }
   return seed;
 }
 
@@ -151,9 +162,10 @@ async function crashCase([point, name, durable, retryStatus, recoveryPoint], see
   const studio = await serverOn(store);
   const after = await storedEvidence(studio, target);
   assert.equal(request.has(after, seed), durable, `expected the change to be ${durable ? "there" : "absent"}`);
-  const others = request.deletes && durable ? [] : ["finished", "open"];
+  const others = (request.deletes && durable) || (request.arrives && !durable) ? [] : ["finished", "open"];
   for (const run of others) assertKept(seed.before[run], await storedEvidence(studio, seed[run]), run);
   if (request.deletes && durable) assert.equal(await storedEvidence(studio, seed.open), null, "half of a project was deleted");
+  if (request.arrives && !durable) assert.equal(await storedEvidence(studio, seed.open), null, "half of a project was imported");
 
   const retry = await request.send(studio, seed);
   assert.equal(retry.status, retryStatus, `retry: ${retry.status} ${JSON.stringify(retry.body).slice(0, 300)}`);
@@ -207,7 +219,7 @@ let failure;
 try {
   const seeder = await serverOn(seedStore);
   const loads = [5, 40, 120];
-  const seeds = await Promise.all([...CASES, ...loads].map(() => seedCase(seeder)));
+  const seeds = await Promise.all([...CASES, ...loads].map((c) => seedCase(seeder, c[1])));
   await seeder.kill();
   const queue = [
     ...CASES.map((c, i) => [`${c[0]} during ${c[1]}`, () => crashCase(c, seeds[i], i)]),

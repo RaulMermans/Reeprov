@@ -7,16 +7,13 @@ import {
   evalDatasetSchema,
   type EvalSuite,
   type EvalDataset,
-  type EvalDefinition,
 } from "../../contracts/evalDefinitions";
 import {
   type ExperimentDefinition,
   type ExperimentArm,
-  type ArmAggregate,
 } from "../../contracts/experiment";
 import { evaluateRun, evaluateDataset } from "../../evals/runner";
 import { ExperimentAggregator, type ArmTrialExecutionData } from "../aggregator";
-import { DeterministicEvaluatorAdapter } from "../../evals/graders/deterministic";
 
 function loadJson<T>(relativePath: string): T {
   const fullPath = join(process.cwd(), relativePath);

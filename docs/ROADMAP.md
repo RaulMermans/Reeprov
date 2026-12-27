@@ -24,7 +24,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 31 | Advanced failure diagnosis | Optional | S28 |
 | 32 | [Continuous reliability engineering](sprints/S32-continuous-reliability.md) | Done, except a [public sample repository](sprints/S32-continuous-reliability.md#pending) | S29 |
 | 33 | [Moody Blues interoperability qualification](sprints/S33-moody-blues-interoperability.md) | Done with a source snapshot. The claim for a release [waits for one](sprints/S33-moody-blues-interoperability.md#pending) | S29, S32 |
-| 34 | External developer experience and distribution | Mandatory | S27, S29 |
+| 34 | [External developer experience and distribution](sprints/S34-distribution-and-adoption.md) | Engineering done. [Publication and three outside testers](sprints/S34-distribution-and-adoption.md#pending) are open | S27, S29 |
 | 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
 
 Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
@@ -55,6 +55,7 @@ Shorten the way from failure to hypothesis.
 
 A stranger succeeds without help.
 
+- **Status:** Everything that needs no approval is done. Publishing, the public sample repository and the outside testers are open.
 - **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; the release gate sample as a public repository of its own; D13, D21, D23, D25, D35.
 - **Not included:** Hosted service.
 - **Accepted when:** Three people outside the project connect an agent and gate a regression from the documentation alone.

@@ -20,6 +20,7 @@ Project keys are stored as hashes and shown once. They can expire (`--expires-da
 | Operation | Owner | Ingest | Read-only | Runner | Gate | Unauthorized |
 | --- | --- | --- | --- | --- | --- | --- |
 | Send runs, events, calls, checkpoints, OTLP, imports | Yes | Own project | No | No | No | No |
+| API versions and the routes for project keys (`GET /api/contracts`) | Yes | No | Yes | Yes | Yes | No |
 | List runs; status, evaluations, gates, replay eligibility, attribution | Yes | No | Own project | Own project | Own project | No |
 | Recorded inputs, outputs, state and replays | Yes | No | Only with `--content` | Own project | Only with `--content` | No |
 | Get a challenge, submit a replay or fork | Yes | No | No | Own project, signed | No | No |
@@ -27,6 +28,7 @@ Project keys are stored as hashes and shown once. They can expire (`--expires-da
 | Create or change suites, datasets, policies and baselines | Yes | No | No | No | No | No |
 | Compare, investigate, change settings | Yes | No | No | No | No | No |
 | Issue and revoke credentials, register runner keys | Yes | No | No | No | No | No |
+| Export and import a project | Yes | No | No | No | No | No |
 | Delete a run or a project | Yes, with confirmation for a project | No | No | No | No | No |
 | Health and session status | Yes | Yes | Yes | Yes | Yes | Yes |
 

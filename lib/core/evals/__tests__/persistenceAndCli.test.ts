@@ -10,24 +10,19 @@ import {
   listEvalSuites,
   saveEvalDataset,
   getEvalDataset,
-  listEvalDatasets,
   getEvalCase,
-  saveEvaluationRun,
-  getEvaluationRun,
-  listEvaluationRuns,
   saveRunAsEvalCase,
 } from "../persistence";
 import {
   saveExperimentDefinition,
   getExperimentDefinition,
-  listExperimentDefinitions,
   saveExperimentResult,
   getExperimentResult,
   listExperimentResults,
 } from "../../experiment/persistence";
 import { saveCanonicalRun } from "../../capture/persistence";
 import { parseArgs, runCli } from "../../../../scripts/pulse-cli";
-import type { EvalDefinition, EvalSuite, EvalDataset, EvalCase, EvaluationRun } from "../../contracts/evalDefinitions";
+import type { EvalDefinition, EvalSuite, EvalDataset, EvalCase } from "../../contracts/evalDefinitions";
 import type { ExperimentDefinition, ExperimentResult } from "../../contracts/experiment";
 import type { RunArtifact } from "../../contracts/runArtifact";
 

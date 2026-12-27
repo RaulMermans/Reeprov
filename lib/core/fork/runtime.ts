@@ -32,7 +32,7 @@ import { BoundaryResolver, outputOrThrow } from "../replay/resolver";
 import { NetworkKillSwitch } from "../replay/networkGuard";
 import { saveCanonicalRun } from "../capture/persistence";
 import {
-  type ForkPlan,
+  
   type ForkResult,
   type ForkEvent,
   type ForkEventType,
@@ -40,7 +40,6 @@ import {
   type ForkExecutionMode,
   type ForkDependencyPolicy,
   type ForkSideEffectPolicy,
-  type AppliedMutationRecord,
 } from "./contracts";
 import { buildForkPlan } from "./planner";
 import { MutationApplier } from "./mutationApplier";

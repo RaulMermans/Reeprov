@@ -640,16 +640,17 @@
   {
    "id": "project-export",
    "area": "Operate and secure",
-   "name": "Project export",
-   "class": "IMPLEMENTED_UNVERIFIED",
+   "name": "Project export and import",
+   "class": "QUALIFIED",
    "evidence": [
-    "lib/projects/projectExport.ts",
-    "lib/projects/__tests__/projects.test.ts"
+    "tests/s34/portability.test.ts",
+    "scripts/qualify-crash.mjs",
+    "scripts/qualify-distribution.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump."
+   "limits": "One project, between files and PostgreSQL in every direction. Without credentials, scan reports and the workflow registry, and never into a project that exists. Not a backup of the server: [portability](operations/project-portability.md)."
   },
   {
    "id": "cli",
@@ -660,12 +661,14 @@
     "tests/s26/cli.test.ts",
     "lib/core/evals/__tests__/persistenceAndCli.test.ts",
     "scripts/qualify-golden-lifecycle.mjs",
-    "scripts/qualify-replay.mjs"
+    "scripts/qualify-replay.mjs",
+    "scripts/qualify-distribution.mjs",
+    "scripts/qualify-guide.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Runs from a checkout. Not published."
+   "limits": "Runs from the packed npm package or a checkout. The package is not published. Commands outside the developer guide are tested less."
   },
   {
    "id": "container",
@@ -689,12 +692,13 @@
    "class": "PARTIALLY_QUALIFIED",
    "evidence": [
     "scripts/qualify-connectivity.mjs",
+    "scripts/qualify-distribution.mjs",
     "docs/architecture/api-stability.md"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Only 0.1.0-beta.1 / 0.1.0b1 are published. CI installs and runs those. The current version is not published."
+   "limits": "Only 0.1.0-beta.1 / 0.1.0b1 are published. CI installs and runs those, and the packed files of the current version. That version is not published."
   },
   {
    "id": "repository-scanner",

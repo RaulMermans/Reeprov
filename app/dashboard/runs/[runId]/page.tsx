@@ -23,7 +23,7 @@ import { MemoryIntelligenceStudio } from "@/components/proof-layer/MemoryIntelli
 import { RunDetailTabs, type RunDetailTab } from "@/components/proof-layer/RunDetailTabs";
 import { RunSummaryView } from "@/components/runs/RunSummaryView";
 import { CreateInvestigationControl } from "@/components/investigations/CreateInvestigationControl";
-import { formatCurrency, formatDuration, formatDateTime, formatPercent } from "@/components/proof-layer/format";
+import { formatCurrency, formatDuration, formatPercent } from "@/components/proof-layer/format";
 import {
   groupTraceEventsIntoStages,
   extractRunIssues,

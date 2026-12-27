@@ -37,6 +37,8 @@ Verify that the CLI executable works without error:
 
 ### Step 4: Audit Distributable Artifacts
 
+`npm run release:build` builds every file that would be published into `dist/release`, and `npm run test:distribution` installs them into empty directories and uses them. What needs approval, and the way back: [publication checklist](../releases/publication-checklist.md).
+
 #### TypeScript SDK
 ```bash
 cd packages/client-typescript
