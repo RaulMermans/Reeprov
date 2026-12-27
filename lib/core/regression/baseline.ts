@@ -20,7 +20,10 @@ import { type EvalSuite, type EvalDataset, type EvaluationRun } from "../contrac
 import { evaluateRun, evaluateDataset } from "../evals/runner";
 import { getCanonicalRun } from "../capture/persistence";
 import { saveRegressionBaseline, getRegressionBaseline } from "./persistence";
+import { ApiError } from "@/lib/api/errors";
 import { withRunWriteLock } from "@/lib/runs/runStore";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
+import { approvalInputs, type CaseRun } from "./releaseGate";
 
 export interface CreateBaselineOptions {
   baselineId?: string;
@@ -37,7 +40,19 @@ export interface CreateBaselineOptions {
   releaseVersion?: string;
   metadata?: Record<string, unknown>;
   persist?: boolean;
+  /** One run per case, for a baseline over a dataset. */
+  caseRuns?: CaseRun[];
 }
+
+const approvalOf = (o: Omit<CreateBaselineOptions, "configurationHash">) => ({
+  projectId: o.projectId, runId: o.runId, caseRuns: o.caseRuns, suiteId: o.evalSuiteId, suiteVersion: o.evalSuiteVersion,
+  datasetId: o.datasetId, datasetVersion: o.datasetVersion,
+});
+
+const withApprovedRuns = <T>(o: { runId?: string; caseRuns?: CaseRun[] }, fn: () => Promise<T>, baselineId?: string): Promise<T> => {
+  const runs = [...(o.runId ? [o.runId] : []), ...(o.caseRuns ?? []).map((c) => c.run_id)];
+  return withStoreTransaction([...new Set([...(baselineId ? [`baseline:${baselineId}`] : []), ...runs])].map((id) => `run:${id}`), fn);
+};
 
 export class BaselineManager {
   /**
@@ -48,6 +63,8 @@ export class BaselineManager {
     const baselineId =
       options.baselineId ??
       `base_${options.projectId}_${options.agentId ?? "agent"}_${Date.now()}_${randomUUID().slice(0, 8)}`;
+
+    const inputs = options.persist === false ? undefined : await this.inputsOf(options);
 
     const partialBaseline = {
       baseline_id: baselineId,
@@ -64,6 +81,7 @@ export class BaselineManager {
       label: options.label,
       release_version: options.releaseVersion,
       metadata: options.metadata ?? {},
+      ...(inputs ? { inputs } : {}),
     };
 
     const evidenceHash = computeBaselineEvidenceHash(partialBaseline);
@@ -82,15 +100,37 @@ export class BaselineManager {
   }
 
   /**
+   * Approves stored runs as a baseline that can gate, or refuses with the
+   * reason. The runs cannot change between the check and the approval.
+   */
+  static async approve(options: Omit<CreateBaselineOptions, "configurationHash" | "persist"> & { configurationHash?: string }): Promise<RegressionBaseline> {
+    return withApprovedRuns(options, async () => {
+      const { runId, configurationHash } = await approvalInputs(approvalOf(options));
+      return this.createBaseline({ ...options, runId, configurationHash: options.configurationHash ?? configurationHash });
+    });
+  }
+
+  /** What the baseline is bound to. A baseline whose suite or run is not stored gets none, and cannot gate. */
+  private static async inputsOf(options: CreateBaselineOptions) {
+    try {
+      return (await approvalInputs(approvalOf(options))).inputs;
+    } catch (error) {
+      if (error instanceof ApiError) return undefined;
+      throw error;
+    }
+  }
+
+  /**
    * Supersedes an existing baseline by creating a new version.
    * Invariant: Does not delete or mutate historical baseline decisions.
    */
   static async supersedeBaseline(
     previousBaselineId: string,
-    newBaselineOptions: Omit<CreateBaselineOptions, "baselineId">,
+    newBaselineOptions: Omit<CreateBaselineOptions, "baselineId" | "configurationHash"> & { configurationHash?: string },
     reason?: string
   ): Promise<{ previous: RegressionBaseline; next: RegressionBaseline }> {
-    return withRunWriteLock(`baseline:${previousBaselineId}`, async () => {
+    // All locks at once, as the gate takes them. One after the other could wait for each other.
+    return withApprovedRuns(newBaselineOptions, async () => {
       const existing = await getRegressionBaseline(previousBaselineId);
       if (!existing) {
         throw new Error(`Baseline "${previousBaselineId}" not found; cannot supersede.`);
@@ -108,7 +148,10 @@ export class BaselineManager {
         throw new Error(`Baseline "${nextId}" already exists; refusing to overwrite an approved baseline.`);
       }
 
-      const nextBaseline = await this.createBaseline({ ...newBaselineOptions, baselineId: nextId });
+      const { configurationHash } = newBaselineOptions;
+      const nextBaseline = configurationHash
+        ? await this.createBaseline({ ...newBaselineOptions, configurationHash, baselineId: nextId })
+        : await this.approve({ ...newBaselineOptions, baselineId: nextId });
       const updatedPrevious: RegressionBaseline = {
         ...existing,
         status: "SUPERSEDED",
@@ -120,7 +163,7 @@ export class BaselineManager {
       };
       await saveRegressionBaseline(updatedPrevious);
       return { previous: updatedPrevious, next: nextBaseline };
-    });
+    }, previousBaselineId);
   }
 
   /**

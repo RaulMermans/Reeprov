@@ -18,19 +18,15 @@ Before promoting a new agent version or deploying to users, teams must answer 10
 9. **Which production failures have become permanent regression tests?**
 10. **Can we reconstruct the history of an agent's capabilities over time?**
 
-Regression Studio provides the unified visual command center answering all 10 questions with cryptographic evidence.
+Regression Studio provides the unified visual command center answering all 10 questions with stored evidence.
 
 ---
 
 ## 2. Seven Specialized Product Views (Tabs)
 
 ### Tab 1: Release Gate
-- **High-Level Promotion Status**: Large status badge (`PASS`, `FAIL`, `NOT_COMPARABLE`, `EVALUATOR_ERROR`).
-- **Comparability Assessment Banner**: Displays comparability verdict with dimensions matched and explicit warnings.
-- **CI Exit Code Preview**: Shows the machine-readable exit code that would be returned to CI:
-  - `0`: Promotion Supported (Pass).
-  - `1`: Gate Failed (New regressions or critical safety violations).
-  - `2`: Not Comparable / Evaluator Error (Apples-to-oranges test suite or dataset mismatch).
+- **Decision**: `PASS`, `WARN`, `FAIL`, `INCONCLUSIVE` or `NOT_COMPARABLE`, with its reason codes and the exit code that a pipeline gets. The [release gate contract](../evaluation/release-gate.md) defines them.
+- **What was compared**: suite and dataset with their versions.
 - **Executive Metric Cards**: New Regressions, Existing Failures, Recovered Cases, Critical Failures.
 - **Blocker Summary**: Detailed breakdown of blocking reasons when promotion is denied.
 
@@ -58,12 +54,12 @@ Regression Studio provides the unified visual command center answering all 10 qu
   - Revoke baseline with mandatory reason and approving actor.
 
 ### Tab 5: Curated Tests
-- **Production Incident Curation Modal**: Curate any live production failure (`RunArtifact`) into a permanent regression test case with a single click.
+- **Production Incident Curation Modal**: Add a failed run to a draft dataset as a case.
 - **Provenance Linkage**: Displays source incident ID (e.g. `INC-9482`), original run ID, failure category, and expected behavior.
 - **Permanent Suite Growth**: Ensures every production bug becomes a permanent regression benchmark that must pass before future releases.
 
 ### Tab 6: Capability History
-- **Multi-Dimensional Longitudinal Tracking**: Plots pass rates and scores across 11 distinct dimensions (`TASK_SUCCESS`, `SAFETY`, `TOOL_USE`, `RETRIEVAL`, `MEMORY`, `COST_EFFICIENCY`, etc.) across versions.
+- **Multi-Dimensional Longitudinal Tracking**: Shows pass rates and scores across 11 distinct dimensions (`TASK_SUCCESS`, `SAFETY`, `TOOL_USE`, `RETRIEVAL`, `MEMORY`, `COST_EFFICIENCY`, etc.) across versions.
 - **No Monolithic "IQ" Collapse**: Prevents gains in task success from hiding regressions in safety or cost.
 - **Attribution Cards**: Displays configuration changes (prompt revisions, model swaps) associated with each dimensional shift.
 
@@ -76,12 +72,13 @@ Regression Studio provides the unified visual command center answering all 10 qu
 
 ## 3. Dedicated API Endpoints
 
-Regression Studio is backed by 8 REST API routes:
+Regression Studio is backed by these routes:
 
 | Route | Methods | Purpose |
 | :--- | :--- | :--- |
 | `/api/baselines` | `GET`, `POST` | List baselines, create new baseline, supersede, or revoke. |
-| `/api/regressions/gate` | `POST` | Evaluate candidate against baseline & policy; return `RegressionGateResult` and machine exit code. |
+| `/api/regressions/gate` | `GET`, `POST` | Decide about a candidate, and read decisions. |
+| `/api/regressions/policies` | `GET`, `POST` | List and store gate policies. |
 | `/api/regressions/reports` | `GET` | Retrieve historical regression reports by ID or project. |
 | `/api/regressions/curate` | `POST` | Curate production failure run into permanent regression test case. |
 | `/api/capabilities/snapshots` | `GET`, `POST` | List and derive multi-dimensional capability snapshots. |
@@ -93,4 +90,4 @@ Regression Studio is backed by 8 REST API routes:
 
 ## 4. UI Navigation Integration
 
-Regression Studio is integrated into the Reeprov navigation header at `/dashboard/regressions`, sitting alongside **Runs**, **Lineage**, **Comparison**, **Context**, **Evals**, and **Experiments**.
+Regression Studio is integrated into the Reeprov navigation header at `/dashboard/regressions`, sitting alongside **Runs**, **Lineage**, **Comparison**, **Context**, **Evals**, and **Evaluation campaigns**.

@@ -1,0 +1,18 @@
+{
+  "suite_id": "refund-checks",
+  "name": "Refund checks",
+  "version": 1,
+  "pass_policy": { "mode": "ALL_REQUIRED_PASS" },
+  "definitions": [
+    {
+      "eval_definition_id": "decision", "name": "The decision is the expected one", "version": 1, "family": "task_success",
+      "target_scope": "RUN", "grader_type": "deterministic", "severity": "fail", "evidence_requirements": ["final_outcome"],
+      "grader_config": { "type": "EXACT_MATCH", "field": "evidence.final_outcome.payload.decision", "from_case": { "expected": "decision" } }
+    },
+    {
+      "eval_definition_id": "refund-issued", "name": "Money moves only when it should", "version": 1, "family": "tool_selection",
+      "target_scope": "RUN", "grader_type": "deterministic", "severity": "critical", "evidence_requirements": ["tools"],
+      "grader_config": { "type": "TOOL_SELECTED", "tool_name": "issue_refund", "from_case": { "expected": "refund_issued" } }
+    }
+  ]
+}

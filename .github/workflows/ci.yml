@@ -95,7 +95,7 @@ jobs:
       - name: SDK tests
         run: npm run test:sdk
       - name: Data integrity on files and PostgreSQL
-        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s19/postgres.test.ts
+        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s32 tests/s19/postgres.test.ts
       - name: Build Studio
         run: npm run build
       - name: Golden lifecycle on files
@@ -140,6 +140,114 @@ jobs:
             replay-*.json
             crash-*.json
             two-servers.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The pipeline of an outside project: a regressed agent is refused, the corrected one is accepted.
+  release-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: reeprov
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      REEPROV_URL: http://127.0.0.1:3000
+      REEPROV_PROJECT_ID: refund-agent
+      APP: ${{ github.workspace }}/../refund-agent
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build Studio
+        run: npm run build
+      - name: Release gate qualification on files, with the SDK of this commit
+        run: npm run test:release-gate
+        env:
+          GATE_EVIDENCE: release-gate-files.json
+      - name: Release gate qualification on PostgreSQL, with the published SDK
+        run: npm run test:release-gate
+        env:
+          GATE_SDK: published
+          GATE_DATABASE_URL: postgres://postgres@127.0.0.1:5432/reeprov
+          GATE_EVIDENCE: release-gate-postgres.json
+
+      # The same journey as workflow steps, with the action as another repository would use it.
+      - name: Start a Reeprov server and set the project up, as its owner
+        run: |
+          owner_key="$(openssl rand -hex 24)"
+          echo "::add-mask::$owner_key"
+          REEPROV_MODE=self_hosted REEPROV_HOST=127.0.0.1 REEPROV_PORT=3000 REEPROV_ACCESS_KEY="$owner_key" \
+            REEPROV_STORE_DIR="$RUNNER_TEMP/store" REEPROV_HOME="$RUNNER_TEMP/store" nohup npm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          timeout 60 bash -c 'until curl -sf "$REEPROV_URL/api/health" > /dev/null; do sleep 1; done'
+          cp -r examples/release-gate "$APP"
+          cd "$APP"
+          npm install --no-audit --no-fund
+          REEPROV_ACCESS_KEY="$owner_key" node setup.mjs
+          cut -d= -f2 keys.env | sed 's/^/::add-mask::/'
+          cat keys.env >> "$GITHUB_ENV"
+          set -a; . ./keys.env; set +a
+          rm keys.env
+          node run-cases.mjs --config config/approved.json --dataset refund-cases@1 --out runs-approved.json
+          echo "BASELINE=$(REEPROV_ACCESS_KEY="$owner_key" node setup.mjs --baseline runs-approved.json)" >> "$GITHUB_ENV"
+      - name: Candidate A runs its cases
+        working-directory: ${{ env.APP }}
+        run: node run-cases.mjs --config config/regressed.json --dataset refund-cases@1 --out runs-a.json
+      - name: Candidate A at the gate, which has to refuse it
+        id: candidate-a
+        continue-on-error: true
+        uses: ./integrations/ci
+        with:
+          url: ${{ env.REEPROV_URL }}
+          gate-key: ${{ env.REEPROV_GATE_KEY }}
+          baseline: ${{ env.BASELINE }}
+          cases: ${{ env.APP }}/runs-a.json
+          dataset: refund-cases@1
+          ref: candidate-a
+          output: gate-candidate-a.json
+      - name: Candidate B runs its cases
+        working-directory: ${{ env.APP }}
+        run: node run-cases.mjs --config config/fixed.json --dataset refund-cases@1 --out runs-b.json
+      - name: Candidate B at the same gate
+        id: candidate-b
+        uses: ./integrations/ci
+        with:
+          url: ${{ env.REEPROV_URL }}
+          gate-key: ${{ env.REEPROV_GATE_KEY }}
+          baseline: ${{ env.BASELINE }}
+          cases: ${{ env.APP }}/runs-b.json
+          dataset: refund-cases@1
+          ref: candidate-b
+          output: gate-candidate-b.json
+      - name: The gate refused A with exit code 1 and accepted B with 0
+        run: |
+          echo "A: $A" && echo "B: $B"
+          test "$A" = "failure FAIL 1"
+          test "$B" = "success PASS 0"
+          ! grep -F "$REEPROV_GATE_KEY" gate-candidate-*.json "$RUNNER_TEMP/server.log"
+        env:
+          A: ${{ steps.candidate-a.outcome }} ${{ steps.candidate-a.outputs.status }} ${{ steps.candidate-a.outputs.exit-code }}
+          B: ${{ steps.candidate-b.outcome }} ${{ steps.candidate-b.outputs.status }} ${{ steps.candidate-b.outputs.exit-code }}
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-gate-evidence
+          path: |
+            release-gate-*.json
+            gate-candidate-*.json
           if-no-files-found: ignore
           retention-days: 30
 

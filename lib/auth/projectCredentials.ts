@@ -1,6 +1,7 @@
 /**
  * Credentials for one project: a read-only key for an application that shows
- * reliability information, and a runner key for replays and forks.
+ * reliability information, a runner key for replays and forks, and a gate key
+ * for the pipeline that asks whether a candidate may be released.
  *
  * They authenticate a request. They are not signing keys: who may send a
  * result and who produced it are separate questions (see core/attestation).
@@ -19,12 +20,14 @@ export const credentialScopeSchema = z.enum([
   "content:read",
   /** Submit replay and fork results. */
   "results:write",
+  /** Evaluate the project's runs and ask for gate decisions. Not approve baselines, nor change suites, datasets or policies. */
+  "evaluations:write",
 ]);
 export type CredentialScope = z.infer<typeof credentialScopeSchema>;
-export const credentialRoleSchema = z.enum(["read", "runner"]);
+export const credentialRoleSchema = z.enum(["read", "runner", "gate"]);
 export type CredentialRole = z.infer<typeof credentialRoleSchema>;
 
-const PREFIX: Record<CredentialRole, string> = { read: "ree_read_", runner: "ree_run_" };
+const PREFIX: Record<CredentialRole, string> = { read: "ree_read_", runner: "ree_run_", gate: "ree_gate_" };
 export const isProjectCredential = (key: string | null | undefined): boolean =>
   Boolean(key && Object.values(PREFIX).some((prefix) => key.startsWith(prefix)));
 
@@ -66,7 +69,8 @@ export async function issueCredential(input: {
     credential_id: `cred_${randomUUID()}`,
     project_id: input.projectId,
     role: input.role,
-    scopes: input.role === "runner" ? ["runs:read", "content:read", "results:write"] : ["runs:read", ...(input.includeContent ? ["content:read" as const] : [])],
+    scopes: input.role === "runner" ? ["runs:read", "content:read", "results:write"]
+      : [...(input.role === "gate" ? ["runs:read" as const, "evaluations:write" as const] : ["runs:read" as const]), ...(input.includeContent ? ["content:read" as const] : [])],
     label: input.label,
     key_hash: hashIngestKey(key),
     preview: `${PREFIX[input.role]}...${key.slice(-6)}`,

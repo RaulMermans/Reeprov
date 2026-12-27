@@ -18,9 +18,11 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 26 V1 foundation](sprints/S26-v1-foundation.md) · [acceptance](testing/S26-acceptance.md)
 - [Sprint 28 replay and checkpoints](sprints/S28-replay-and-checkpoints.md) · [acceptance](testing/S28-acceptance.md)
 - [Sprint 29 evidence integrity](sprints/S29-evidence-integrity.md) · [acceptance](testing/S29-acceptance.md)
+- [Sprint 32 release gates in CI](sprints/S32-continuous-reliability.md) · [acceptance](testing/S32-acceptance.md)
+- **[Block a release from CI](integrations/ci-release-gate.md)** — with [the gate contract](evaluation/release-gate.md) and [datasets](evaluation/datasets.md).
 - **[Replay contracts](replay/host-contract.md)** — make an agent replayable, with or without Studio.
 - [Investigation architecture](architecture/investigations.md)
-- [Integrated experimentation](architecture/experimentation.md)
+- [Investigation experiments](architecture/experimentation.md)
 - [OpenTelemetry](integrations/opentelemetry.md)
 - [Cloud Run qualification](testing/S15.1-cloud-run.md)
 - [Browser testing](testing/browser-testing.md)
@@ -35,7 +37,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [OS shell ADR](architecture/os-shell.md)
 - [Run Debugger](product/run-debugger.md) — Trajectory inspection, step graphs, token usage, and boundary analysis.
 - [Eval Studio](product/eval-studio.md) — Test suites, evaluation datasets, and automated model benchmarks.
-- [Experiment Lab](product/experiment-lab.md) — Hypothesis tracking, lineage trees, and "Fork from Here".
+- [Evaluation campaigns](product/experiment-lab.md) — Compare variants of an agent over the same cases.
 - [Regression Studio](product/regression-studio.md) — Release baselines, drift detection, and pre-merge release gates.
 - [Context Intelligence](product/context-intelligence.md) — Model prompt provenance and token breakdown analysis.
 - [Memory Intelligence](product/memory-intelligence.md) — State lifecycle, memory read/write boundaries, and ablation.

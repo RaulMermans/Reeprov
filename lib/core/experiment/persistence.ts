@@ -1,5 +1,5 @@
 /**
- * Experiment Lab Persistence Engine.
+ * Evaluation Campaign Persistence (stored as experiments, ADR 0012).
  *
  * Implements dual-mode persistence (File + Postgres) for:
  * - ExperimentDefinitions

@@ -8,7 +8,7 @@
  *   reeprov runner-key list --project <id>
  *   reeprov runner-key revoke --project <id> --id <key id> [--reason retired|rotated|compromised]
  *
- *   reeprov credentials issue --project <id> --role read|runner --label <text> [--content] [--expires-days <n>]
+ *   reeprov credentials issue --project <id> --role read|runner|gate --label <text> [--content] [--expires-days <n>]
  *   reeprov credentials list --project <id>
  *   reeprov credentials revoke --project <id> --id <credential id>
  *
@@ -35,7 +35,7 @@ const USAGE = `Usage:
   reeprov runner-key register --project <id> --name <name> --public-key <file> [--replaces <key id>]
   reeprov runner-key list --project <id>
   reeprov runner-key revoke --project <id> --id <key id> [--reason retired|rotated|compromised]
-  reeprov credentials issue --project <id> --role read|runner --label <text> [--content] [--expires-days <n>]
+  reeprov credentials issue --project <id> --role read|runner|gate --label <text> [--content] [--expires-days <n>]
   reeprov credentials list --project <id>
   reeprov credentials revoke --project <id> --id <credential id>
   reeprov storage verify | gc [--apply] | quarantine --run <id>`;

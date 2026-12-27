@@ -1,7 +1,7 @@
 /**
  * GET  /api/projects/[projectId]/credentials: the project's credentials, without keys.
  * POST /api/projects/[projectId]/credentials: issues one. The key is in this answer only.
- *   Body { role: "read" | "runner", label, include_content?, expires_in_days? }
+ *   Body { role: "read" | "runner" | "gate", label, include_content?, expires_in_days? }
  *
  * Auth: x-reeprov-key (owner)
  */

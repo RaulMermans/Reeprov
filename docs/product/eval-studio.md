@@ -63,7 +63,7 @@ Evaluating AI agents requires moving beyond single-number test passes to multidi
 
 - **Built-in Synthetic Data Generation:** Does not automatically invent fake test datasets.
 - **Replacing Benchmark Frameworks:** Complements external eval runners (e.g. Promptfoo, DeepEval, Ragas, Braintrust); does not replace them.
-- **Autonomous Release Blocking:** Emits evaluation statuses; release gating policies are enforced by CI/CD systems.
+- **Autonomous Release Blocking:** The [release gate](../evaluation/release-gate.md) decides, and your pipeline acts on it.
 
 ---
 

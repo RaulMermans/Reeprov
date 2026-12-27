@@ -10,24 +10,27 @@ Every route declares one capability in [`routeInventory.ts`](../../lib/auth/rout
 | Ingest | `ree_live_…` | Writes to its own project | The agent |
 | Read-only | `ree_read_…` | Reads its own project | The backend of an application that shows results |
 | Runner | `ree_run_…` | Reads its own project and submits results | The machine that replays |
+| Gate | `ree_gate_…` | Reads its own project, evaluates its runs and asks for release decisions | The CI pipeline |
 | Signing key | A PEM file | Nothing. It signs, it does not log in | The same machine. **It never leaves it** |
 
 Project keys are stored as hashes and shown once. They can expire (`--expires-days`) and are refused with the next request after revocation, on every server.
 
 ## Permissions
 
-| Operation | Owner | Ingest | Read-only | Runner | Unauthorized |
-| --- | --- | --- | --- | --- | --- |
-| Send runs, events, calls, checkpoints, OTLP, imports | Yes | Own project | No | No | No |
-| List runs; status, evaluations, gates, replay eligibility, attribution | Yes | No | Own project | Own project | No |
-| Recorded inputs, outputs, state and replays | Yes | No | Only with `--content` | Own project | No |
-| Get a challenge, submit a replay or fork | Yes | No | No | Own project, signed | No |
-| Evaluate, compare, investigate, gate, change settings | Yes | No | No | No | No |
-| Issue and revoke credentials, register runner keys | Yes | No | No | No | No |
-| Delete a run or a project | Yes, with confirmation for a project | No | No | No | No |
-| Health and session status | Yes | Yes | Yes | Yes | Yes |
+| Operation | Owner | Ingest | Read-only | Runner | Gate | Unauthorized |
+| --- | --- | --- | --- | --- | --- | --- |
+| Send runs, events, calls, checkpoints, OTLP, imports | Yes | Own project | No | No | No | No |
+| List runs; status, evaluations, gates, replay eligibility, attribution | Yes | No | Own project | Own project | Own project | No |
+| Recorded inputs, outputs, state and replays | Yes | No | Only with `--content` | Own project | Only with `--content` | No |
+| Get a challenge, submit a replay or fork | Yes | No | No | Own project, signed | No | No |
+| Read a suite or dataset with its cases, evaluate runs, ask for a decision | Yes | No | No | No | Own project | No |
+| Create or change suites, datasets, policies and baselines | Yes | No | No | No | No | No |
+| Compare, investigate, change settings | Yes | No | No | No | No | No |
+| Issue and revoke credentials, register runner keys | Yes | No | No | No | No | No |
+| Delete a run or a project | Yes, with confirmation for a project | No | No | No | No | No |
+| Health and session status | Yes | Yes | Yes | Yes | Yes | Yes |
 
-A project key that asks for another project's run gets 404, as if the run did not exist. `tests/s29/scopedAccess.test.ts` checks all of this on files and PostgreSQL, and that a refused request changes nothing.
+A project key that asks for another project's run gets 404, as if the run did not exist. `tests/s29/scopedAccess.test.ts` and `tests/s32/gateCredential.test.ts` check all of this on files and PostgreSQL, and that a refused request changes nothing.
 
 In `personal_local`, requests from the same machine need no key. A request that brings a project key is still held to that key.
 
@@ -40,6 +43,7 @@ With `REEPROV_ACCESS_KEY` and `REEPROV_URL` set, on the operator's machine:
 ```bash
 reeprov credentials issue --project my-agent --role read --label "status page" --expires-days 90
 reeprov credentials issue --project my-agent --role runner --label "laptop"
+reeprov credentials issue --project my-agent --role gate --label "ci"
 reeprov credentials revoke --project my-agent --id cred_…
 ```
 

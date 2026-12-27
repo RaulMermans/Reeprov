@@ -5,6 +5,8 @@ import { EvidenceCorruptError } from "@/lib/storage/fileKey";
 import { listRunnerKeys } from "../attestation/registry";
 import { getCanonicalRun } from "../capture/persistence";
 import type { RunArtifact } from "../contracts/runArtifact";
+import { GATE_EXIT_CODE, type RegressionGateResult } from "../contracts/regression";
+import { isFinished } from "../evidence/gradedEvidence";
 import { listEvaluationRuns } from "../evals/persistence";
 import { getChildren } from "../fork/lineage";
 import { verifiedResumesFrom } from "../fork/restorability";
@@ -13,7 +15,6 @@ import { assessReplay } from "../replay/eligibility";
 import { listReplaysForRun } from "../replay/persistence";
 import { replayTrust, runTrust } from "./evidenceTrust";
 
-const FINISHED = new Set<RunArtifact["execution"]["status"]>(["completed", "failed", "degraded", "cancelled", "timed_out"]);
 
 export async function runReliability(runId: string) {
   let run: RunArtifact | null;
@@ -37,7 +38,7 @@ export async function runReliability(runId: string) {
   const graded = evaluations.filter((e) => e.target_run_ids.includes(runId));
   const gradedChildren = new Set(evaluations.flatMap((e) => e.target_run_ids));
   const eligibility = await assessReplay(run, verifiedResumesFrom(children));
-  const finished = FINISHED.has(run.execution.status);
+  const finished = isFinished(run);
   return {
     run_id: runId,
     project_id: projectId,
@@ -62,6 +63,7 @@ export async function runReliability(runId: string) {
     })),
     evaluations: graded.map((e) => ({
       evaluation_run_id: e.evaluation_run_id, suite_id: e.suite_id, suite_version: e.suite_version,
+      dataset_id: e.dataset_id, dataset_version: e.dataset_version, case_id: e.inputs?.runs.find((r) => r.run_id === runId)?.case_id,
       status: e.status, verdict: e.summary.suite_verdict, pass_rate: e.summary.pass_rate, source: "SERVER_DERIVED" as const,
     })),
     replay: { host_replay: eligibility.host_replay, replay_from: eligibility.replay_from },
@@ -73,12 +75,19 @@ export async function runReliability(runId: string) {
       run_id: c.identity.run_id, status: c.execution.status, checkpoint_id: c.lineage?.fork_checkpoint_id,
       trust: runTrust(c, keys, gradedChildren.has(c.identity.run_id)),
     })),
-    gates: gates.filter((g) => g.candidate_run_id === runId).map((g) => ({
+    gates: gates.filter((g) => judged(g, runId)).map((g) => ({
       gate_id: g.gate_id, baseline_id: g.baseline_id, status: g.status, created_at: g.created_at,
+      exit_code: GATE_EXIT_CODE[g.status], reason_codes: g.reason_codes, policy_id: g.policy_id, policy_version: g.policy_version,
+      suite: g.bindings && { suite_id: g.bindings.suite.suite_id, version: g.bindings.suite.version },
+      dataset: g.bindings?.dataset && { dataset_id: g.bindings.dataset.dataset_id, version: g.bindings.dataset.version },
+      candidate_ref: g.bindings?.candidate_ref, evaluation_run_id: g.bindings?.candidate.evaluation_run_id,
       critical_failures: g.critical_failure_count, new_regressions: g.new_regression_count, source: "SERVER_DERIVED" as const,
     })),
   };
 }
+
+const judged = (gate: RegressionGateResult, runId: string): boolean =>
+  gate.candidate_run_id === runId || (gate.bindings?.candidate.runs.some((r) => r.run_id === runId) ?? false);
 
 function lastEvidenceAt(run: RunArtifact): string {
   const times = [

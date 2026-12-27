@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Upgrade steps for release gates
+- **Datasets** stored earlier can gate again after `reeprov dataset release <id>@<version>`. They could change before, so nothing releases them automatically.
+- **Baselines** approved earlier have no record of their evidence and answer `NOT_COMPARABLE`. Approve new ones.
+- **Exit codes**: 2 now means "not decided", and 3 "no answer from the gate". An error used to exit with 1, like a regression.
+
 ### Security
+- Gate keys (`ree_gate_…`): a pipeline evaluates its own project and asks for a decision, and can change nothing that the decision is made from. It no longer needs the owner's key.
+- A fingerprint of a dataset, suite or baseline that a caller sends is no longer trusted. The server computes it.
 - Read-only keys (`ree_read_…`) and runner credentials (`ree_run_…`) for one project, with expiry and revocation. A runner or an application no longer needs the owner's access key.
 - Replay and fork results can be signed with an Ed25519 key that stays on the runner. A runner credential must sign. Results without a signature, and all earlier ones, are shown as unsigned.
 - A stored replay id cannot be reused for other content (409). It used to be overwritten.
@@ -24,6 +31,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PostgreSQL connections follow `sslmode`; remote hosts use TLS by default.
 
 ### Changed
+- A released dataset version cannot change (409 `dataset_version_conflict`). A curated failure goes to a draft.
+- A gate decision names the exact runs, suite, dataset and policy, each with a fingerprint. It stops authorizing a release when one of them changes. The same request again gives the first decision.
+- Missing evidence is `INCONCLUSIVE`, never a pass and no longer a regression. Unfinished runs cannot be judged.
+- A baseline needs a stored suite and finished runs. Over a dataset, it needs one run for each case.
+- An unknown gate policy is a 404. It used to fall back to the default. A stored policy version cannot change.
+- Regressions are found for each check inside a case, so a case that already failed can still regress. A failed check of severity `critical` is a critical failure.
+- Pass rates are compared over checks that both sides have.
+- `/api/experiments/*` and `reeprov experiment` are now `/api/evaluation-campaigns/*` and `reeprov campaign`. The old names still work, and are marked as deprecated.
+- Malformed suites, definitions, datasets, baselines and releases answer 400 with every problem. They used to answer 500.
+- A release needs a decision that still holds for the released run.
 - One request is stored whole or not at all, on files and PostgreSQL: the run, its evidence, its payloads and its index.
 - Events are canonical evidence as soon as they are acknowledged. Runs of agents that died stay visibly unfinished.
 - Damaged evidence answers 409 `evidence_corrupted`. It used to read as an older or missing record.
@@ -45,6 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The evidence panel labels a passing verdict that nobody observed as "asserted".
 
 ### Added
+- [Release gate for CI](docs/integrations/ci-release-gate.md): a GitHub action and a single-file client in `integrations/ci`, and a sample project in `examples/release-gate`.
+- `reason_codes` and `bindings` on gate decisions; `require_suite_pass` and `required_replay` in policies; `GET` and `POST /api/regressions/policies`.
+- `GET` and `POST /api/evals/runs`: evaluate a run or a whole dataset without a gate.
+- `reeprov gate --url`, `reeprov dataset show | release`, `reeprov credentials issue --role gate`.
+- `npm run test:release-gate`: the sample project, installed on its own, is refused and accepted by a production server.
 - `GET /api/runs/{id}/reliability`: the state of the evidence, evaluations, replays and gates, and who produced what, without recorded content.
 - `reeprov runner-key`, `reeprov credentials` and `reeprov storage verify | gc | quarantine`.
 - `npm run test:crash` kills real servers at chosen writes. `npm run test:two-servers` runs two servers on one database.

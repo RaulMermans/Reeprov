@@ -22,7 +22,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 29 | [Evidence integrity and verification](sprints/S29-evidence-integrity.md) | Done | S28 |
 | 30 | Multi-agent execution intelligence | Optional | S27, S29 |
 | 31 | Advanced failure diagnosis | Optional | S28 |
-| 32 | Continuous reliability engineering | Mandatory | S29 |
+| 32 | [Continuous reliability engineering](sprints/S32-continuous-reliability.md) | Done, except a [public sample repository](sprints/S32-continuous-reliability.md#pending) | S29 |
 | 33 | Moody Blues interoperability qualification | Mandatory for the claim | S29, S32 |
 | 34 | External developer experience and distribution | Mandatory | S27, S29 |
 | 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
@@ -51,17 +51,6 @@ Shorten the way from failure to hypothesis.
 - **Hardware and providers:** None; model-graded parts optional.
 - **Release effect:** Optional for V1.
 
-## Sprint 32: Continuous reliability engineering
-
-The gate becomes part of a team's CI.
-
-- **Deliverables:** A CI recipe that runs suites and gates; versioned datasets; one meaning of "experiment"; D7, D11.
-- **Not included:** Hosted scheduling; alerting.
-- **Accepted when:** A sample repository's CI blocks a regressed agent and passes a fixed one.
-- **Evidence required:** Public CI run of the sample.
-- **Hardware and providers:** GitHub Actions.
-- **Release effect:** Freezes the evaluation and gate API.
-
 ## Sprint 33: Moody Blues interoperability qualification
 
 The contract holds with the real producer.
@@ -77,7 +66,7 @@ The contract holds with the real producer.
 
 A stranger succeeds without help.
 
-- **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; D13, D21, D23, D25.
+- **Deliverables:** Published SDKs and CLI, container image, upgrade guide, export with import; the release gate sample as a public repository of its own; D13, D21, D23, D25, D35.
 - **Not included:** Hosted service.
 - **Accepted when:** Three people outside the project connect an agent and gate a regression from the documentation alone.
 - **Evidence required:** Their notes; install tests from the registries.

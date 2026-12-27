@@ -15,6 +15,7 @@
  */
 
 import { z } from "zod";
+import { evaluationInputsSchema, gradedRunSchema } from "./evalDefinitions";
 import { hashPayload } from "../capture/hashing";
 
 export const CANONICAL_REGRESSION_SCHEMA_VERSION = "1.0.0";
@@ -41,6 +42,8 @@ export const regressionBaselineSchema = z.object({
   evidence_hash: z.string(),
   status: regressionBaselineStatusSchema.default("ACTIVE"),
   metadata: z.record(z.string(), z.unknown()).default({}),
+  /** What was approved: the runs as they were, the suite and the dataset. Absent before Sprint 32. */
+  inputs: evaluationInputsSchema.optional(),
 });
 
 export type RegressionBaseline = z.infer<typeof regressionBaselineSchema>;
@@ -58,6 +61,7 @@ export function computeBaselineEvidenceHash(payload: Omit<RegressionBaseline, "e
     dataset_version: payload.dataset_version,
     approved_at: payload.approved_at,
     release_version: payload.release_version,
+    inputs: payload.inputs, // left out of the hash when absent, so older approvals keep theirs
   });
 }
 
@@ -223,7 +227,12 @@ export const regressionGatePolicySchema = z.object({
   }),
   minimum_case_coverage: z.number().min(0).max(1).default(1.0),
   minimum_trials: z.number().int().positive().default(1),
+  /** Kept so that stored policies stay readable. Every gate fails closed, whatever this says. */
   missing_evidence: z.enum(["FAIL_CLOSED", "WARN", "ALLOW"]).default("FAIL_CLOSED"),
+  /** Without it, a failure that the baseline already had does not block. */
+  require_suite_pass: z.boolean().default(false),
+  /** Whether every candidate run needs a stored host replay that matched, or one signed by a runner key that still counts. */
+  required_replay: z.enum(["NONE", "VERIFIED", "SIGNED"]).default("NONE"),
   statistical_language_mode: z.enum(["DETERMINISTIC", "DESCRIPTIVE"]).default("DETERMINISTIC"),
 });
 
@@ -239,6 +248,42 @@ export const regressionGateStatusSchema = z.enum([
   "NOT_COMPARABLE",
 ]);
 export type RegressionGateStatus = z.infer<typeof regressionGateStatusSchema>;
+
+export { GATE_EXIT_CODE } from "./gateExitCode";
+
+/** Why a gate did not pass, for programs. */
+export const gateReasonSchema = z.enum([
+  // FAIL: the candidate is worse, or not good enough.
+  "REGRESSION", "CRITICAL_FAILURE", "SUITE_NOT_PASSED",
+  // INCONCLUSIVE: the candidate could not be judged.
+  "MISSING_EVIDENCE", "EVALUATOR_ERROR", "EVIDENCE_CORRUPTED", "UNFINISHED_EXECUTION", "UNSUPPORTED_CAPABILITY",
+  "INSUFFICIENT_TRIALS", "EXTERNAL_VERDICT_OPEN",
+  // NOT_COMPARABLE: there is nothing valid to compare with.
+  "BASELINE_UNUSABLE", "EVIDENCE_CHANGED", "SUITE_MISMATCH", "DATASET_MISMATCH", "DATASET_UNUSABLE",
+]);
+export type GateReason = z.infer<typeof gateReasonSchema>;
+
+/** Exactly what a decision was made from. If any of it changes, the decision no longer applies. */
+export const gateBindingsSchema = z.object({
+  project_id: z.string(),
+  /** The caller's name for the candidate, such as a commit. Not checked by Reeprov. */
+  candidate_ref: z.string().optional(),
+  candidate: z.object({
+    /** Absent when no run could be read, so that nothing was graded. */
+    evaluation_run_id: z.string().optional(),
+    runs: z.array(gradedRunSchema),
+    unusable: z.array(z.object({ run_id: z.string().optional(), case_id: z.string().optional(), reason: z.string() })).default([]),
+  }),
+  baseline: z.object({ baseline_id: z.string(), evidence_hash: z.string(), status: regressionBaselineStatusSchema, runs: z.array(gradedRunSchema) }),
+  suite: z.object({ suite_id: z.string(), version: z.number().int(), fingerprint: z.string() }),
+  dataset: z.object({ dataset_id: z.string(), version: z.number().int(), fingerprint: z.string() }).optional(),
+  policy: z.object({ policy_id: z.string(), version: z.number().int(), fingerprint: z.string() }),
+  lineage: z.array(z.object({ run_id: z.string(), parent_run_id: z.string(), checkpoint_id: z.string().optional() })).default([]),
+  replays: z.array(z.object({ run_id: z.string(), replay_id: z.string(), signed: z.boolean() })).default([]),
+  /** The same input gives the same fingerprint, so a repeated request finds the first decision. */
+  input_fingerprint: z.string(),
+});
+export type GateBindings = z.infer<typeof gateBindingsSchema>;
 
 export const regressionGateResultSchema = z.object({
   gate_id: z.string(),
@@ -261,6 +306,9 @@ export const regressionGateResultSchema = z.object({
   summary: z.string(),
   evidence_refs: z.array(z.string()).default([]),
   created_at: z.string(),
+  reason_codes: z.array(gateReasonSchema).default([]),
+  /** Absent on decisions stored before Sprint 32. */
+  bindings: gateBindingsSchema.optional(),
 });
 
 export type RegressionGateResult = z.infer<typeof regressionGateResultSchema>;
@@ -312,6 +360,8 @@ export const regressionGateArtifactSchema = z.object({
   metric_deltas: z.record(z.string(), z.unknown()),
   summary: z.string(),
   timestamp: z.string(),
+  reason_codes: z.array(gateReasonSchema).default([]),
+  bindings: gateBindingsSchema.optional(),
 });
 
 export type RegressionGateArtifact = z.infer<typeof regressionGateArtifactSchema>;

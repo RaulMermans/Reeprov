@@ -1,38 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
-import {
-  listExperimentDefinitions,
-  saveExperimentDefinition,
-  listExperimentResults,
-} from "@/lib/core/experiment/persistence";
-import { experimentDefinitionSchema } from "@/lib/core/contracts/experiment";
-import { authorizeRequest } from "@/lib/auth/accessControl";
-import { apiErrorResponse } from "@/lib/api/errors";
+/**
+ * Deprecated name of /api/evaluation-campaigns, over the same handler and store. ADR 0012.
+ */
 
-export async function GET(request: NextRequest) {
+import { apiErrorResponse } from "@/lib/api/errors";
+import { listCampaigns, storeCampaign } from "@/lib/api/campaigns";
+import { authorizeRequest } from "@/lib/auth/accessControl";
+
+export async function GET(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_READ" });
-    const definitions = await listExperimentDefinitions();
-    const results = await listExperimentResults();
-    return NextResponse.json({
-      experiments: definitions,
-      results,
-    });
+    return await listCampaigns("experiment");
   } catch (error) {
     return apiErrorResponse(error);
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
-    const definition = experimentDefinitionSchema.parse({
-      ...body,
-      created_at: body.created_at || new Date().toISOString(),
-    });
-
-    await saveExperimentDefinition(definition);
-    return NextResponse.json({ experiment: definition }, { status: 201 });
+    return await storeCampaign("experiment", request);
   } catch (error) {
     return apiErrorResponse(error);
   }

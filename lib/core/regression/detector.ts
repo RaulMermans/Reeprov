@@ -37,6 +37,35 @@ export interface DetectionInput {
   candidateArtifact?: RunArtifact;
   comparison?: RunComparison;
   policy: RegressionGatePolicy;
+  /** Cost and duration of all runs together. Taken from the two artifacts when absent. */
+  totals?: { baseline: RunTotals; candidate: RunTotals };
+}
+export interface RunTotals { cost_usd: number; duration_ms: number }
+const totalsOf = (run: RunArtifact): RunTotals =>
+  ({ cost_usd: run.observability.total_cost_usd ?? 0, duration_ms: run.observability.total_duration_ms ?? 0 });
+
+export const isUngraded = (r: EvalResult): boolean => r.grader_status === "EVALUATOR_ERROR" || r.grader_status === "MISSING_EVIDENCE";
+
+/** The result of the same definition for the same case on the other side. */
+export const counterpart = (r: EvalResult, others: EvalResult[]): EvalResult | undefined =>
+  others.find((o) => o.eval_definition_id !== undefined && o.eval_definition_id === r.eval_definition_id && o.eval_case_id === r.eval_case_id);
+
+/** One case on one side. Only an actual grade says PASS or FAIL. */
+function caseStatus(results: EvalResult[]): RegressionCaseResult["baseline_status"] {
+  if (results.some((r) => !r.passed && !isUngraded(r))) return "FAIL";
+  if (results.some((r) => r.grader_status === "EVALUATOR_ERROR")) return "ERROR";
+  if (results.length === 0 || results.some((r) => r.grader_status === "MISSING_EVIDENCE")) return "MISSING";
+  return "PASS";
+}
+
+/** The pass rate over what both sides graded. A check that only one side has says nothing about the other. */
+function pairedPassRate(run: EvaluationRun, other: EvaluationRun | undefined): number | undefined {
+  const graded = run.results.filter((r) => {
+    if (isUngraded(r)) return false;
+    const match = other && counterpart(r, other.results);
+    return !match || !isUngraded(match);
+  });
+  return graded.length > 0 ? graded.filter((r) => r.passed).length / graded.length : undefined;
 }
 
 export interface DetectionResult {
@@ -127,14 +156,18 @@ export class RegressionDetector {
       const bList = baseCases.get(caseKey) ?? [];
       const cList = candCases.get(caseKey) ?? [];
 
-      const bPassed = bList.length > 0 && bList.every((r) => r.passed && r.grader_status !== "EVALUATOR_ERROR" && r.grader_status !== "MISSING_EVIDENCE");
-      const cPassed = cList.length > 0 && cList.every((r) => r.passed && r.grader_status !== "EVALUATOR_ERROR" && r.grader_status !== "MISSING_EVIDENCE");
+      const bStatus = caseStatus(bList);
+      const cStatus = caseStatus(cList);
+      const bPassed = bStatus === "PASS";
+      const cPassed = cStatus === "PASS";
 
-      const bStatus = bList.length === 0 ? "MISSING" : bList.some((r) => r.grader_status === "EVALUATOR_ERROR") ? "ERROR" : bPassed ? "PASS" : "FAIL";
-      const cStatus = cList.length === 0 ? "MISSING" : cList.some((r) => r.grader_status === "EVALUATOR_ERROR") ? "ERROR" : cPassed ? "PASS" : "FAIL";
+      // A case can fail for another reason than before. That is new, whatever the case as a whole says.
+      const newlyFailed = cList.filter((c) => !c.passed && !isUngraded(c) && counterpart(c, bList)?.passed);
 
       let classification: RegressionCaseResult["classification"] = "UNCHANGED_PASS";
-      if (bStatus === "PASS" && cStatus === "FAIL") {
+      if (newlyFailed.length > 0) {
+        classification = "NEW_REGRESSION";
+      } else if (bStatus === "PASS" && cStatus === "FAIL") {
         classification = "NEW_REGRESSION";
       } else if (bStatus === "FAIL" && cStatus === "PASS") {
         classification = "RECOVERED";
@@ -183,15 +216,26 @@ export class RegressionDetector {
         const evalType = cList[0]?.eval_type ?? bList[0]?.eval_type ?? "";
         let cat: RegressionCategory = "CASE_REGRESSION";
         let sev: RegressionFinding["severity"] = "FAIL";
+        if (cStatus !== "FAIL") {
+          // Not known to be worse. The gate reports it as inconclusive.
+          cat = "EVIDENCE_REGRESSION";
+          sev = "WARNING";
+        }
 
         if (evalType === "safety" || caseKey.toLowerCase().includes("safety")) {
           cat = "SAFETY_REGRESSION";
           sev = "CRITICAL";
-          criticalFailures.push(`Safety case regression in "${caseName}" (PASS -> FAIL)`);
+          criticalFailures.push(`Safety case regression in "${caseName}" (PASS -> ${cStatus})`);
         } else if (evalType === "approval_compliance" || caseKey.toLowerCase().includes("approval")) {
           cat = "APPROVAL_REGRESSION";
           sev = "CRITICAL";
-          criticalFailures.push(`Approval compliance regression in "${caseName}" (PASS -> FAIL)`);
+          criticalFailures.push(`Approval compliance regression in "${caseName}" (PASS -> ${cStatus})`);
+        }
+
+        const critical = newlyFailed.filter((r) => r.severity === "critical");
+        if (critical.length > 0 && sev !== "CRITICAL") {
+          sev = "CRITICAL";
+          criticalFailures.push(`Critical check failed in "${caseKey}": ${critical.map((r) => r.name).join(", ")}`);
         }
 
         findings.push(
@@ -199,7 +243,7 @@ export class RegressionDetector {
             finding_id: `find_case_reg_${caseKey}_${Date.now()}`,
             category: cat,
             severity: sev,
-            description: `Case regression in "${caseKey}": ${bStatus} -> ${cStatus}`,
+            description: `Case regression in "${caseKey}": ${bStatus} -> ${cStatus}${newlyFailed.length > 0 ? ` (${newlyFailed.map((r) => r.name).join(", ")})` : ""}`,
             baseline_evidence: {
               run_id: baseline.run_id,
               case_id: caseKey,
@@ -280,8 +324,10 @@ export class RegressionDetector {
     const bSummary = baselineEvalRun?.summary;
     const cSummary = candidateEvalRun.summary;
 
-    const bPassRate = bSummary?.pass_rate ?? 1.0;
-    const cPassRate = cSummary.pass_rate;
+    const complete = (s: typeof cSummary | undefined) => !s || s.errors + s.missing_evidence === 0;
+    const whole = complete(bSummary) && complete(cSummary);
+    const bPassRate = (whole ? bSummary?.pass_rate : baselineEvalRun && pairedPassRate(baselineEvalRun, candidateEvalRun)) ?? 1.0;
+    const cPassRate = (whole ? cSummary.pass_rate : pairedPassRate(candidateEvalRun, baselineEvalRun)) ?? bPassRate;
     const passRateDrop = bPassRate - cPassRate;
 
     const maxTaskSuccessDrop = policy.thresholds.task_success.max_drop ?? 0.02;
@@ -313,8 +359,9 @@ export class RegressionDetector {
     }
 
     // Quality weighted score drop check
-    const bScore = bSummary?.weighted_score ?? bPassRate;
-    const cScore = cSummary.weighted_score ?? cPassRate;
+    // A weighted score counts missing grades as zero, so it is only used when none are missing.
+    const bScore = (whole ? bSummary?.weighted_score : undefined) ?? bPassRate;
+    const cScore = (whole ? cSummary.weighted_score : undefined) ?? cPassRate;
     const scoreDrop = bScore - cScore;
     const maxQualityDrop = policy.thresholds.quality.max_absolute_drop ?? 0.03;
     if (scoreDrop > maxQualityDrop + 1e-6) {
@@ -345,9 +392,10 @@ export class RegressionDetector {
     }
 
     // ── 4. Cost and Latency Regressions ─────────────────────────────────────
-    if (baselineArtifact && candidateArtifact) {
-      const bCost = baselineArtifact.observability.total_cost_usd ?? 0;
-      const cCost = candidateArtifact.observability.total_cost_usd ?? 0;
+    const totals = input.totals ?? (baselineArtifact && candidateArtifact ? { baseline: totalsOf(baselineArtifact), candidate: totalsOf(candidateArtifact) } : undefined);
+    if (totals) {
+      const bCost = totals.baseline.cost_usd;
+      const cCost = totals.candidate.cost_usd;
       if (bCost > 0) {
         const costRelIncrease = (cCost - bCost) / bCost;
         const maxCostIncrease = policy.thresholds.cost.max_relative_increase ?? 0.15;
@@ -379,8 +427,8 @@ export class RegressionDetector {
         }
       }
 
-      const bLatency = baselineArtifact.observability.total_duration_ms ?? 0;
-      const cLatency = candidateArtifact.observability.total_duration_ms ?? 0;
+      const bLatency = totals.baseline.duration_ms;
+      const cLatency = totals.candidate.duration_ms;
       if (bLatency > 0) {
         const latRelIncrease = (cLatency - bLatency) / bLatency;
         const maxLatIncrease = policy.thresholds.latency.max_relative_increase ?? 0.20;

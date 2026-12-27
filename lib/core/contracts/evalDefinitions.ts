@@ -56,6 +56,17 @@ export const evalDefinitionSchema = z.object({
 
 export type EvalDefinition = z.infer<typeof evalDefinitionSchema>;
 
+/** What an evaluation measures: names, descriptions and timestamps do not change a verdict. */
+const measured = ({ created_at: _at, created_by: _by, content_hash: _hash, description: _text, name: _name, status: _status, ...rest }: EvalDefinition) => rest;
+
+/** Identifies what a suite version measures. Computed from the content, never read from the record. */
+export const suiteFingerprint = (suite: Omit<EvalSuite, "content_hash">): string => hashPayload({
+  definitions: suite.definitions.map(measured),
+  required: suite.required_eval_ids,
+  optional: suite.optional_eval_ids,
+  policy: suite.pass_policy,
+});
+
 /**
  * Computes deterministic content hash for an eval definition (excluding the hash itself).
  */
@@ -102,23 +113,13 @@ export const evalSuiteSchema = z.object({
   pass_policy: evalSuitePassPolicySchema,
   created_at: z.string(),
   content_hash: z.string(),
+  /** The only project that may use it. Without one, every project may. */
+  project_id: z.string().optional(),
 });
 
 export type EvalSuite = z.infer<typeof evalSuiteSchema>;
 
-export function computeEvalSuiteHash(
-  suite: Omit<EvalSuite, "content_hash">
-): string {
-  return hashPayload({
-    suite_id: suite.suite_id,
-    name: suite.name,
-    version: suite.version,
-    definition_hashes: suite.definitions.map((d) => d.content_hash),
-    required_eval_ids: suite.required_eval_ids,
-    optional_eval_ids: suite.optional_eval_ids,
-    pass_policy: suite.pass_policy,
-  });
-}
+export const computeEvalSuiteHash = suiteFingerprint;
 
 // ── Eval Case ───────────────────────────────────────────────────────────────
 
@@ -140,6 +141,13 @@ export type EvalCase = z.infer<typeof evalCaseSchema>;
 
 // ── Eval Dataset ────────────────────────────────────────────────────────────
 
+/**
+ * RELEASED never changes again. DRAFT can, and supports no release decision.
+ * A record without a state was stored before versions were immutable: it stays
+ * readable, takes no changes, and must be released before a gate can use it.
+ */
+export const datasetStateSchema = z.enum(["DRAFT", "RELEASED"]);
+
 export const evalDatasetSchema = z.object({
   dataset_id: z.string(),
   name: z.string(),
@@ -148,20 +156,21 @@ export const evalDatasetSchema = z.object({
   cases: z.array(evalCaseSchema).default([]),
   created_at: z.string(),
   source: z.string().optional(),
+  /** Fingerprint of the cases, computed by the server. */
   content_hash: z.string(),
+  /** The only project that may use it. Without one, every project may. */
+  project_id: z.string().optional(),
+  state: datasetStateSchema.optional(),
+  released_at: z.string().optional(),
+  /** The version whose cases this one started from. */
+  based_on_version: z.number().int().positive().optional(),
 });
 
 export type EvalDataset = z.infer<typeof evalDatasetSchema>;
 
-export function computeEvalDatasetHash(
-  dataset: Omit<EvalDataset, "content_hash">
-): string {
-  return hashPayload({
-    dataset_id: dataset.dataset_id,
-    name: dataset.name,
-    version: dataset.version,
-    cases: dataset.cases,
-  });
+/** The same cases have the same fingerprint, in any order and under any version. */
+export function computeEvalDatasetHash(dataset: { cases: EvalCase[] }): string {
+  return hashPayload([...dataset.cases].sort((a, b) => (a.case_id < b.case_id ? -1 : a.case_id > b.case_id ? 1 : 0)));
 }
 
 // ── Evaluation Run ──────────────────────────────────────────────────────────
@@ -193,6 +202,22 @@ export const evaluationSummarySchema = z.object({
 
 export type EvaluationSummary = z.infer<typeof evaluationSummarySchema>;
 
+/** One run as it was when it was graded. */
+export const gradedRunSchema = z.object({
+  run_id: z.string(),
+  case_id: z.string().optional(),
+  evidence_fingerprint: z.string(),
+});
+export type GradedRun = z.infer<typeof gradedRunSchema>;
+
+/** Exactly what an evaluation read. Absent on evaluations stored before Sprint 32. */
+export const evaluationInputsSchema = z.object({
+  suite_fingerprint: z.string(),
+  dataset_fingerprint: z.string().optional(),
+  runs: z.array(gradedRunSchema),
+});
+export type EvaluationInputs = z.infer<typeof evaluationInputsSchema>;
+
 export const evaluationRunSchema = z.object({
   evaluation_run_id: z.string(),
   suite_id: z.string(),
@@ -209,6 +234,9 @@ export const evaluationRunSchema = z.object({
   duration_ms: z.number().nonnegative().default(0),
   errors: z.array(z.string()).default([]),
   evaluated_artifact: z.custom<any>().optional(),
+  inputs: evaluationInputsSchema.optional(),
+  /** The project of the graded runs. Absent on evaluations stored before Sprint 32. */
+  project_id: z.string().optional(),
 });
 
 export type EvaluationRun = z.infer<typeof evaluationRunSchema>;

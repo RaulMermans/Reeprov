@@ -1,14 +1,7 @@
-import { ExperimentLabView } from "@/components/proof-layer/ExperimentLabView";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Experiment Lab | Reeprov",
-  description: "Controlled agent experiments, repeatability aggregation, and policy-driven candidate ranking.",
-};
-
-export default function ExperimentLabPage() {
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <ExperimentLabView />
-    </div>
-  );
+/** The older address of evaluation campaigns (ADR 0012). Links keep their query. */
+export default async function ExperimentLabPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = new URLSearchParams(Object.entries(await searchParams).flatMap(([name, value]) => [value ?? []].flat().map((v) => [name, v])));
+  redirect(`/dashboard/campaigns${query.size > 0 ? `?${query}` : ""}`);
 }

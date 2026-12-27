@@ -2,18 +2,22 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import type { ExperimentDefinition, ExperimentResult, ArmAggregate } from "@/lib/core/contracts/experiment";
+import type { ArmAggregate } from "@/lib/core/contracts/experiment";
+import type { campaignDefinition, campaignResult } from "@/lib/api/campaigns";
+
+type Campaign = ReturnType<typeof campaignDefinition>;
+type CampaignResult = ReturnType<typeof campaignResult>;
 import type { EvalSuite } from "@/lib/core/contracts/evalDefinitions";
 
-export function ExperimentLabView() {
-  const [experiments, setExperiments] = useState<ExperimentDefinition[]>([]);
+export function EvaluationCampaignsView() {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [suites, setSuites] = useState<EvalSuite[]>([]);
-  const [selectedExp, setSelectedExp] = useState<ExperimentDefinition | null>(null);
-  const [selectedResult, setSelectedResult] = useState<ExperimentResult | null>(null);
+  const [selectedExp, setSelectedExp] = useState<Campaign | null>(null);
+  const [selectedResult, setSelectedResult] = useState<CampaignResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [executing, setExecuting] = useState(false);
 
-  // New Experiment Form State
+  // New campaign form
   const [formBaseline, setFormBaseline] = useState("");
   const [formName, setFormName] = useState("");
   const [formHypothesis, setFormHypothesis] = useState("");
@@ -31,17 +35,17 @@ export function ExperimentLabView() {
       try {
         setLoading(true);
         const [expRes, suitesRes] = await Promise.all([
-          fetch("/api/experiments").then((r) => (r.ok ? r.json() : { experiments: [], results: [] })),
+          fetch("/api/evaluation-campaigns").then((r) => (r.ok ? r.json() : { campaigns: [], results: [] })),
           fetch("/api/evals/suites").then((r) => (r.ok ? r.json() : { suites: [] })),
         ]);
 
-        setExperiments(expRes.experiments ?? []);
+        setCampaigns(expRes.campaigns ?? []);
         setSuites(suitesRes.suites ?? []);
         if (expRes.results?.length > 0) {
           setSelectedResult(expRes.results[0]);
         }
       } catch (err) {
-        console.error("Failed to load experiment lab data:", err);
+        console.error("Failed to load evaluation campaigns:", err);
       } finally {
         setLoading(false);
       }
@@ -52,9 +56,9 @@ export function ExperimentLabView() {
   async function handlePreviewMatrix() {
     try {
       const values = JSON.parse(formVarValues);
-      const def: Partial<ExperimentDefinition> = {
-        experiment_id: `exp_${Date.now()}`,
-        name: formName || "New Experiment",
+      const def: Partial<Campaign> = {
+        campaign_id: `campaign_${Date.now()}`,
+        name: formName || "New campaign",
         baseline_run_id: formBaseline || "run_baseline",
         eval_suite_id: formSuite || suites[0]?.suite_id || "support-release",
         repetitions: formRepetitions,
@@ -80,7 +84,7 @@ export function ExperimentLabView() {
         arms: [],
       };
 
-      const res = await fetch("/api/experiments/plan", {
+      const res = await fetch("/api/evaluation-campaigns/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(def),
@@ -95,13 +99,13 @@ export function ExperimentLabView() {
     }
   }
 
-  async function handleExecuteExperiment() {
+  async function handleRunCampaign() {
     try {
       setExecuting(true);
       const values = JSON.parse(formVarValues);
-      const def: Partial<ExperimentDefinition> = {
-        experiment_id: `exp_${Date.now()}`,
-        name: formName || "Controlled Agent Experiment",
+      const def: Partial<Campaign> = {
+        campaign_id: `campaign_${Date.now()}`,
+        name: formName || "Evaluation campaign",
         hypothesis: formHypothesis,
         baseline_run_id: formBaseline,
         eval_suite_id: formSuite || suites[0]?.suite_id || "support-release",
@@ -128,7 +132,7 @@ export function ExperimentLabView() {
         arms: [],
       };
 
-      const res = await fetch("/api/experiments/run", {
+      const res = await fetch("/api/evaluation-campaigns/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(def),
@@ -140,7 +144,7 @@ export function ExperimentLabView() {
         setActiveTab("results");
       }
     } catch (err) {
-      console.error("Failed to run experiment:", err);
+      console.error("Failed to run the campaign:", err);
     } finally {
       setExecuting(false);
     }
@@ -151,7 +155,7 @@ export function ExperimentLabView() {
       {/* Top Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Experiment Lab</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Evaluation Campaigns</h1>
           <p className="text-sm text-slate-500">
             Controlled candidate variants, repeatability evaluation, and policy-driven winner selection.
           </p>
@@ -161,23 +165,23 @@ export function ExperimentLabView() {
             onClick={() => setActiveTab(activeTab === "results" ? "new" : "results")}
             className="rounded-md bg-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-teal-500"
           >
-            {activeTab === "results" ? "+ New Experiment" : "View Results"}
+            {activeTab === "results" ? "+ New campaign" : "View Results"}
           </button>
         </div>
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-sm text-slate-500">Loading Experiment Lab...</div>
+        <div className="p-8 text-center text-sm text-slate-500">Loading evaluation campaigns...</div>
       ) : (
         <div>
-          {/* TAB 1: NEW EXPERIMENT BUILDER */}
+          {/* TAB 1: NEW CAMPAIGN */}
           {activeTab === "new" && (
             <div className="max-w-3xl rounded-lg border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-              <h2 className="text-base font-bold text-slate-900">Configure Controlled Experiment</h2>
+              <h2 className="text-base font-bold text-slate-900">Configure an evaluation campaign</h2>
 
               <div className="space-y-4 text-xs">
                 <div>
-                  <label className="block font-semibold text-slate-700">Experiment Name</label>
+                  <label className="block font-semibold text-slate-700">Campaign name</label>
                   <input
                     type="text"
                     value={formName}
@@ -287,10 +291,10 @@ export function ExperimentLabView() {
                   <button
                     type="button"
                     disabled={executing}
-                    onClick={handleExecuteExperiment}
+                    onClick={handleRunCampaign}
                     className="px-4 py-1.5 rounded bg-teal-600 text-white font-semibold hover:bg-teal-500 disabled:opacity-50"
                   >
-                    {executing ? "Executing Fork Trials..." : "Execute Experiment"}
+                    {executing ? "Executing Fork Trials..." : "Run campaign"}
                   </button>
                 </div>
 
@@ -342,7 +346,7 @@ export function ExperimentLabView() {
                     <div className="p-3 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs font-semibold text-slate-700 uppercase">
                       <span>Candidate Arms & Performance Summary</span>
                       <span className="text-slate-400 font-mono text-[10px]">
-                        Experiment ID: {selectedResult.experiment_id}
+                        Campaign ID: {selectedResult.campaign_id}
                       </span>
                     </div>
 
@@ -451,8 +455,8 @@ export function ExperimentLabView() {
                 </>
               ) : (
                 <div className="p-16 text-center text-sm text-slate-400 bg-white rounded-lg border border-slate-200">
-                  <p>No experiment result selected.</p>
-                  <p className="mt-1 text-xs">Configure and execute an experiment or select a prior run.</p>
+                  <p>No campaign result selected.</p>
+                  <p className="mt-1 text-xs">Configure and run a campaign, or select a prior run.</p>
                 </div>
               )}
             </div>

@@ -19,10 +19,10 @@ const eslintConfig = [
   },
   js.configs.recommended,
   {
-    // Example agents are standalone Node programs.
-    files: ["examples/**/*.mjs"],
+    // Example agents and the CI client are standalone Node programs.
+    files: ["examples/**/*.mjs", "integrations/**/*.mjs"],
     languageOptions: {
-      globals: { process: "readonly", console: "readonly", structuredClone: "readonly", fetch: "readonly" },
+      globals: { process: "readonly", console: "readonly", structuredClone: "readonly", fetch: "readonly", URL: "readonly", AbortSignal: "readonly" },
     },
   },
 ];

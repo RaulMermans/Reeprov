@@ -1,22 +1,16 @@
-import { NextRequest, NextResponse } from "next/server";
-import { experimentDefinitionSchema } from "@/lib/core/contracts/experiment";
-import { ExperimentRunner } from "@/lib/core/experiment/runner";
-import { authorizeRequest } from "@/lib/auth/accessControl";
-import { apiErrorResponse } from "@/lib/api/errors";
+/**
+ * Deprecated name of /api/evaluation-campaigns/run, over the same handler and store. ADR 0012.
+ */
 
-export async function POST(request: NextRequest) {
+import { apiErrorResponse } from "@/lib/api/errors";
+import { runCampaign } from "@/lib/api/campaigns";
+import { authorizeRequest } from "@/lib/auth/accessControl";
+
+export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
-    const definition = experimentDefinitionSchema.parse({
-      ...body,
-      created_at: body.created_at || new Date().toISOString(),
-    });
-
-    const result = await ExperimentRunner.run(definition);
-    return NextResponse.json({ result }, { status: 201 });
+    return await runCampaign("experiment", request);
   } catch (error) {
     return apiErrorResponse(error);
   }
 }
-

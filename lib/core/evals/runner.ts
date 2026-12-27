@@ -26,6 +26,9 @@ import type { RunComparison } from "../contracts/comparison";
 import { getEvaluatorAdapterForGraderType, resolveEvaluatorAdapter } from "./graders";
 import { enrichRunArtifactWithEvals } from "./enrichment";
 import { saveEvaluationRun } from "./persistence";
+import { gradedEvidenceFingerprint } from "../evidence/gradedEvidence";
+import { suiteFingerprint, computeEvalDatasetHash, type EvalDefinition } from "../contracts/evalDefinitions";
+import { randomUUID } from "node:crypto";
 
 export interface EvaluationRunOptions {
   evaluationRunId?: string;
@@ -36,6 +39,29 @@ export interface EvaluationRunOptions {
   persist?: boolean;
   judgeHandler?: any;
   customAdapters?: Record<string, any>;
+  /** The dataset case that the run executed. */
+  evalCase?: EvalCase;
+  /** For a dataset evaluation in which no case may have a run. */
+  projectId?: string;
+}
+
+/**
+ * Fills assertion settings from the case, so that one suite can hold different
+ * expectations per case: `from_case: { expected: "severity" }` sets `expected`
+ * to `case.expected.severity`, and `""` to the whole of `case.expected`.
+ */
+function withCaseExpectations(def: EvalDefinition, evalCase: EvalCase | undefined): EvalDefinition {
+  const from = def.grader_config["from_case"];
+  if (from === undefined) return def;
+  if (!evalCase) throw new Error("This definition takes its expectation from a dataset case, and the run was graded without one.");
+  const filled: Record<string, unknown> = { ...def.grader_config };
+  for (const [setting, path] of Object.entries(from as Record<string, string>)) {
+    const value = path === "" ? evalCase.expected
+      : path.split(".").reduce<unknown>((at, key) => (at && typeof at === "object" && Object.hasOwn(at, key) ? (at as Record<string, unknown>)[key] : undefined), evalCase.expected);
+    if (value === undefined) throw new Error(`Case ${evalCase.case_id} has no expected value at "${path}".`);
+    filled[setting] = value;
+  }
+  return { ...def, grader_config: filled };
 }
 
 /**
@@ -50,15 +76,17 @@ export async function evaluateRun(
   const runStartTime = Date.now();
   const evaluationRunId =
     options.evaluationRunId ??
-    `evrun_${suite.suite_id}_${artifact.identity.run_id}_${Date.now()}`;
+    `evrun_${suite.suite_id}_${artifact.identity.run_id}_${Date.now()}_${randomUUID().slice(0, 8)}`;
 
   const results: EvalResult[] = [];
   const errors: string[] = [];
   let totalGraderCostUsd = 0;
 
-  for (const def of suite.definitions) {
+  for (const template of suite.definitions) {
+    let def = template;
     let adapter = getEvaluatorAdapterForGraderType(def.grader_type);
     try {
+      def = withCaseExpectations(template, options.evalCase);
       adapter = resolveEvaluatorAdapter(def);
       const evalRes = await adapter.evaluate({
         artifact,
@@ -84,7 +112,7 @@ export async function evaluateRun(
     } catch (err: any) {
       errors.push(`Evaluator error on ${def.eval_definition_id}: ${err.message ?? String(err)}`);
       results.push({
-        eval_id: `eval_err_${def.eval_definition_id}_${Date.now()}`,
+        eval_id: `eval_err_${def.eval_definition_id}_${randomUUID().slice(0, 8)}`,
         eval_definition_id: def.eval_definition_id,
         eval_definition_version: def.version,
         eval_suite_id: suite.suite_id,
@@ -141,6 +169,11 @@ export async function evaluateRun(
     duration_ms: durationMs,
     errors,
     evaluated_artifact: evaluatedArtifact,
+    project_id: artifact.identity.project_id,
+    inputs: {
+      suite_fingerprint: suiteFingerprint(suite),
+      runs: [{ run_id: artifact.identity.run_id, case_id: options.evalCase?.case_id, evidence_fingerprint: gradedEvidenceFingerprint(artifact) }],
+    },
   };
 
   const parsedEvalRun = evaluationRunSchema.parse(evalRun);
@@ -283,56 +316,82 @@ export function computeEvaluationSummary(
   };
 }
 
+/** Stands in for the grades of a case that has no run: it counts, and it is not a pass. */
+const missingCaseResults = (suite: EvalSuite, evalCase: EvalCase, evaluationRunId: string, reason: string): EvalResult[] =>
+  suite.definitions.map((def) => ({
+    eval_id: `eval_missing_${def.eval_definition_id}_${randomUUID().slice(0, 8)}`,
+    eval_definition_id: def.eval_definition_id,
+    eval_definition_version: def.version,
+    eval_suite_id: suite.suite_id,
+    eval_suite_version: suite.version,
+    evaluation_run_id: evaluationRunId,
+    eval_type: def.family,
+    evaluator_id: "dataset_coverage",
+    target_run_id: "",
+    name: def.name,
+    passed: false,
+    severity: def.severity,
+    grader_type: def.grader_type,
+    grader_status: "MISSING_EVIDENCE",
+    findings: [`Case ${evalCase.case_id}: ${reason}`],
+    timestamp: new Date().toISOString(),
+    evidence_references: [],
+  }));
+
 /**
- * Runs an EvalSuite against an entire EvalDataset, executing each case through runnerFn.
+ * Runs an EvalSuite against an entire EvalDataset, executing each case through
+ * runnerFn. A case that runnerFn has no run for counts as missing evidence.
  */
 export async function evaluateDataset(
   dataset: EvalDataset,
   suite: EvalSuite,
-  runnerFn: (caseItem: EvalCase) => Promise<RunArtifact>,
+  runnerFn: (caseItem: EvalCase) => Promise<RunArtifact | null>,
   options: EvaluationRunOptions = {}
 ): Promise<EvaluationRun> {
   const startedAt = new Date().toISOString();
   const runStartTime = Date.now();
   const evaluationRunId =
     options.evaluationRunId ??
-    `evrun_ds_${dataset.dataset_id}_${suite.suite_id}_${Date.now()}`;
+    `evrun_ds_${dataset.dataset_id}_${suite.suite_id}_${Date.now()}_${randomUUID().slice(0, 8)}`;
 
   const allResults: EvalResult[] = [];
-  const targetRunIds: string[] = [];
+  const graded: NonNullable<EvaluationRun["inputs"]>["runs"] = [];
   const errors: string[] = [];
   let totalCost = 0;
+  let projectId = options.projectId;
 
   for (const caseItem of dataset.cases) {
+    let results: EvalResult[];
     try {
       const artifact = await runnerFn(caseItem);
-      targetRunIds.push(artifact.identity.run_id);
-
+      if (!artifact) throw new Error("no run was submitted");
       const singleRun = await evaluateRun(artifact, suite, {
         ...options,
         evaluationRunId: `${evaluationRunId}_case_${caseItem.case_id}`,
         datasetId: dataset.dataset_id,
         datasetVersion: dataset.version,
-        persist: options.persist,
+        evalCase: caseItem,
       });
-
-      // Tag results with case_id
-      for (const res of singleRun.results) {
-        allResults.push({
-          ...res,
-          eval_case_id: caseItem.case_id,
-          dataset_id: dataset.dataset_id,
-          dataset_version: String(dataset.version),
-        });
-      }
+      projectId ??= singleRun.project_id;
+      graded.push(...singleRun.inputs!.runs);
+      errors.push(...singleRun.errors.map((e) => `Case ${caseItem.case_id}: ${e}`));
+      results = singleRun.results;
       totalCost += singleRun.cost_usd;
     } catch (err: any) {
-      errors.push(`Error executing case ${caseItem.case_id}: ${err.message ?? String(err)}`);
+      const reason = err.message ?? String(err);
+      errors.push(`Error executing case ${caseItem.case_id}: ${reason}`);
+      results = missingCaseResults(suite, caseItem, evaluationRunId, reason);
+    }
+    // Tag results with case_id
+    for (const res of results) {
+      allResults.push({
+        ...res,
+        eval_case_id: caseItem.case_id,
+        dataset_id: dataset.dataset_id,
+        dataset_version: String(dataset.version),
+      });
     }
   }
-
-  const summary = computeEvaluationSummary(suite, allResults);
-  const durationMs = Date.now() - runStartTime;
 
   const datasetEvalRun: EvaluationRun = {
     evaluation_run_id: evaluationRunId,
@@ -340,15 +399,17 @@ export async function evaluateDataset(
     suite_version: suite.version,
     dataset_id: dataset.dataset_id,
     dataset_version: dataset.version,
-    target_run_ids: targetRunIds,
-    status: errors.length > 0 && allResults.length === 0 ? "FAILED" : "COMPLETED",
+    target_run_ids: graded.map((g) => g.run_id),
+    status: errors.length === 0 ? "COMPLETED" : graded.length === 0 ? "FAILED" : "PARTIAL",
     started_at: startedAt,
     completed_at: new Date().toISOString(),
     results: allResults,
-    summary,
+    summary: computeEvaluationSummary(suite, allResults),
     cost_usd: totalCost,
-    duration_ms: durationMs,
+    duration_ms: Date.now() - runStartTime,
     errors,
+    project_id: projectId,
+    inputs: { suite_fingerprint: suiteFingerprint(suite), dataset_fingerprint: computeEvalDatasetHash(dataset), runs: graded },
   };
 
   const parsed = evaluationRunSchema.parse(datasetEvalRun);
