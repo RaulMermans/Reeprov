@@ -44,7 +44,7 @@ On the starting commit, the script stops at host replay: payloads above 4 KB do 
 
 ## Release qualification matrix
 
-For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 32.
+For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 33.
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 3
 | Golden lifecycle | Both stores, hosted | Hosted pass |
 | Connection methods | Each offered method from a clean install | Hosted pass: [Sprint 27](S27-acceptance.md) |
 | Replay | Three reference agents, both stores | Hosted pass: [Sprint 28](S28-acceptance.md) |
-| Moody Blues | A pinned release, three verdicts | Fixtures only (S33) |
+| Moody Blues | A pinned release, three verdicts | Three genuine verdicts from a pinned source snapshot, both stores: [Sprint 33](S33-acceptance.md). There is no release to test |
 | Browser | Chromium, hosted | Hosted pass |
 | Container | Built from the Dockerfile unchanged, upgraded from 0.2 on an existing volume | Hosted build and start pass; no upgrade test |
 | Backup and restore | Both stores, on the release candidate | Hosted pass, also across the upgrade from Sprint 28. Not on a release candidate |

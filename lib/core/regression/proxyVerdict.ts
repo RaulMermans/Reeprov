@@ -23,7 +23,7 @@ export interface ProxyGateSignal {
   /** Advisory on a PASS, the reasons to review on an INCONCLUSIVE. */
   notes: string[];
   callIds: string[];
-  /** Why an INCONCLUSIVE needs a person. */
+  /** Why an INCONCLUSIVE needs a person. With several runs, set also when another run's VIOLATION decides. */
   reason: string;
 }
 

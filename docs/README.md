@@ -55,7 +55,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [REST Ingest API](../examples/integrations/rest/README.md) — Direct HTTP endpoints for custom runtimes.
 - [Show reliability information in your own application](integrations/external-applications.md) — Read-only access from a backend.
 - [Framework Integration Strategy](integrations/frameworks.md) — Adapter status and community contracts.
-- [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md) · [Moody Blues MCP proxy](integrations/moody-blues-mcp-proxy.md)
+- [OTLP](integrations/opentelemetry.md) · [LangGraph](integrations/langgraph.md) · [OpenAI Agents](integrations/openai-agents.md) · [Webhooks](integrations/webhook.md) · [Artifact import](integrations/artifact-import.md) · [Moody Blues MCP proxy](integrations/moody-blues-mcp-proxy.md) and [its contract](integrations/moody-blues-contract.md)
 
 ## 5. Architecture Specifications
 - [Architecture map](architecture/architecture-map.md) — Subsystems, contract ownership, persistence guarantees, neighbouring systems.

@@ -1,9 +1,11 @@
 /** One run's reliability information, without recorded content. */
 
 import { getRunStore } from "@/lib/db/getStores";
+import { MOODY_BLUES_EVALUATOR_ID } from "@/lib/integrations/moody-blues/contract";
 import { EvidenceCorruptError } from "@/lib/storage/fileKey";
 import { listRunnerKeys } from "../attestation/registry";
 import { getCanonicalRun } from "../capture/persistence";
+import type { EvalResult } from "../contracts/evals";
 import type { RunArtifact } from "../contracts/runArtifact";
 import { GATE_EXIT_CODE, type RegressionGateResult } from "../contracts/regression";
 import { isFinished } from "../evidence/gradedEvidence";
@@ -15,6 +17,11 @@ import { assessReplay } from "../replay/eligibility";
 import { listReplaysForRun } from "../replay/persistence";
 import { replayTrust, runTrust } from "./evidenceTrust";
 
+/** Whose word an eval result is. An evaluator that only reads somebody else's verdict makes it no more than that. */
+const evalSource = (e: EvalResult, run: RunArtifact) => {
+  if (e.evaluation_run_id) return e.evaluator_id === MOODY_BLUES_EVALUATOR_ID ? "EXTERNAL_ASSERTION" as const : "SERVER_DERIVED" as const;
+  return run.evidence?.verification_events.some((v) => v.origin === "externally_observed") ? "EXTERNAL_ASSERTION" as const : "AGENT_REPORTED" as const;
+};
 
 export async function runReliability(runId: string) {
   let run: RunArtifact | null;
@@ -59,7 +66,7 @@ export async function runReliability(runId: string) {
     },
     recorded_evals: run.evals.map((e) => ({
       eval_id: e.eval_id, name: e.name, passed: e.passed, severity: e.severity, score: e.score,
-      source: e.evaluation_run_id ? "SERVER_DERIVED" as const : run.evidence?.verification_events.some((v) => v.origin === "externally_observed") ? "EXTERNAL_ASSERTION" as const : "AGENT_REPORTED" as const,
+      source: evalSource(e, run),
     })),
     evaluations: graded.map((e) => ({
       evaluation_run_id: e.evaluation_run_id, suite_id: e.suite_id, suite_version: e.suite_version,

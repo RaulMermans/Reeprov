@@ -293,7 +293,8 @@ export class RegressionGateEngine {
     } else if (warnFindings.length > 0 || comparability.verdict === "COMPARABLE_WITH_WARNINGS") {
       gateStatus = "WARN";
     }
-    if (proxy?.verdict === "INCONCLUSIVE") reasons.add("EXTERNAL_VERDICT_OPEN");
+    // Also when the violation of another run already blocks: fixing that one will not release this.
+    if (proxy?.reason) reasons.add("EXTERNAL_VERDICT_OPEN");
     if (!trialsSufficient && minTrials > 1) reasons.add("INSUFFICIENT_TRIALS");
     for (const { code } of open) reasons.add(code);
 

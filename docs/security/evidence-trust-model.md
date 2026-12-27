@@ -29,10 +29,10 @@ Whether the stored record is intact is a fifth, separate answer: `evidence.state
 | Evaluation run | Server, over stored evidence | Record hash | Not applicable | Server | Yes for the graded output, as recorded |
 | Investigation decision | Server, from the rows above | Fingerprint of each reference | Not applicable | Names the signer of each replay and fork, or "unsigned" | As strong as its weakest reference |
 | Regression gate | Server | A damaged run or baseline cannot pass | Not applicable | Server | Same |
-| Moody Blues verdict | External assertion | Bundle is consistent with itself | No | The key that sent it | None. It stays asserted |
+| Moody Blues verdict | External assertion, also after a gate has graded the run with it | Bundle is consistent with itself | No | The key that sent it. A bundle does not name the producer's revision | None. It stays asserted |
 | Imported artifact | Whoever exported it | Schema | No | The key that sent it | None |
 
-Tests: `tests/s29/attribution.test.ts`, `tests/s29/recovery.test.ts`, `tests/s18/qualification.test.ts`, `scripts/qualify-replay.mjs` and `lib/integrations/moody-blues/__tests__`.
+Tests: `tests/s29/attribution.test.ts`, `tests/s29/recovery.test.ts`, `tests/s18/qualification.test.ts`, `scripts/qualify-replay.mjs`, `scripts/qualify-moody-blues.mjs` and `lib/integrations/moody-blues/__tests__`.
 
 ## Signed results
 

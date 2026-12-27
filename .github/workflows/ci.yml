@@ -251,6 +251,57 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # The real Moody Blues, at the revision that examples/moody-blues/producer.json pins, against a
+  # production server. Needs GitHub and PyPI, so it is not part of `npm run ci`.
+  moody-blues:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: reeprov
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          npm ci
+          pip install uv==0.11.32
+      - name: Build Studio
+        run: npm run build
+      - name: Moody Blues and the release gate, file store
+        run: npm run test:moody-blues
+        env:
+          MOODY_EVIDENCE: moody-blues-files.json
+      - name: Moody Blues and the release gate, PostgreSQL
+        run: npm run test:moody-blues
+        env:
+          MOODY_DATABASE_URL: postgres://postgres@127.0.0.1:5432/reeprov
+          MOODY_EVIDENCE: moody-blues-postgres.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: moody-blues-evidence
+          path: moody-blues-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   qualify-three-agents:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

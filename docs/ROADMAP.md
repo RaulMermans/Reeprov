@@ -23,7 +23,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 30 | Multi-agent execution intelligence | Optional | S27, S29 |
 | 31 | Advanced failure diagnosis | Optional | S28 |
 | 32 | [Continuous reliability engineering](sprints/S32-continuous-reliability.md) | Done, except a [public sample repository](sprints/S32-continuous-reliability.md#pending) | S29 |
-| 33 | Moody Blues interoperability qualification | Mandatory for the claim | S29, S32 |
+| 33 | [Moody Blues interoperability qualification](sprints/S33-moody-blues-interoperability.md) | Done with a source snapshot. The claim for a release [waits for one](sprints/S33-moody-blues-interoperability.md#pending) | S29, S32 |
 | 34 | External developer experience and distribution | Mandatory | S27, S29 |
 | 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
 
@@ -50,17 +50,6 @@ Shorten the way from failure to hypothesis.
 - **Evidence required:** The frozen set and its results.
 - **Hardware and providers:** None; model-graded parts optional.
 - **Release effect:** Optional for V1.
-
-## Sprint 33: Moody Blues interoperability qualification
-
-The contract holds with the real producer.
-
-- **Deliverables:** Pinned Moody Blues release pushes PASS, VIOLATION and INCONCLUSIVE bundles to a real server; contract version policy.
-- **Not included:** Fault injection in Reeprov; a hard dependency.
-- **Accepted when:** All three verdicts gate correctly, and stay asserted.
-- **Evidence required:** CI run with the pinned release.
-- **Hardware and providers:** Read access to a Moody Blues release.
-- **Release effect:** `moody-blues-evidence` may become QUALIFIED.
 
 ## Sprint 34: External developer experience and distribution
 

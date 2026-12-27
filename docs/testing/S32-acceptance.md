@@ -2,7 +2,7 @@
 
 What was run and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16. All data is synthetic.
 
-Hosted CI on `16c67bc`, the last commit that changes product code: 14 of 16 checks passed, among them [`release-gate`](https://github.com/RaulMermans/Reeprov/actions/runs/52078324473/job/161028869568), which refused the regressed sample and accepted the corrected one, PostgreSQL, browser and connectivity. `ci` and `Core App Quality Gates` failed on one test: an older test file left a stubbed `fetch` behind, and the hosted order of files put the gate client after it. The failure was reproduced with that order, and the stub is now removed. The commit with that fix has not been through hosted CI yet.
+Hosted CI on `b63402b`, the last commit: all 16 checks passed. On `16c67bc` before it, `ci` and `Core App Quality Gates` failed on one test: an older test file left a stubbed `fetch` behind, and the hosted order of files put the gate client after it. The failure was reproduced with that order, and `b63402b` removes the stub.
 
 ## Dataset integrity
 

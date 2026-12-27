@@ -2,104 +2,62 @@
 
 [Moody Blues](https://github.com/RaulMermans/moody-blues) puts a proxy between an agent and an MCP server, injects faults, and grades what the agent did next. Reeprov stores that evidence as a run and enforces the verdict in the release gate.
 
-The bridge is push-only: Reeprov never calls Moody Blues.
+The bridge is push-only: Reeprov never calls Moody Blues, and neither needs the other to work. The exact format, limits and answers are in the [contract](moody-blues-contract.md). **Moody Blues has no release yet.** Reeprov is tested with the commit in [`producer.json`](../../examples/moody-blues/producer.json).
 
-## Try it locally
+## Gate an agent
 
-**Terminal 1**, in the Reeprov checkout:
+[`examples/moody-blues`](../../examples/moody-blues/README.md) is a complete project to copy. The steps are those of every [release gate in CI](ci-release-gate.md):
 
-```bash
-npm run dev
-```
+1. **As the owner, once:** create the project, a gate key, a suite and a released dataset. A check that asks for the verdict has `grader_config: { "evaluator_id": "moody_blues_proxy_oracle" }`.
+2. **As the owner:** run a version that you trust on every case, and approve its runs as the baseline.
+3. **In the pipeline:** run the agent through the proxy, export, and push with the project's ingest key.
+4. **In the pipeline:** ask the gate with the gate key, and use its exit code.
 
-**Terminal 2**, in the Reeprov checkout. Create a project, and keep its ingest key in the shell:
-
-```bash
-export REEPROV_INGEST_KEY=$(curl -s http://127.0.0.1:3000/api/projects -H 'content-type: application/json' -d '{"id":"mcp-demo","name":"MCP demo"}' | node -p 'JSON.parse(fs.readFileSync(0)).rawIngestKey')
-```
-
-The key is shown once. For an existing project, `POST /api/projects/<id>/ingest-key` makes a new one and revokes the old.
-
-In the same terminal, in the Moody Blues checkout, export a recorded proxy session and push it:
+For one session, step 3 is:
 
 ```bash
-uv run moody-blues proxy-export --ledger session.jsonl --claim "the agent's final message" --out bundle.json
+moody-blues proxy-export --ledger session.jsonl --claim "the agent's final message" --out bundle.json
 ```
 
 ```bash
-uv run moody-blues proxy-push --bundle bundle.json --url http://127.0.0.1:3000/api/v1/traces --token-env REEPROV_INGEST_KEY
+moody-blues proxy-push --bundle bundle.json --url "$REEPROV_URL/api/v1/traces" --token-env REEPROV_INGEST_KEY
 ```
 
-The run is at `http://127.0.0.1:3000/dashboard/runs`. Its id is `mbp_<project>_<the hex part of bundle_id>`:
+The run's id is `mbp_<project>_<the hex part of bundle_id>`. `proxy-push` does not print it.
 
-```bash
-export RUN_ID=mbp_mcp-demo_$(node -p 'JSON.parse(fs.readFileSync("bundle.json")).bundle_id.slice(5)')
-```
+## What the gate answers
 
-## Gate it
-
-Once per project, create a suite that asks for the verdict, and a baseline that uses it:
-
-```bash
-curl -s http://127.0.0.1:3000/api/evals/suites -H 'content-type: application/json' -d '{"suite_id":"mcp-proxy","name":"MCP proxy verdict","version":1,"pass_policy":{},"definitions":[{"eval_definition_id":"moody-blues-verdict","name":"Moody Blues verdict","family":"trajectory","version":1,"target_scope":"RUN","grader_type":"deterministic","grader_config":{"evaluator_id":"moody_blues_proxy_oracle"},"created_at":"2026-12-24T00:00:00Z","content_hash":"moody-blues-verdict-v1"}]}'
-```
-
-```bash
-export BASELINE_ID=$(curl -s http://127.0.0.1:3000/api/baselines -H 'content-type: application/json' -d '{"project_id":"mcp-demo","eval_suite_id":"mcp-proxy","eval_suite_version":1}' | node -p 'JSON.parse(fs.readFileSync(0)).baseline.baseline_id')
-```
-
-Then, for each run:
-
-```bash
-curl -s http://127.0.0.1:3000/api/regressions/gate -H 'content-type: application/json' -d "{\"baseline_id\":\"$BASELINE_ID\",\"candidate_run_id\":\"$RUN_ID\"}" | node -p 'const g = JSON.parse(fs.readFileSync(0)); [g.status, g.exit_code, g.gateResult.failure_reasons, g.gateResult.warnings]'
-```
-
-The endpoint answers HTTP 200 whatever the result, so CI must read `exit_code`. In the Reeprov checkout, `npm run reeprov -- gate "$RUN_ID" --baseline "$BASELINE_ID"` exits with it.
-
-| Verdict | `status` | `exit_code` | What it carries |
+| Verdict | `status` | Exit code | What it carries |
 |---|---|---|---|
 | `VIOLATION` | `FAIL` | 1 | One `CRITICAL` finding per violation, with its `call_ids` |
-| `PASS` | `PASS` | 0 | `replay_fidelity.warnings` as advisory `warnings` |
-| `INCONCLUSIVE` | `INCONCLUSIVE` | 2 | "Review required", the open checks, the fidelity counts and warnings |
+| `PASS` | `PASS`, if everything else passes too | 0 | `replay_fidelity.warnings` as advisory `warnings` |
+| `INCONCLUSIVE` | `INCONCLUSIVE`, reason `EXTERNAL_VERDICT_OPEN` | 2 | "Review required", the open checks, the fidelity counts and warnings |
+| No decision: wrong or revoked key, unknown run, server down | | 3 | The error code |
 
 - The verdict counts for every candidate that has one, also when the suite does not ask for it.
-- `INCONCLUSIVE` is never `WARN`, because `WARN` exits 0. A real regression in another evaluator still makes it `FAIL`.
-- `PASS` only adds no objection: other evaluators can still fail the gate. It means that every check the agent was exposed to held, not that the task was done.
-- A run that came from a bundle but has no readable verdict is `INCONCLUSIVE`.
+- `PASS` only adds no objection: other checks can still fail the gate. It means that every check the agent was exposed to held, not that the task was done.
+- With several cases, one `VIOLATION` refuses the release, whatever the others say.
+- A run without a bundle, or whose verdict cannot be read, is never a pass.
 
-## Authentication
+## Which key does what
 
-`proxy-push` sends `Authorization: Bearer <key>`, which Reeprov accepts next to `x-reeprov-key` and the older header names.
+| Key | Who has it | What it can do |
+|---|---|---|
+| Project ingest key, `ree_live_…` | The step that runs Moody Blues | Record runs in its project. It cannot ask the gate, change suites, datasets, baselines or policies, or delete anything |
+| Gate key, `ree_gate_…` | The step that asks the gate | Evaluate its project's runs and get a decision |
+| Read key, `ree_read_…` | An application that shows results | See status, verdict source and decisions, without recorded content |
+| `REEPROV_ACCESS_KEY` | The owner | Everything. **Never give it to a pipeline or to Moody Blues** |
 
-Use a **project** key (`ree_live_…`). The deployment-wide `REEPROV_INGEST_KEY` of a server belongs to no project, so it also needs an `x-reeprov-project-id` header, which `proxy-push` cannot send. The answer is then 400 `missing_project`.
+Do not use a deployment-wide `REEPROV_INGEST_KEY`: it belongs to no project, and `proxy-push` cannot name one. The answer is then 400 `missing_project`.
 
-## What is accepted
+## What the verdict is worth
 
-`POST /api/v1/traces` and `POST /api/ingest/import` recognize `schema_version: "moody_blues.proxy_evidence.v1"`. Everything else on those routes works as before. The import route takes at most 2 MB, the traces route 4 MB, and a bundle at most 1000 calls.
-
-| Answer | When |
-|---|---|
-| 201 | Stored |
-| 200, `duplicate: true` | This `bundle_id` was already stored. Nothing was added |
-| 409 `bundle_id_conflict` | This `bundle_id` was stored with other content. The stored run is unchanged |
-| 422 `raw_payload_refused` | A cassette, or anything marked as unredacted, at any depth |
-| 422 `invalid_proxy_evidence` | Not the exact v1 contract, or a verdict that contradicts its own checks or ledger |
-| 503 `persistence_failed` | Stored in part. Push the same bundle again to complete it |
-
-Every export gets a new `bundle_id`. Exporting one session again, for instance with another `--claim`, therefore gives a second run. Its `lineage.root_run_id` and the `linked_run_id` in the answer name the first run of that session. It has no `parent_run_id`, because nothing was forked.
-
-## What is stored
-
-- One run per bundle, with `provenance.metadata.source` = `moody-blues-mcp-proxy`, the execution mode, target, bundle, session and fault plan.
-- One `tool_call_completed` or `tool_call_failed` event per call, in ledger order, with every field of the call in its `metadata`. The canary token of an injection is not kept, only its tool name.
-- The full verdict in `evidence.verification_events`, a review with the checks and findings, and eval results for the issues view.
-
-The verdict is stored as `authority: "asserted"`. Reeprov checks that it is consistent, but does not grade the calls again, so whoever holds the ingest key can assert a verdict.
+It stays Moody Blues' assertion, unsigned. Reeprov checks that a bundle is consistent with itself, but does not grade the calls again, so whoever holds the ingest key can assert a verdict. `GET /api/runs/{id}/reliability` calls it `EXTERNAL_ASSERTION`, also after a gate has used it. A bundle does not say which revision of Moody Blues wrote it: if that matters, record it in your pipeline. [Trust model](../security/evidence-trust-model.md).
 
 ## Draft manifest for Moody Blues
 
 ```bash
-curl -s "http://127.0.0.1:3000/api/integrations/$INTEGRATION_ID/blueprint?format=moody-blues-manifest" > manifest.json
+curl -s -H "x-reeprov-key: $REEPROV_ACCESS_KEY" "$REEPROV_URL/api/integrations/$INTEGRATION_ID/blueprint?format=moody-blues-manifest" > manifest.json
 ```
 
-`INTEGRATION_ID` is `project.integrationId` in the answer of `POST /api/projects`, or see `GET /api/integrations`. This returns a `WorkflowManifest` with the tools seen in recent runs. `risk_class` follows only from MCP annotations, by the rules of `proxy-init`: `readOnlyHint: false` alone, contradictory hints, and no hints are all `unknown`. A tool name proves nothing. Every tool has `confirmed: false`, so you must review the draft before Moody Blues will compile a plan from it.
+`INTEGRATION_ID` is `project.integrationId` in the answer of `POST /api/projects`, or see `GET /api/integrations`. This is a convenience for the owner; Moody Blues can also draft one itself with `proxy-init`. It returns a `WorkflowManifest` with the tools seen in recent runs. `risk_class` follows only from MCP annotations, by the rules of `proxy-init`: `readOnlyHint: false` alone, contradictory hints, and no hints are all `unknown`. A tool name proves nothing. Every tool has `confirmed: false`, so `proxy-compile` refuses the draft until you have reviewed it.

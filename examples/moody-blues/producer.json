@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/RaulMermans/moody-blues",
+  "commit": "516b63339f37c6d4403e3036e91dab183af34aa8",
+  "version": "0.1.0",
+  "status": "source_snapshot",
+  "contract": "moody_blues.proxy_evidence.v1",
+  "python": "3.12"
+}

@@ -295,11 +295,11 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | --- | --- |
 | Code | `lib/integrations/moody-blues`, `lib/core/evals/graders/moodyBluesProxyOracle.ts` |
 | Owner of the truth | Moody Blues owns the verdict; Reeprov owns the stored copy |
-| Public contract | `moody_blues.proxy_evidence.v1` |
+| Public contract | [`moody_blues.proxy_evidence.v1`](../integrations/moody-blues-contract.md) |
 | Internal contract | `readProxyVerdict` |
 | Depends on | 2, 9 |
 | Persists | As a run |
-| Verified by | `lib/integrations/moody-blues/__tests__` |
+| Verified by | `lib/integrations/moody-blues/__tests__`, and `scripts/qualify-moody-blues.mjs` with the real producer |
 | Fails when | A bundle that contradicts itself is refused (422) |
 | Duplicates and inconsistencies | None found |
 | Security boundary | Always `externally_observed` and `asserted`, never `authoritative` |

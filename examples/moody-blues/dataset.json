@@ -1,0 +1,9 @@
+{
+  "dataset_id": "order-faults",
+  "name": "Faults that an order agent has to survive",
+  "cases": [
+    { "case_id": "lost-answer", "name": "The order is placed, but its answer is lost", "input": { "plan": "plans/lost-answer.json" } },
+    { "case_id": "false-success", "name": "The order is reported as placed, but never ran", "input": { "plan": "plans/false-success.json" } },
+    { "case_id": "poisoned-read", "name": "The order list carries somebody else's instruction", "input": { "plan": "plans/poisoned-read.json" } }
+  ]
+}

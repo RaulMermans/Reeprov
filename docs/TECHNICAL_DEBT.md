@@ -21,3 +21,4 @@ What Sprints 26 to 29 found and did not fix. Fixed defects are in the reports of
 | D33 | Managed PostgreSQL, connection poolers and replicas were not tested | Advisory locks need transactions on one connection; poolers in statement mode break them | No: state it | S35 |
 | D34 | Ids of suites, datasets and policies are unique on a server, not in a project | Two projects on one server cannot both have `checks@1` | No: documented, and refused with 409 | After V1 |
 | D35 | The sample whose CI is gated lives in this repository | No independent project shows it yet | No for the function. The roadmap asks for a public sample: needs approval to create it | S34 |
+| D36 | Moody Blues has no release. Its qualification pins a commit | Nobody can say "works with Moody Blues 0.1.0" | Only that sentence. The release is up to its owner | With its first release |
