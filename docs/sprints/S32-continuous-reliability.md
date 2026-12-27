@@ -20,7 +20,7 @@ Blocking V1: D21 only, which needs approval to publish. [Debt list](../TECHNICAL
 
 ## Defects found and fixed
 
-Each has a test in `tests/s32` or a step in `npm run test:release-gate`.
+Each has a test in `tests/s32` or `tests/browser/s32-release-gate.spec.ts`, or a step in `npm run test:release-gate`.
 
 | Defect | Effect |
 | --- | --- |
@@ -41,6 +41,7 @@ Each has a test in `tests/s32` or a step in `npm run test:release-gate`.
 | The command line had its own copy of the gate, and exited with 1 for every error | "Server down" looked like "agent worse" |
 | Evaluating and gating needed the owner's key | The pipeline could delete everything |
 | A campaign took the version of its suite for the version of its dataset, and ran without cases if that did not exist | A result about nothing |
+| Studio showed only decisions that were made in Studio | A pipeline's refusal looked like "nothing evaluated" |
 | Malformed suites and definitions answered 500 | A client retries what can never work |
 
 ## Architecture

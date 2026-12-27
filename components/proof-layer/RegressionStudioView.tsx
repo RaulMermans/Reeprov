@@ -87,6 +87,7 @@ export function RegressionStudioView() {
         setReports(loadedReports);
         if (loadedReports.length > 0) {
           setCurrentReport(loadedReports[0]);
+          setCurrentGate(loadedReports[0].gate_result); // Also a decision that a pipeline asked for.
         }
 
         const loadedSnapshots: CapabilitySnapshot[] = capRes.snapshots ?? [];

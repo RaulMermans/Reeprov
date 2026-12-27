@@ -2,7 +2,7 @@
 
 What was run and what it showed. "Local" is a Linux container with Node 22, Python 3.13 and PostgreSQL 16. All data is synthetic.
 
-Hosted CI: HOSTED_PLACEHOLDER
+Hosted CI: not run yet.
 
 ## Dataset integrity
 
@@ -81,12 +81,12 @@ The first ten rows are the sample project in its own directory and process, agai
 | Whole suite without PostgreSQL | Pass: 2,458 tests, 135 skipped | Yes | All rows: the last commit that changes code |
 | PostgreSQL tests of Sprints 18, 19, 26, 27, 28, 29 and 32 | Pass | Yes | |
 | Golden lifecycle (Sprint 26) | Pass, both stores | Yes | |
-| Connection methods, published SDKs (Sprint 27) | CONN_PLACEHOLDER | Yes, also macOS and four Python versions | |
+| Connection methods, published SDKs (Sprint 27) | Pass: 11 methods, 76 checks | Yes, also macOS and four Python versions | |
 | Replay and checkpoints, three agents, frozen divergence corpus (Sprint 28) | Pass, both stores | Yes | |
 | Signatures, scoped keys, migration and recovery (Sprint 29) | Pass, both stores | Yes | |
 | Crash campaign | Pass: 27 cases on files, 23 on PostgreSQL | Yes | |
 | Two servers, one database | Pass: 14 scenarios | Yes | |
 | Three connected agents, local trust, SDK suites | Pass | Yes | |
-| Browser | BROWSER_PLACEHOLDER | Yes | |
+| Browser | Pass: 18 tests, 1 skipped, which needs the hosted demo | Yes | |
 | Moody Blues contract | Pass, with fixtures | Yes | |
 | Container | Not run: no Docker here | Built and started | |
