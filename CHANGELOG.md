@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Baselines** approved earlier have no record of their evidence and answer `NOT_COMPARABLE`. Approve new ones.
 - **Exit codes**: 2 now means "not decided", and 3 "no answer from the gate". An error used to exit with 1, like a regression.
 
+### Moody Blues
+- Qualified with the real producer, at a pinned commit: `npm run test:moody-blues`, and `examples/moody-blues` to copy. Reeprov still does not need it.
+- After a gate had graded a run, `GET /api/runs/{id}/reliability` called the Moody Blues verdict `SERVER_DERIVED`. It is `EXTERNAL_ASSERTION`, before and after.
+- Bundles that no Moody Blues could have written are refused (422): a replay relabelled as live, a violation finding for a check that is said to hold, calls whose status, fault or replay match contradict each other.
+- When one case is a violation and another verdict is open, the gate now also gives the reason `EXTERNAL_VERDICT_OPEN`.
+
 ### Security
 - Gate keys (`ree_gate_…`): a pipeline evaluates its own project and asks for a decision, and can change nothing that the decision is made from. It no longer needs the owner's key.
 - A fingerprint of a dataset, suite or baseline that a caller sends is no longer trusted. The server computes it.

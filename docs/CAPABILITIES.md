@@ -8,8 +8,8 @@ This is the only place that states how mature a capability is. Its source is [ca
 
 | Class | Meaning | Count |
 | --- | --- | --- |
-| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 24 |
-| PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 9 |
+| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 25 |
+| PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 8 |
 | IMPLEMENTED_UNVERIFIED | The code exists; nothing proves the whole path | 4 |
 | EXPERIMENTAL | Usable, may change, not to be relied on | 3 |
 | PLANNED | Not implemented | 1 |
@@ -88,7 +88,7 @@ Where the evidence runs:
 | Model-graded evaluation (`evals-model-graded`) | IMPLEMENTED_UNVERIFIED | [modelJudge.ts](../lib/core/evals/graders/modelJudge.ts) | nothing | Never run against a model provider in this repository's qualification. |
 | Baselines and regression gate (`regression-gate`) | QUALIFIED | [regressionEngine.test.ts](../lib/core/regression/__tests__/regressionEngine.test.ts), [gatePreconditions.test.ts](../tests/s26/gatePreconditions.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [releaseGate.test.ts](../tests/s32/releaseGate.test.ts), [qualify-release-gate.mjs](../scripts/qualify-release-gate.mjs) | ci | A pass holds for the given cases and checks. The HTTP route answers 200 for every verdict: read exit_code, or use the client. |
 | Release gate in CI (`ci-release-gate`) | QUALIFIED | [qualify-release-gate.mjs](../scripts/qualify-release-gate.mjs), [gateCredential.test.ts](../tests/s32/gateCredential.test.ts) | ci | GitHub Actions and plain shell. The sample project lives in this repository; no outside project uses it yet. |
-| Moody Blues verdicts (`moody-blues-evidence`) | PARTIALLY_QUALIFIED | [__tests__](../lib/integrations/moody-blues/__tests__), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts) | ci | An external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. Moody Blues itself did not run in this qualification. |
+| Moody Blues verdicts (`moody-blues-evidence`) | QUALIFIED | [qualify-moody-blues.mjs](../scripts/qualify-moody-blues.mjs), [__tests__](../lib/integrations/moody-blues/__tests__), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts) | ci | Tested with one pinned commit of Moody Blues, a source snapshot: it has no release yet. An unsigned external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. |
 | Signed runner results (`evidence-authenticity`) | QUALIFIED | [attribution.test.ts](../tests/s29/attribution.test.ts), [qualify-replay.mjs](../scripts/qualify-replay.mjs) | ci | Replay and fork results only. A signature names the registered key, not the truth of the result. Captured records are not signed. |
 | Policy drift, capability snapshots and release evidence (`drift-and-release-evidence`) | IMPLEMENTED_UNVERIFIED | [detector.ts](../lib/core/policyDrift/detector.ts), [snapshot.ts](../lib/core/capability/snapshot.ts), [snapshot.ts](../lib/core/releases/snapshot.ts) | nothing | Only policy drift has a unit test. No end-to-end run. |
 

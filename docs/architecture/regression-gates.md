@@ -22,4 +22,4 @@ A refusal comes before a gap: a candidate that failed a case is refused, even if
 
 ## Moody Blues verdicts
 
-A candidate made from a [proxy evidence bundle](../integrations/moody-blues-mcp-proxy.md) is held to its verdict, whether or not the suite asks for it: `VIOLATION` is `FAIL` (exit 1), `INCONCLUSIVE` is `INCONCLUSIVE` (exit 2), and `PASS` adds its warnings as notes.
+A candidate made from a [proxy evidence bundle](../integrations/moody-blues-mcp-proxy.md) is held to its verdict, whether or not the suite asks for it: `VIOLATION` is `FAIL` (exit 1), `INCONCLUSIVE` is `INCONCLUSIVE` (exit 2), and `PASS` adds its warnings as notes. With one run per case, one violation refuses the release, and an open verdict in another case is still named (`EXTERNAL_VERDICT_OPEN`).

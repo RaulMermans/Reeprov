@@ -1,6 +1,6 @@
 # Sprint 32: release gates in CI, and datasets that do not change
 
-**Verdict:** open until hosted CI passes on the last commit. Everything else that `SPRINT_32_CONTINUOUS_RELIABILITY_QUALIFIED` needs is there, within the [limits](#limits) and with one [pending item](#pending).
+**Verdict:** `SPRINT_32_CONTINUOUS_RELIABILITY_QUALIFIED`, within the [limits](#limits) and with one [pending item](#pending).
 
 Started from `01dedbc` on `main`. All 12 of its checks had passed, among them the Cloud Build that its merge started. Evidence and matrices: [acceptance](../testing/S32-acceptance.md).
 
@@ -58,7 +58,7 @@ There is no new database table and no migration of stored records. The new field
 
 ## Deployment
 
-Nothing was merged, published or deployed. **Merging to `main` starts a Cloud Build**, as before. If the running server is older than Sprint 29, its database is migrated with the first request: back up first ([instructions](../operations/migration-and-recovery.md)). Neither was checked in production.
+The sprint itself merged, published and deployed nothing. The owner merged it afterwards. **Merging to `main` starts a Cloud Build**, as before. If the running server is older than Sprint 29, its database is migrated with the first request: back up first ([instructions](../operations/migration-and-recovery.md)). Neither was checked in production.
 
 ## Pending
 
@@ -73,6 +73,6 @@ The roadmap asks for a sample **repository** whose public CI is gated. The [samp
 - Model-graded checks were not used.
 - The security review was done by the author, not independently.
 
-## Proposed next sprint
+## Next sprint
 
-[Sprint 33](../ROADMAP.md#sprint-33-moody-blues-interoperability-qualification): a pinned Moody Blues release sends its three verdicts to a real server. Its gate now has the statuses and codes that this needs. It requires read access to a Moody Blues release. Sprints 30 and 31 stay optional for V1.
+[Sprint 33](S33-moody-blues-interoperability.md).

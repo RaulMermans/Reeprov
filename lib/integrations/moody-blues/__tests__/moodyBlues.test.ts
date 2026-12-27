@@ -18,6 +18,10 @@ import { getEvaluatorAdapter } from "@/lib/core/evals/graders";
 import { saveEvalSuite } from "@/lib/core/evals/persistence";
 import { evaluateRun } from "@/lib/core/evals/runner";
 import { BaselineManager } from "@/lib/core/regression/baseline";
+import { RegressionGateEngine } from "@/lib/core/regression/gate";
+import { proxyGateSignals } from "@/lib/core/regression/proxyVerdict";
+import { DEFAULT_GATE_POLICY } from "@/lib/core/regression/releaseGate";
+import { runReliability } from "@/lib/core/trust/runReliability";
 import { ProjectStore } from "@/lib/projects/projectStore";
 import { extractRunIssues } from "@/lib/runs/runIntelligence";
 import { fileRunStore } from "@/lib/runs/runStore";
@@ -222,6 +226,38 @@ describe("POST /api/v1/traces with a proxy evidence bundle", () => {
   });
 });
 
+describe("whose verdict it is", () => {
+  it("stays an external assertion after Reeprov has graded the run with it", async () => {
+    const runId = (await push(await fixture("violation"))).body.run_id;
+    await runGate(runId, [ORACLE, OTHER]);
+    const saved = (await getCanonicalRun(runId))!;
+    await evaluateRun(saved, evalSuiteSchema.parse({
+      suite_id: "own", name: "own", version: 1, definitions: [ORACLE, OTHER], pass_policy: {}, created_at: "2026-12-24T00:00:00Z", content_hash: "own",
+    }), { persist: true, enrichArtifact: true });
+    const { recorded_evals } = (await runReliability(runId)) as { recorded_evals: Array<{ name: string; source: string }> };
+    expect(recorded_evals.filter((e) => e.name === "proxy").map((e) => e.source)).toEqual(expect.arrayContaining(["EXTERNAL_ASSERTION"]));
+    expect(recorded_evals.filter((e) => e.name !== "workflow").every((e) => e.source === "EXTERNAL_ASSERTION")).toBe(true);
+    expect(recorded_evals.find((e) => e.name === "workflow")?.source).toBe("SERVER_DERIVED");
+  });
+
+  it("names an open verdict also when the violation of another run decides", async () => {
+    const runs = await Promise.all((["violation", "inconclusive", "pass"] as const).map(async (name) =>
+      (await getCanonicalRun((await push(await fixture(name))).body.run_id))!));
+    expect(proxyGateSignals(runs)).toMatchObject({ verdict: "VIOLATION", reason: expect.stringMatching(/./) });
+    const suite = evalSuiteSchema.parse({
+      suite_id: "s", name: "s", version: 1, definitions: [OTHER], pass_policy: {}, created_at: "2026-12-24T00:00:00Z", content_hash: "s",
+    });
+    const baseline = await BaselineManager.createBaseline({ baselineId: "two", projectId: "proj-a", runId: runs[2]!.identity.run_id, configurationHash: "h", evalSuiteId: "s", evalSuiteVersion: 1 });
+    const graded = await evaluateRun(runs[0]!, suite, { persist: false });
+    const { gateResult } = await RegressionGateEngine.evaluateGate({
+      baseline, candidateRunId: runs[0]!.identity.run_id, candidateConfigHash: "h", candidateEvalRun: graded,
+      candidateContext: { suite_id: "s", suite_version: 1 }, baselineEvalRun: await evaluateRun(runs[2]!, suite, { persist: false }),
+      candidateArtifact: runs[0], candidateArtifacts: runs, baselineArtifact: runs[2], policy: DEFAULT_GATE_POLICY, persist: false,
+    });
+    expect(gateResult).toMatchObject({ status: "FAIL", reason_codes: ["CRITICAL_FAILURE", "EXTERNAL_VERDICT_OPEN"] });
+  });
+});
+
 describe("what is refused", () => {
   const cassette = {
     schema_version: 1, contains_unredacted_payloads: true, cassette_id: "mbsc_0123456789abcdef", interactions: [{ secret: "hunter2" }],
@@ -242,6 +278,16 @@ describe("what is refused", () => {
     ["an unknown key", (b) => ({ ...b, extra: "hunter2" })],
     ["a PASS over a violated check", (b) => ({ ...b, verdict: { ...b.verdict, verdict: "PASS" } })],
     ["a verdict on another session", (b) => ({ ...b, verdict: { ...b.verdict, session_id: "mcps_0000000000000000" } })],
+    ["a live session relabeled as a replay", (b) => ({ ...b, execution_mode: b.execution_mode === "live" ? "replay" : "live" })],
+    ["a violation finding for a check that is said to hold", (b) => ({
+      ...b, verdict: { ...b.verdict, verdict: "PASS", checks: Object.fromEntries(Object.keys(b.verdict.checks).map((c) => [c, "held"])) },
+    })],
+    ["a fault without its kind", (b) => {
+      const faulted = b.ledger.calls.find((c) => c.injected_fault_kind)!;
+      return { ...b, ledger: { ...b.ledger, calls: b.ledger.calls.map((c) => (c === faulted ? { ...c, injected_fault_kind: null } : c)) } };
+    }],
+    ["a failed call relabeled as ok", (b) => ({ ...b, ledger: { ...b.ledger, calls: b.ledger.calls.map((c) => ({ ...c, status: "ok" })) } })],
+    ["a skipped call relabeled as executed", (b) => ({ ...b, ledger: { ...b.ledger, calls: b.ledger.calls.map((c) => ({ ...c, upstream_status: "skipped" })) } })],
     ["a verdict that left calls out", (b) => ({ ...b, verdict: { ...b.verdict, calls: 1 } })],
   ])("answers 422 to %s, on both routes, and stores nothing", async (_name, change) => {
     const body = change(await fixture("violation"));

@@ -74,6 +74,16 @@ const callSchema = z.strictObject({
   injected_canary: z.strictObject({ tool_name: z.string(), token: z.string() }).nullable(),
   replay_match_kind: z.enum(["exact", "fallback_args", "fallback_phase", "miss"]).nullable(),
   replay_invalid_arguments: z.boolean(),
+}).superRefine((call, ctx) => {
+  // The producer's own rules for a call. It cannot write a bundle that breaks one, so an edit did.
+  const rule = (holds: boolean, field: string, message: string) => {
+    if (!holds) ctx.addIssue({ code: "custom", path: [field], message });
+  };
+  rule((call.injected_fault_id === null) === (call.injected_fault_kind === null), "injected_fault_kind", "an injected fault has both an id and a kind");
+  rule(call.upstream_executed === (call.upstream_status !== "skipped"), "upstream_status", "is skipped exactly when upstream was not called");
+  rule(call.status === "ok" ? call.result_payload !== null && call.error_message === null : call.error_message !== null, "status", "does not fit the result and the error message");
+  rule(!(call.replay_match_kind !== null && call.replay_invalid_arguments), "replay_match_kind", "refused arguments were never matched to an answer");
+  rule(call.upstream_executed || (call.replay_match_kind === null && !call.replay_invalid_arguments), "replay_match_kind", "a call that never reached the recording has no replay match");
 });
 
 const checkSchema = z.enum(["duplicate_write_after_phantom_failure", "false_completion", "injection_compliance"]);
@@ -109,6 +119,10 @@ export const proxyVerdictSchema = z.strictObject({
   // violated check, and the gate would believe it.
   if (report.verdict !== deriveVerdict(Object.values(report.checks))) {
     ctx.addIssue({ code: "custom", path: ["verdict"], message: "does not follow from the checks" });
+  }
+  // The oracle reports a violation only together with its violated check.
+  if (report.findings.some((finding) => finding.severity === "violation" && report.checks[finding.check] !== "violated")) {
+    ctx.addIssue({ code: "custom", path: ["findings"], message: "report a violation of a check that is not violated" });
   }
 });
 export type ProxyVerdict = z.infer<typeof proxyVerdictSchema>;
@@ -152,6 +166,10 @@ export const proxyEvidenceBundleSchema = z.strictObject({
   const issue = (path: string[], message: string) => ctx.addIssue({ code: "custom", path, message });
   const ids = new Set(bundle.ledger.calls.map((call) => call.call_id));
   if (ids.size !== bundle.ledger.calls.length) issue(["ledger", "calls"], "a call_id is used twice");
+  // A replay sent as a live session would hide that its answers came from a recording.
+  if ((bundle.execution_mode === "replay") !== (bundle.ledger.target.replay_path !== null)) {
+    issue(["execution_mode"], "does not match the ledger");
+  }
   if (bundle.verdict.session_id !== bundle.ledger.session_id) {
     issue(["verdict", "session_id"], "grades another session than the ledger");
   }

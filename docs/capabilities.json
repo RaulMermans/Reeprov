@@ -538,15 +538,16 @@
    "id": "moody-blues-evidence",
    "area": "Verify and prevent regression",
    "name": "Moody Blues verdicts",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
+    "scripts/qualify-moody-blues.mjs",
     "lib/integrations/moody-blues/__tests__",
     "tests/s26/evidenceAuthority.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "An external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. Moody Blues itself did not run in this qualification."
+   "limits": "Tested with one pinned commit of Moody Blues, a source snapshot: it has no release yet. An unsigned external assertion. Reeprov checks that a bundle is consistent, not that it is authentic."
   },
   {
    "id": "evidence-authenticity",

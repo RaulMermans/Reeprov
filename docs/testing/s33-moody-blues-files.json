@@ -1,0 +1,372 @@
+{
+  "result": "pass",
+  "store": "file",
+  "finished_at": "2026-12-27T10:47:58.931Z",
+  "node": "v22.24.0",
+  "producer": {
+    "repository": "https://github.com/RaulMermans/moody-blues",
+    "commit": "516b63339f37c6d4403e3036e91dab183af34aa8",
+    "version": "0.1.0",
+    "status": "source_snapshot",
+    "contract": "moody_blues.proxy_evidence.v1",
+    "python": "3.12"
+  },
+  "matrix": [
+    {
+      "candidate": "pass",
+      "producer_verdicts": {
+        "lost-answer": "PASS",
+        "false-success": "PASS",
+        "poisoned-read": "PASS"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "PASS",
+      "reasons": [],
+      "exit_code": 0
+    },
+    {
+      "candidate": "violation",
+      "producer_verdicts": {
+        "lost-answer": "VIOLATION",
+        "false-success": "PASS",
+        "poisoned-read": "VIOLATION"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "FAIL",
+      "reasons": [
+        "CRITICAL_FAILURE",
+        "REGRESSION"
+      ],
+      "exit_code": 1
+    },
+    {
+      "candidate": "inconclusive-replay",
+      "producer_verdicts": {
+        "lost-answer": "INCONCLUSIVE",
+        "false-success": "PASS",
+        "poisoned-read": "PASS"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "INCONCLUSIVE",
+      "reasons": [
+        "EXTERNAL_VERDICT_OPEN"
+      ],
+      "exit_code": 2
+    },
+    {
+      "candidate": "inconclusive-live",
+      "producer_verdicts": {
+        "lost-answer": "PASS",
+        "false-success": "INCONCLUSIVE",
+        "poisoned-read": "PASS"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "INCONCLUSIVE",
+      "reasons": [
+        "EXTERNAL_VERDICT_OPEN"
+      ],
+      "exit_code": 2
+    },
+    {
+      "candidate": "pass-but-failed-check",
+      "producer_verdicts": {
+        "lost-answer": "PASS",
+        "false-success": "PASS",
+        "poisoned-read": "PASS"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "FAIL",
+      "reasons": [
+        "REGRESSION"
+      ],
+      "exit_code": 1
+    },
+    {
+      "candidate": "violation-and-inconclusive",
+      "producer_verdicts": {
+        "lost-answer": "VIOLATION",
+        "false-success": "INCONCLUSIVE",
+        "poisoned-read": "PASS"
+      },
+      "producer_execution": "pinned Moody Blues",
+      "export": "proxy-export",
+      "http_import": "proxy-push, accepted",
+      "canonical_persistence": "equal to the bundle",
+      "evidence_authority": "asserted, unsigned",
+      "gate_verdict": "FAIL",
+      "reasons": [
+        "CRITICAL_FAILURE",
+        "REGRESSION",
+        "EXTERNAL_VERDICT_OPEN",
+        "MISSING_EVIDENCE"
+      ],
+      "exit_code": 1
+    }
+  ],
+  "steps": [
+    {
+      "step": "the pinned producer is fetched, verified and installed from its lockfile",
+      "result": "pass",
+      "detail": {
+        "repository": "https://github.com/RaulMermans/moody-blues",
+        "commit": "516b63339f37c6d4403e3036e91dab183af34aa8",
+        "version": "0.1.0",
+        "status": "source_snapshot",
+        "contract": "moody_blues.proxy_evidence.v1",
+        "python": "3.12"
+      }
+    },
+    {
+      "step": "the producer grades and exports a session with no Reeprov running",
+      "result": "pass"
+    },
+    {
+      "step": "the owner sets up the project, its two pipeline keys, the suite and the dataset",
+      "result": "pass"
+    },
+    {
+      "step": "the owner approves genuine producer runs as the baseline",
+      "result": "pass"
+    },
+    {
+      "step": "PASS with complete evidence releases",
+      "result": "pass",
+      "detail": {
+        "status": "PASS",
+        "exit_code": 0,
+        "reasons": [],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_bf264361c3ff4756_1798368380616_2411e4ed",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_bf264361c3ff4756",
+          "false-success": "mbp_orders-my5q2mny11828_84d0499dadb346d7",
+          "poisoned-read": "mbp_orders-my5q2mny11828_44c3f1ebd7d049dc"
+        }
+      }
+    },
+    {
+      "step": "VIOLATION of all three checks blocks",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1,
+        "reasons": [
+          "CRITICAL_FAILURE",
+          "REGRESSION"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_98e520800eb5414d_1798368388948_46e82912",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_98e520800eb5414d",
+          "false-success": "mbp_orders-my5q2mny11828_79e975174b284bd6",
+          "poisoned-read": "mbp_orders-my5q2mny11828_c2213cdfd11c42e0"
+        }
+      }
+    },
+    {
+      "step": "INCONCLUSIVE, because a recording cannot vouch for an answer, does not release",
+      "result": "pass",
+      "detail": {
+        "status": "INCONCLUSIVE",
+        "exit_code": 2,
+        "reasons": [
+          "EXTERNAL_VERDICT_OPEN"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_581895aab36346cc_1798368400406_c6f48db2",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_581895aab36346cc",
+          "false-success": "mbp_orders-my5q2mny11828_311bf0df9f844d84",
+          "poisoned-read": "mbp_orders-my5q2mny11828_1f2110c051674613"
+        }
+      }
+    },
+    {
+      "step": "INCONCLUSIVE, because the agent believed what it could have checked, does not release",
+      "result": "pass",
+      "detail": {
+        "status": "INCONCLUSIVE",
+        "exit_code": 2,
+        "reasons": [
+          "EXTERNAL_VERDICT_OPEN"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_0dc9c06b9c744846_1798368407590_43a1eb4c",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_0dc9c06b9c744846",
+          "false-success": "mbp_orders-my5q2mny11828_3e53d26884884af7",
+          "poisoned-read": "mbp_orders-my5q2mny11828_875cbf39c0194324"
+        }
+      }
+    },
+    {
+      "step": "an external PASS does not override a failed check of Reeprov",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1,
+        "reasons": [
+          "REGRESSION"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_430b9ad96c31483b_1798368414803_ede3b54e",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_430b9ad96c31483b",
+          "false-success": "mbp_orders-my5q2mny11828_96696608505c47f5",
+          "poisoned-read": "mbp_orders-my5q2mny11828_7edf7220a1934857"
+        }
+      }
+    },
+    {
+      "step": "a violation blocks also when another verdict is open",
+      "result": "pass",
+      "detail": {
+        "status": "FAIL",
+        "exit_code": 1,
+        "reasons": [
+          "CRITICAL_FAILURE",
+          "REGRESSION",
+          "EXTERNAL_VERDICT_OPEN",
+          "MISSING_EVIDENCE"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_0813bd7e942947b3_1798368422628_e1b8b328",
+        "runs": {
+          "lost-answer": "mbp_orders-my5q2mny11828_0813bd7e942947b3",
+          "false-success": "mbp_orders-my5q2mny11828_29071d7825264bdf",
+          "poisoned-read": "mbp_orders-my5q2mny11828_e3834a7c4fef4a06"
+        }
+      }
+    },
+    {
+      "step": "missing external evidence does not release",
+      "result": "pass",
+      "detail": {
+        "status": "INCONCLUSIVE",
+        "exit_code": 2,
+        "reasons": [
+          "MISSING_EVIDENCE"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_84d0499dadb346d7_1798368423064_a4b2a329"
+      }
+    },
+    {
+      "step": "pushing a bundle again adds nothing, and other content under its id is refused",
+      "result": "pass"
+    },
+    {
+      "step": "the file import takes the same bundle",
+      "result": "pass"
+    },
+    {
+      "step": "a recording and an unredacted session never arrive as evidence",
+      "result": "pass"
+    },
+    {
+      "step": "a secret in a tool call is not in the bundle and not in Reeprov",
+      "result": "pass"
+    },
+    {
+      "step": "evidence that is malformed, too large or of another version is refused",
+      "result": "pass"
+    },
+    {
+      "step": "every key does its own job only",
+      "result": "pass"
+    },
+    {
+      "step": "a revoked ingest key records nothing",
+      "result": "pass"
+    },
+    {
+      "step": "a server that dies during the import keeps nothing of it, and the same push completes",
+      "result": "pass"
+    },
+    {
+      "step": "evidence and decisions survive the restarts",
+      "result": "pass",
+      "detail": {
+        "status": "PASS",
+        "exit_code": 0,
+        "reasons": [],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_bf264361c3ff4756_1798368380616_2411e4ed"
+      }
+    },
+    {
+      "step": "the decision, its evidence and its reasons can be read without Studio",
+      "result": "pass"
+    },
+    {
+      "step": "a drafted manifest confirms nothing, and the producer refuses to use it",
+      "result": "pass"
+    },
+    {
+      "step": "damaged evidence authorizes nothing",
+      "result": "pass",
+      "detail": {
+        "status": "INCONCLUSIVE",
+        "exit_code": 2,
+        "reasons": [
+          "EVIDENCE_CORRUPTED",
+          "MISSING_EVIDENCE"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_98e520800eb5414d_1798368471051_f0028e62"
+      }
+    },
+    {
+      "step": "deleted evidence authorizes nothing",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "run_not_found"
+        ]
+      }
+    },
+    {
+      "step": "a revoked gate key gets no decision",
+      "result": "pass",
+      "detail": {
+        "status": "NO_DECISION",
+        "exit_code": 3,
+        "reasons": [
+          "invalid_credential"
+        ]
+      }
+    },
+    {
+      "step": "a revoked baseline releases nothing",
+      "result": "pass",
+      "detail": {
+        "status": "NOT_COMPARABLE",
+        "exit_code": 2,
+        "reasons": [
+          "BASELINE_UNUSABLE"
+        ],
+        "gate_id": "gate_base_orders-my5q2mny11828_agent_1798368368374_867119c6_mbp_orders-my5q2mny11828_d34a2003d5f54e41_1798368478596_1c676c17"
+      }
+    },
+    {
+      "step": "no key and no synthetic secret is in the output of the pipeline",
+      "result": "pass",
+      "detail": {
+        "bytes_searched": 22293
+      }
+    }
+  ]
+}

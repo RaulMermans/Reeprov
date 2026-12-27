@@ -1,0 +1,5 @@
+{
+  "plan_id": "false-success",
+  "declared_risk": { "create_order": "non_idempotent_write", "list_orders": "read_only" },
+  "rules": [{ "rule_id": "order-never-ran", "tool_name": "create_order", "trigger_on_call": 1, "fault_kind": "phantom_success" }]
+}

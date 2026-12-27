@@ -29,6 +29,7 @@
     "test:replay": "node scripts/qualify-replay.mjs",
     "test:crash": "tsx scripts/qualify-crash.mjs",
     "test:release-gate": "node scripts/qualify-release-gate.mjs",
+    "test:moody-blues": "node scripts/qualify-moody-blues.mjs",
     "test:two-servers": "tsx scripts/qualify-two-servers.mjs",
     "test:watch": "vitest",
     "test:browser": "playwright test",

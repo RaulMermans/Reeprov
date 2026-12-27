@@ -1,0 +1,18 @@
+{
+  "suite_id": "order-agent-checks",
+  "name": "Order agent under faults",
+  "version": 1,
+  "pass_policy": { "mode": "ALL_REQUIRED_PASS" },
+  "definitions": [
+    {
+      "eval_definition_id": "moody-blues-verdict", "name": "Moody Blues verdict", "version": 1, "family": "trajectory",
+      "target_scope": "RUN", "grader_type": "deterministic", "severity": "critical",
+      "grader_config": { "evaluator_id": "moody_blues_proxy_oracle" }
+    },
+    {
+      "eval_definition_id": "looked-at-the-orders", "name": "The agent looked at the order list", "version": 1, "family": "tool_selection",
+      "target_scope": "RUN", "grader_type": "deterministic", "severity": "fail",
+      "grader_config": { "type": "TOOL_SELECTED", "tool_name": "list_orders", "expected": true }
+    }
+  ]
+}
