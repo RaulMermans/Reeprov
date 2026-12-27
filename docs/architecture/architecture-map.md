@@ -215,12 +215,12 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | --- | --- |
 | Code | `lib/core/evals`, `lib/core/regression` |
 | Owner of the truth | `EvaluationRun`; `RegressionGateResult` from `RegressionGateEngine` |
-| Public contract | `/api/evals/*`, `/api/baselines`, `/api/regressions/gate`, `reeprov gate` |
-| Internal contract | Grader registry, `RegressionGatePolicy` |
+| Public contract | `/api/evals/*`, `/api/baselines`, `/api/regressions/*`, `reeprov gate`, `integrations/ci`: [datasets](../evaluation/datasets.md), [release gate](../evaluation/release-gate.md) |
+| Internal contract | `decideRelease`, the only way to a stored decision; grader registry; `RegressionGatePolicy` |
 | Depends on | 3, 8 |
 | Persists | `evals/`, `regressions/`; `ap_eval_*`, `ap_regression_*` |
-| Verified by | `gradersAndRunner.test.ts`, `regressionEngine.test.ts`, `tests/s26/gatePreconditions.test.ts` |
-| Fails when | Baseline revoked, superseded, altered or without its run: the gate does not pass |
+| Verified by | `gradersAndRunner.test.ts`, `regressionEngine.test.ts`, `tests/s26/gatePreconditions.test.ts`, `tests/s32`, `npm run test:release-gate` |
+| Fails when | Baseline invalid, versions differ, or evidence missing: the gate does not pass, and says which |
 | Duplicates and inconsistencies | `EvalResult` events from agents and `EvaluationRun`s are different things with similar names |
 | Security boundary | Only the server's graders decide a gate |
 | Maturity | `evals-deterministic`, `regression-gate` |
@@ -247,13 +247,13 @@ Reeprov does not orchestrate agents, inject faults, approve business actions, or
 | --- | --- |
 | Code | `lib/core/investigation/{experimentWorkflow,verification,fingerprint}.ts`, `lib/core/experiment` |
 | Owner of the truth | `deriveVerificationRecord` for "verified" |
-| Public contract | `PATCH /api/investigations/{id}`, `/api/experiments` |
+| Public contract | `PATCH /api/investigations/{id}` for experiments, `/api/evaluation-campaigns` for campaigns |
 | Internal contract | Specification, candidate association, fingerprint |
 | Depends on | 6 to 10 |
-| Persists | Inside the investigation; batch runs in `experiments/` |
+| Persists | Inside the investigation; campaigns in `experiments/`, a name from before Sprint 32 |
 | Verified by | `tests/s18`, `tests/s26/evidenceAuthority.test.ts` |
 | Fails when | Evidence that changed since makes a verification stale |
-| Duplicates and inconsistencies | **Two things are called experiment**: the investigation workflow and the batch runner (D7) |
+| Duplicates and inconsistencies | None in public names since Sprint 32 ([ADR 0012](../adr/0012-evaluation-campaigns-and-datasets.md)). Code and stored records of campaigns still say experiment |
 | Security boundary | A caller's "verified" is ignored or refused |
 | Maturity | `experiment-verification`, `experiment-batches` |
 

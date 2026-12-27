@@ -1,4 +1,6 @@
-# Experiment Runtime Architecture
+# Evaluation campaigns: runtime
+
+> Called "experiments" before Sprint 32. The code and stored records keep that name ([ADR 0012](../adr/0012-evaluation-campaigns-and-datasets.md)). An experiment that tests a fix belongs to an [investigation](experimentation.md).
 
 > **Canonical Role:** Controlled multi-arm execution engine, statistical aggregator, and policy-driven winner selection.
 
@@ -6,7 +8,7 @@
 
 ## 1. Overview & Pipeline
 
-The Experiment Runtime orchestrates bounded hypothesis testing across candidate arms using existing runtime primitives:
+A campaign runs a bounded comparison across candidate arms using existing runtime primitives:
 
 ```mermaid
 flowchart TD
@@ -36,7 +38,7 @@ flowchart TD
 2. **Never Mutates Historical Baselines:** Baseline artifacts remain strictly immutable.
 3. **Graceful Budget Exceedance:** When budget limits are reached, execution stops cleanly with status `BUDGET_EXCEEDED` while preserving all completed trials.
 4. **Separate Cost Tracking:** Candidate execution cost is tracked independently from evaluator grader cost.
-5. **No Automatic Production Promotion:** An experiment result provides an evidence-backed recommendation (`recommended_candidate`), but promotion requires external authorization.
+5. **No Automatic Production Promotion:** A campaign result provides an evidence-backed recommendation (`recommended_candidate`), but promotion requires external authorization.
 
 ---
 

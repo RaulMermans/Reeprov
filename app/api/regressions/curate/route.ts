@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { RegressionCaseCuration } from "@/lib/core/regression/curation";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { apiErrorResponse } from "@/lib/api/errors";
+import { readJson } from "@/lib/api/readJson";
 
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
+    const body = await readJson(request);
     const {
       run_id,
       dataset_id,
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const evalCase = await RegressionCaseCuration.curateFailureAsRegressionCase({
       runId: run_id,
       datasetId: dataset_id,
-      datasetVersion: dataset_version ?? 1,
+      datasetVersion: dataset_version,
       caseName: case_name,
       expectedBehavior: expected_behavior,
       failureCategory: failure_category,

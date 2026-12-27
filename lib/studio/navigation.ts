@@ -144,14 +144,14 @@ export const OS_NAV: OsNavItem[] = [
     description: "Saved scan reports",
   },
   {
-    id: "experiments",
-    label: "Experiment Lab",
-    href: "/dashboard/experiments",
+    id: "campaigns",
+    label: "Evaluation Campaigns",
+    href: "/dashboard/campaigns",
     match: "prefix",
     public: false,
     availability: "available",
     group: "tools",
-    description: "Experiment plans and trials",
+    description: "Arms, variables and repetitions over a recorded run",
   },
 ];
 
@@ -232,7 +232,7 @@ export function commandDestinations(readOnlyDemo: boolean): Array<{
   });
   items.push({
     id: "create-experiment",
-    label: "Create experiment",
+    label: "Create investigation experiment",
     href: "/dashboard/investigations",
     keywords: "create experiment replay fork compare evaluate verify investigation",
   });

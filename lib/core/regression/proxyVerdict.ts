@@ -104,6 +104,20 @@ export function proxyGateSignal(candidate: RunArtifact | undefined): ProxyGateSi
   };
 }
 
+/** The verdicts of several runs together: one violation blocks, and one open verdict leaves all of it open. */
+export function proxyGateSignals(candidates: RunArtifact[]): ProxyGateSignal | null {
+  const signals = candidates.map((run) => proxyGateSignal(run)).filter((s) => s !== null);
+  if (signals.length <= 1) return signals[0] ?? null;
+  const verdict = (["VIOLATION", "INCONCLUSIVE", "PASS"] as const).find((v) => signals.some((s) => s.verdict === v))!;
+  return {
+    verdict,
+    findings: signals.flatMap((s) => s.findings),
+    notes: [...new Set(signals.flatMap((s) => s.notes))],
+    callIds: [...new Set(signals.flatMap((s) => s.callIds))],
+    reason: [...new Set(signals.map((s) => s.reason).filter(Boolean))].join("; "),
+  };
+}
+
 /**
  * Takes the oracle's own results out of a paired comparison. An open verdict is not a pass, so the
  * detector would count it as PASS -> FAIL, and CI could not tell it from a VIOLATION.
@@ -128,6 +142,9 @@ export function withoutProxyResults(
         ...run.summary,
         total: results.length,
         passed,
+        failed: results.filter((r) => !r.passed && r.grader_status !== "EVALUATOR_ERROR" && r.grader_status !== "MISSING_EVIDENCE").length,
+        errors: results.filter((r) => r.grader_status === "EVALUATOR_ERROR").length,
+        missing_evidence: results.filter((r) => r.grader_status === "MISSING_EVIDENCE").length,
         pass_rate: results.length > 0 ? passed / results.length : 0,
         weighted_score: undefined,
       },

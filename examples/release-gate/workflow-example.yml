@@ -1,0 +1,38 @@
+# Copy this to .github/workflows/release-gate.yml in the repository of your agent.
+name: Release gate
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    env:
+      REEPROV_URL: ${{ vars.REEPROV_URL }}
+      REEPROV_PROJECT_ID: refund-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Run every case of the dataset and record it
+        run: node run-cases.mjs --config config/approved.json --dataset refund-cases@1 --out runs.json
+        env:
+          REEPROV_INGEST_KEY: ${{ secrets.REEPROV_INGEST_KEY }}
+          REEPROV_GATE_KEY: ${{ secrets.REEPROV_GATE_KEY }}
+      - name: Release gate
+        # Replace <commit> with a commit of Reeprov that you have looked at.
+        uses: RaulMermans/Reeprov/integrations/ci@<commit>
+        with:
+          url: ${{ vars.REEPROV_URL }}
+          gate-key: ${{ secrets.REEPROV_GATE_KEY }}
+          baseline: ${{ vars.REEPROV_BASELINE }}
+          cases: runs.json
+          dataset: refund-cases@1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reeprov-gate
+          path: reeprov-gate.json

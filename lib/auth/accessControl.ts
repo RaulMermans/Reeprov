@@ -13,7 +13,8 @@
  *   - PROJECT_READ: Reliability information without recorded content.
  *   - PROJECT_CONTENT: Recorded inputs, outputs and state of one project's runs.
  *   - RESULT_SUBMIT: Submit replay and fork results.
- *             The owner has all three. A project credential has the ones its
+ *   - PROJECT_EVALUATE: Evaluate runs and request gate decisions.
+ *             The owner has all four. A project credential has the ones its
  *             scopes name, for its own project, and nothing else: the caller
  *             must compare `credential.projectId` with the record (`mayAccess`).
  *   - HEALTH_PUBLIC: Liveness/readiness probes.
@@ -37,6 +38,7 @@ export type AuthCapability =
   | "PROJECT_READ"
   | "PROJECT_CONTENT"
   | "RESULT_SUBMIT"
+  | "PROJECT_EVALUATE"
   | "HEALTH_PUBLIC";
 
 /** What a project credential needs for each capability it can have at all. */
@@ -44,6 +46,7 @@ const CREDENTIAL_SCOPE: Partial<Record<AuthCapability, CredentialScope>> = {
   PROJECT_READ: "runs:read",
   PROJECT_CONTENT: "content:read",
   RESULT_SUBMIT: "results:write",
+  PROJECT_EVALUATE: "evaluations:write",
 };
 
 export interface AuthorizeOptions {

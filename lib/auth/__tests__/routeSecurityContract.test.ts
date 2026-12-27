@@ -51,7 +51,7 @@ describe("Authoritative Route Security Contract Test (Sprint 10.2 Section 3)", (
   const routeFiles = findRouteFiles(apiRoot);
 
   it("dynamically generates and validates exact route file count", () => {
-    expect(routeFiles.length).toBe(81);
+    expect(routeFiles.length).toBe(86);
   });
 
   it("dynamically generates and validates exact HTTP method handler count", () => {
@@ -60,7 +60,7 @@ describe("Authoritative Route Security Contract Test (Sprint 10.2 Section 3)", (
       const content = fs.readFileSync(file, "utf8");
       totalHandlers += extractExportedMethods(content).length;
     }
-    expect(totalHandlers).toBe(110);
+    expect(totalHandlers).toBe(118);
   });
 
   it("validates that every inventory declaration corresponds to a real code handler (no stale declarations)", () => {

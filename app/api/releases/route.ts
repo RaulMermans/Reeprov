@@ -6,8 +6,16 @@ import {
 } from "@/lib/core/releases/persistence";
 import { ReleaseEvidenceEngine } from "@/lib/core/releases/snapshot";
 import { getRegressionBaseline, getRegressionGateResult } from "@/lib/core/regression/persistence";
+import { GATE_EXIT_CODE, type RegressionGateResult } from "@/lib/core/contracts/regression";
 import { authorizeRequest } from "@/lib/auth/accessControl";
-import { apiErrorResponse } from "@/lib/api/errors";
+import { ApiError, apiErrorResponse } from "@/lib/api/errors";
+import { readJson } from "@/lib/api/readJson";
+import { decisionValidity } from "@/lib/core/regression/releaseGate";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
+
+/** Never an invented snapshot id: a reader would take it for evidence. */
+const NOT_RECORDED = "not_recorded";
+const gatedRuns = (gate: RegressionGateResult): string[] => gate.bindings?.candidate.runs.map((r) => r.run_id) ?? [gate.candidate_run_id];
 
 export async function GET(request: NextRequest) {
   try {
@@ -43,7 +51,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     await authorizeRequest(request, { capability: "DASHBOARD_WRITE" });
-    const body = await request.json();
+    const body = await readJson(request);
     const {
       release_version,
       agent_id,
@@ -73,23 +81,38 @@ export async function POST(request: NextRequest) {
     const gateResult = await getRegressionGateResult(gate_result_id);
     if (!gateResult) return NextResponse.json({ error: `Gate result '${gate_result_id}' not found.` }, { status: 404 });
 
-    const snapshot = await ReleaseEvidenceEngine.createSnapshot({
-      projectId: baseline.project_id,
-      releaseVersion: release_version,
-      agentId: agent_id,
-      gitSha: git_sha,
-      configurationHash: gateResult.candidate_config_hash,
-      capabilitySnapshotId: capability_snapshot_id ?? "cap_snap_initial",
-      policySnapshotId: policy_snapshot_id ?? "pol_snap_initial",
-      evalSuiteId: baseline.eval_suite_id,
-      evalSuiteVersion: baseline.eval_suite_version,
-      datasetId: baseline.dataset_id,
-      datasetVersion: baseline.dataset_version,
-      regressionGateResultId: gate_result_id,
-      regressionGateStatus: gateResult.status,
-      approvedBy: approved_by,
-      status: gateResult.status === "PASS" ? "CANDIDATE" : "REJECTED",
-      persist,
+    if (gateResult.baseline_id !== baseline_id) {
+      throw new ApiError(409, "gate_mismatch", `Gate result '${gate_result_id}' was decided against another baseline.`, true);
+    }
+    if (candidate_run_id && !gatedRuns(gateResult).includes(candidate_run_id)) {
+      throw new ApiError(409, "gate_mismatch", `Gate result '${gate_result_id}' did not judge run '${candidate_run_id}'.`, true);
+    }
+
+    // Nothing the decision was made from can change until the release is stored.
+    const locks = [`baseline:${baseline_id}`, ...gatedRuns(gateResult), ...(gateResult.bindings?.baseline.runs.map((r) => r.run_id) ?? [])];
+    const snapshot = await withStoreTransaction([...new Set(locks)].map((id) => `run:${id}`), async () => {
+      const { current, changes } = await decisionValidity(gateResult);
+      if (!current) {
+        throw new ApiError(409, "gate_decision_outdated", `Gate result '${gate_result_id}' no longer applies: ${changes.join(" ")} Ask for a new decision.`, true);
+      }
+      return ReleaseEvidenceEngine.createSnapshot({
+        projectId: baseline.project_id,
+        releaseVersion: release_version,
+        agentId: agent_id,
+        gitSha: git_sha,
+        configurationHash: gateResult.candidate_config_hash,
+        capabilitySnapshotId: capability_snapshot_id ?? NOT_RECORDED,
+        policySnapshotId: policy_snapshot_id ?? NOT_RECORDED,
+        evalSuiteId: baseline.eval_suite_id,
+        evalSuiteVersion: baseline.eval_suite_version,
+        datasetId: baseline.dataset_id,
+        datasetVersion: baseline.dataset_version,
+        regressionGateResultId: gate_result_id,
+        regressionGateStatus: gateResult.status,
+        approvedBy: approved_by,
+        status: GATE_EXIT_CODE[gateResult.status] === 0 ? "CANDIDATE" : "REJECTED",
+        persist,
+      });
     });
 
     return NextResponse.json({ releaseEvidence: snapshot }, { status: 201 });

@@ -20,6 +20,7 @@ import { ReplayRuntime } from "../lib/core/replay/runtime";
 import type { ReplayMode } from "../lib/core/replay/contracts";
 import { ForkRuntime } from "../lib/core/fork/runtime";
 import { HOST_RUNNER_COMMANDS, runHostRunnerCli } from "./host-runner-cli";
+import { isGateCommand, runGateCli } from "./gate-cli";
 import { ACCESS_COMMANDS, runAccessCli } from "./access-cli";
 import type { ExperimentMutation } from "../lib/core/contracts/lineage";
 import { computeEvidenceCompleteness, type EvidencePolicy } from "../lib/core/contracts/evidence";
@@ -37,35 +38,23 @@ import {
   listEvalSuites,
   getEvalSuite,
   listEvalDatasets,
-  listEvaluationRuns,
-  saveEvaluationRun,
 } from "../lib/core/evals/persistence";
 import { evaluateRun } from "../lib/core/evals/runner";
 import { evalSuiteSchema } from "../lib/core/contracts/evalDefinitions";
 import {
-  experimentDefinitionSchema,
   type ExperimentDefinition,
 } from "../lib/core/contracts/experiment";
+import { parseCampaign } from "../lib/api/campaigns";
 import { ExperimentPlanner } from "../lib/core/experiment/planner";
 import { ExperimentRunner } from "../lib/core/experiment/runner";
 import {
   getExperimentDefinition,
   getExperimentResult,
-  listExperimentResults,
 } from "../lib/core/experiment/persistence";
 import {
   listRegressionBaselines,
-  getRegressionBaseline,
-  saveRegressionBaseline,
   BaselineManager,
-  RegressionGateEngine,
-  getRegressionGatePolicy,
-  saveRegressionGatePolicy,
 } from "../lib/core/regression";
-import {
-  regressionGatePolicySchema,
-  type RegressionGatePolicy,
-} from "../lib/core/contracts/regression";
 import {
   listCapabilitySnapshots,
   getCapabilitySnapshot,
@@ -90,14 +79,6 @@ export interface BaselineSetCliOptions {
   suiteId: string;
   datasetId?: string;
   agentId?: string;
-  json: boolean;
-}
-
-export interface RegressionCheckCliOptions {
-  command: "regression-check";
-  candidateRunId: string;
-  baselineId: string;
-  policyIdOrPath?: string;
   json: boolean;
 }
 
@@ -294,7 +275,6 @@ export type CliCommandOptions =
   | ExperimentShowCliOptions
   | BaselineListCliOptions
   | BaselineSetCliOptions
-  | RegressionCheckCliOptions
   | CapabilityShowCliOptions
   | CapabilityDiffCliOptions
   | PolicyDriftCliOptions
@@ -405,28 +385,6 @@ export function parseArgs(args: string[]): CliCommandOptions | null {
   }
 
 
-  // Regression / gate subcommands: pulse regression check <candidate> --baseline <baseline> [--policy <policy>]
-  // or alias: pulse gate <candidate> --baseline <baseline> [--policy <policy>]
-  if ((args[0] === "regression" && args[1] === "check" && args[2]) || (args[0] === "gate" && args[1])) {
-    const json = args.includes("--json");
-    const isGate = args[0] === "gate";
-    const candidateRunId = isGate ? args[1]! : args[2]!;
-    let baselineId = "";
-    let policyIdOrPath: string | undefined;
-    const startIdx = isGate ? 2 : 3;
-    for (let i = startIdx; i < args.length; i++) {
-      if (args[i] === "--baseline" && args[i + 1]) {
-        baselineId = args[i + 1]!;
-        i++;
-      } else if (args[i] === "--policy" && args[i + 1]) {
-        policyIdOrPath = args[i + 1];
-        i++;
-      }
-    }
-    if (!baselineId) return null;
-    return { command: "regression-check", candidateRunId, baselineId, policyIdOrPath, json };
-  }
-
   // Capability subcommands: pulse capability show <agent>, pulse capability diff <vA> <vB> [--agent <agent>]
   if (args[0] === "capability") {
     const json = args.includes("--json");
@@ -484,8 +442,8 @@ export function parseArgs(args: string[]): CliCommandOptions | null {
     return null;
   }
 
-  // Experiment subcommands: pulse experiment plan <def>, pulse experiment run <def>, pulse experiment show <id>
-  if (args[0] === "experiment") {
+  // Evaluation campaigns: campaign plan|run <definition>, campaign show <id>. `experiment` is the older name (ADR 0012).
+  if (args[0] === "campaign" || args[0] === "experiment") {
     const json = args.includes("--json");
     if (args[1] === "plan" && args[2]) {
       return { command: "experiment-plan", definitionPathOrId: args[2], json };
@@ -714,6 +672,12 @@ export async function loadArtifact(idOrPath: string): Promise<RunArtifact> {
   }
 }
 
+/** `<id>@<version>`, or version 1. */
+const versionedName = (name: string) => {
+  const match = /^(.+?)(?:@v?([1-9]\d*))?$/.exec(name)!;
+  return { id: match[1]!, version: Number(match[2] ?? 1) };
+};
+
 export async function runCli(argv: string[] = process.argv.slice(2)): Promise<number> {
   if ((HOST_RUNNER_COMMANDS as readonly string[]).includes(argv[0] ?? "")) {
     try {
@@ -723,6 +687,8 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
       return 1;
     }
   }
+  if (isGateCommand(argv)) return runGateCli(argv);
+  if (argv[0] === "experiment") console.error("`reeprov experiment` is now `reeprov campaign`. The old name still works.");
   if ((ACCESS_COMMANDS as readonly string[]).includes(argv[0] ?? "")) {
     try {
       return await runAccessCli(argv);
@@ -767,12 +733,14 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
     reeprov eval list [--json]              List evaluation suites and datasets
     reeprov eval run <run-id|file> [opts]   Execute automated evaluation suite
     reeprov dataset list [--json]           List evaluation test datasets
-    reeprov experiment plan <def>           Validate experiment hypothesis plan
-    reeprov experiment run <def>            Execute experiment matrix
-    reeprov experiment show <id>            Show experiment report
+    reeprov dataset show <id>@<version>     Show one dataset version
+    reeprov dataset release <id>@<version>  Make a draft dataset version permanent
+    reeprov campaign plan <def>             Check an evaluation campaign without running it
+    reeprov campaign run <def>              Run an evaluation campaign
+    reeprov campaign show <id>              Show the result of an evaluation campaign
     reeprov baseline list [opts]            List regression baselines
     reeprov baseline set <id> [opts]        Set golden regression baseline
-    reeprov regression check <candidate>    Enforce pre-merge release gate
+    reeprov gate <run> --baseline <id>      Decide whether a candidate may be released (--url for a server)
     reeprov capability show <agent-id>      Show capability baseline
     reeprov capability diff <vA> <vB>       Diff capability baselines
     reeprov policy-drift <base> <cand>      Detect execution policy drift
@@ -1525,10 +1493,10 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
       let def: ExperimentDefinition;
       if (options.definitionPathOrId.endsWith(".json") || options.definitionPathOrId.includes("/")) {
         const raw = await readFile(resolve(process.cwd(), options.definitionPathOrId), "utf8");
-        def = experimentDefinitionSchema.parse(JSON.parse(raw));
+        def = parseCampaign(JSON.parse(raw));
       } else {
         const fetched = await getExperimentDefinition(options.definitionPathOrId);
-        if (!fetched) throw new Error(`Experiment definition "${options.definitionPathOrId}" not found.`);
+        if (!fetched) throw new Error(`Campaign definition "${options.definitionPathOrId}" not found.`);
         def = fetched;
       }
 
@@ -1537,7 +1505,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
         console.log(JSON.stringify(plan, null, 2));
       } else {
         console.log(`\n========================================================================`);
-        console.log(` Reeprov Experiment Plan: ${def.name}`);
+        console.log(` Reeprov Evaluation Campaign Plan: ${def.name}`);
         console.log(`========================================================================`);
         console.log(`Valid:               ${plan.valid ? "YES" : "NO"}`);
         console.log(`Total Arms:          ${plan.total_arms}`);
@@ -1564,10 +1532,10 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
       let def: ExperimentDefinition;
       if (options.definitionPathOrId.endsWith(".json") || options.definitionPathOrId.includes("/")) {
         const raw = await readFile(resolve(process.cwd(), options.definitionPathOrId), "utf8");
-        def = experimentDefinitionSchema.parse(JSON.parse(raw));
+        def = parseCampaign(JSON.parse(raw));
       } else {
         const fetched = await getExperimentDefinition(options.definitionPathOrId);
-        if (!fetched) throw new Error(`Experiment definition "${options.definitionPathOrId}" not found.`);
+        if (!fetched) throw new Error(`Campaign definition "${options.definitionPathOrId}" not found.`);
         def = fetched;
       }
 
@@ -1576,7 +1544,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
         console.log(JSON.stringify(result, null, 2));
       } else {
         console.log(`\n========================================================================`);
-        console.log(` Reeprov Experiment Result: ${result.experiment_id}`);
+        console.log(` Reeprov Evaluation Campaign Result: ${result.experiment_id}`);
         console.log(`========================================================================`);
         console.log(`Status:              ${result.status}`);
         console.log(`Baseline Arm:        ${result.baseline_arm_id}`);
@@ -1596,12 +1564,12 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
 
     if (options.command === "experiment-show") {
       const result = await getExperimentResult(options.experimentId);
-      if (!result) throw new Error(`Experiment result "${options.experimentId}" not found.`);
+      if (!result) throw new Error(`Campaign result "${options.experimentId}" not found.`);
       if (options.json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
         console.log(`\n========================================================================`);
-        console.log(` Reeprov Experiment: ${result.experiment_id}`);
+        console.log(` Reeprov Evaluation Campaign: ${result.experiment_id}`);
         console.log(`========================================================================`);
         console.log(`Status:              ${result.status}`);
         console.log(`Recommended:         ${result.recommended_candidate ?? "None"}`);
@@ -1633,14 +1601,16 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
       const targetRun = await getCanonicalRun(options.targetId);
       if (!targetRun) throw new Error(`Target run "${options.targetId}" not found; cannot create baseline.`);
 
-      const baseline = await BaselineManager.createBaseline({
+      const suite = versionedName(options.suiteId);
+      const dataset = options.datasetId ? versionedName(options.datasetId) : undefined;
+      const baseline = await BaselineManager.approve({
         projectId: targetRun.identity.project_id ?? "default_project",
         agentId: options.agentId ?? targetRun.identity.agent_id,
         runId: targetRun.identity.run_id,
-        configurationHash: targetRun.configuration_snapshot?.config_hash || "config_hash",
-        evalSuiteId: options.suiteId,
-        evalSuiteVersion: 1,
-        datasetId: options.datasetId,
+        evalSuiteId: suite.id,
+        evalSuiteVersion: suite.version,
+        datasetId: dataset?.id,
+        datasetVersion: dataset?.version,
         approvedBy: "cli_user",
         label: `CLI Baseline for ${targetRun.identity.agent_id ?? "agent"}`,
       });
@@ -1658,82 +1628,6 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<nu
         console.log(`========================================================================\n`);
       }
       return 0;
-    }
-
-    if (options.command === "regression-check") {
-      const baseline = await getRegressionBaseline(options.baselineId);
-      if (!baseline) throw new Error(`Regression baseline "${options.baselineId}" not found.`);
-
-      const candidateRun = await getCanonicalRun(options.candidateRunId);
-      if (!candidateRun) throw new Error(`Candidate run "${options.candidateRunId}" not found.`);
-
-      const baselineRun = baseline.run_id ? await getCanonicalRun(baseline.run_id) : undefined;
-      const suite = await getEvalSuite(baseline.eval_suite_id, baseline.eval_suite_version);
-      if (!suite) throw new Error(`EvalSuite "${baseline.eval_suite_id}@${baseline.eval_suite_version}" not found.`);
-
-      // Evaluate candidate run against suite
-      const candidateEvalRun = await evaluateRun(candidateRun, suite, { persist: false });
-      const baselineEvalRun = baselineRun ? await evaluateRun(baselineRun, suite, { persist: false }) : undefined;
-
-      let policy: RegressionGatePolicy | null = null;
-      if (options.policyIdOrPath) {
-        if (options.policyIdOrPath.endsWith(".json") || options.policyIdOrPath.includes("/")) {
-          const raw = await readFile(resolve(process.cwd(), options.policyIdOrPath), "utf8");
-          policy = regressionGatePolicySchema.parse(JSON.parse(raw));
-        } else {
-          policy = await getRegressionGatePolicy(options.policyIdOrPath);
-        }
-      }
-      if (!policy) {
-        policy = regressionGatePolicySchema.parse({
-          policy_id: "default_release_policy",
-          version: 1,
-          name: "Standard Release Gate Policy",
-        });
-      }
-
-      const comparison = baselineRun ? await compareRuns(baselineRun, candidateRun) : undefined;
-
-      const { gateResult, report, artifact } = await RegressionGateEngine.evaluateGate({
-        baseline,
-        candidateRunId: candidateRun.identity.run_id,
-        candidateConfigHash: candidateRun.configuration_snapshot?.config_hash || "cand_hash",
-        candidateContext: {
-          suite_id: suite.suite_id,
-          suite_version: suite.version,
-          dataset_id: baseline.dataset_id,
-          dataset_version: baseline.dataset_version,
-        },
-        baselineEvalRun,
-        candidateEvalRun,
-        baselineArtifact: baselineRun ?? undefined,
-        candidateArtifact: candidateRun,
-        comparison: comparison ?? undefined,
-        policy,
-      });
-
-      if (options.json) {
-        console.log(JSON.stringify(artifact, null, 2));
-      } else {
-        console.log(`\n========================================================================`);
-        console.log(` Reeprov Regression Release Gate: ${gateResult.status}`);
-        console.log(`========================================================================`);
-        console.log(`Baseline:            ${baseline.baseline_id}`);
-        console.log(`Candidate:           ${candidateRun.identity.run_id}`);
-        console.log(`Policy:              ${policy.name}@v${policy.version}`);
-        console.log(`Comparability:       ${gateResult.comparability.verdict}`);
-        console.log(`Critical Regressions: ${artifact.critical_regressions}`);
-        console.log(`Case Regressions:    ${artifact.case_regressions}`);
-        console.log(`Summary:             ${gateResult.summary}`);
-        if (gateResult.findings.length > 0) {
-          console.log(`\nFindings (${gateResult.findings.length}):`);
-          for (const f of gateResult.findings) {
-            console.log(`  - [${f.severity}] ${f.category}: ${f.candidate_evidence.summary} (delta: ${f.delta})`);
-          }
-        }
-        console.log(`========================================================================\n`);
-      }
-      return artifact.exit_code;
     }
 
     if (options.command === "capability-show") {

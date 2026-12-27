@@ -18,7 +18,7 @@ import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
 import type { InProcessReeprov } from "../s13/inProcessReeprov";
 import { answer, backends, context, credential, newProject, OWNER, recordRun, request, startBackend, stopBackend, unavailable, type TestProject } from "./helpers";
 
-type Role = "owner" | "ingest" | "read" | "read+content" | "runner" | "none";
+type Role = "owner" | "ingest" | "read" | "read+content" | "runner" | "gate" | "none";
 
 describe.each(backends)("scoped keys on %s", (_name, postgres) => {
   const only = unavailable(postgres) ? it.skip : it;
@@ -40,6 +40,7 @@ describe.each(backends)("scoped keys on %s", (_name, postgres) => {
       read: (await credential(project.id, "read")).key,
       "read+content": (await credential(project.id, "read", true)).key,
       runner: (await credential(project.id, "runner")).key,
+      gate: (await credential(project.id, "gate")).key,
     };
   });
   afterEach(async () => {
@@ -47,7 +48,8 @@ describe.each(backends)("scoped keys on %s", (_name, postgres) => {
   });
 
   const PROJECT_CAPABILITIES: Record<string, Role[]> = {
-    PROJECT_READ: ["owner", "read", "read+content", "runner"],
+    PROJECT_READ: ["owner", "read", "read+content", "runner", "gate"],
+    PROJECT_EVALUATE: ["owner", "gate"],
     PROJECT_CONTENT: ["owner", "read+content", "runner"],
     RESULT_SUBMIT: ["owner", "runner"],
   };
@@ -63,7 +65,7 @@ describe.each(backends)("scoped keys on %s", (_name, postgres) => {
       const params = Object.fromEntries([...route.pathPattern.matchAll(/\[(\w+)\]/g)].map(([, name]) => [name!, values[name!] ?? "x"]));
       const path = route.pathPattern.replace(/\[(\w+)\]/g, (_, name: string) => params[name]!);
       for (const method of route.methods) {
-        for (const role of ["ingest", "read", "read+content", "runner", "none"] as const) {
+        for (const role of ["ingest", "read", "read+content", "runner", "gate", "none"] as const) {
           if (PROJECT_CAPABILITIES[route.capability]?.includes(role)) continue;
           const response = await handlers[method]!(request(path, keys[role], method === "GET" ? undefined : {}, method), { params: Promise.resolve(params) });
           if (![401, 403].includes(response.status)) wrong.push(`${role} ${method} ${path}: ${response.status}`);
@@ -75,7 +77,7 @@ describe.each(backends)("scoped keys on %s", (_name, postgres) => {
   });
 
   only("lets project credentials read their own project, and answers for another one as if it did not exist", async () => {
-    for (const role of ["read", "read+content", "runner"] as const) {
+    for (const role of ["read", "read+content", "runner", "gate"] as const) {
       for (const get of [reliability, eligibility]) {
         expect((await get(request("/x", keys[role]), context(run.identity.run_id))).status, role).toBe(200);
         const theirs = await answer(await get(request("/x", keys[role]), context(foreign.identity.run_id)));

@@ -206,7 +206,7 @@ export function RunSummaryView({
           )}
 
           <Link
-            href={`/dashboard/experiments?sourceRunId=${encodeURIComponent(runRecord.run_id)}`}
+            href={`/dashboard/campaigns?sourceRunId=${encodeURIComponent(runRecord.run_id)}`}
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
           >
             🧪 Test Without Memory

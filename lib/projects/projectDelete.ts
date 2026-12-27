@@ -17,7 +17,7 @@ import {
   deleteProjectRegressionReports,
   listRegressionBaselines,
 } from "@/lib/core/regression/persistence";
-import { deleteEvaluationRunsFor, listEvaluationRuns } from "@/lib/core/evals/persistence";
+import { deleteEvaluationRunsFor, deleteProjectEvalAssets, listEvaluationRuns } from "@/lib/core/evals/persistence";
 import { deleteProjectCapabilities } from "@/lib/core/capability/persistence";
 import { deleteComparisonsFor } from "@/lib/core/comparison/persistence";
 import { deleteExperimentsFor } from "@/lib/core/experiment/persistence";
@@ -123,6 +123,7 @@ export class ProjectDeletionManager {
       for (const { baseline_id } of await listRegressionBaselines(project.id)) await deleteGateResultsForBaseline(baseline_id);
       await deleteProjectRegressionReports(project.id);
       await deleteProjectBaselines(project.id);
+      await deleteProjectEvalAssets(project.id);
       await deleteProjectInvestigations(project.id);
       await deleteProjectCapabilities(project.id);
       await deleteProjectPolicyEvidence(project.id);

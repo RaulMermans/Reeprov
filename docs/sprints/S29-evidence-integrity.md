@@ -75,4 +75,4 @@ Nothing was merged, published or deployed. **The Cloud Build trigger on `main` i
 
 ## Proposed next sprint
 
-[Sprint 32](../ROADMAP.md#sprint-32-continuous-reliability-engineering): the gate in a team's CI. It closes D7 and D11, two of the three remaining V1 blockers. Sprints 30 and 31 are optional for V1.
+[Sprint 32](S32-continuous-reliability.md): the gate in a team's CI. It closes D7 and D11, two of the three remaining V1 blockers. Sprints 30 and 31 are optional for V1.

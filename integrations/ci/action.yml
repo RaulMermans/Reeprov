@@ -1,0 +1,62 @@
+name: Reeprov release gate
+description: Ask a Reeprov server whether a candidate may be released. Fails the job on anything but PASS or WARN.
+
+inputs:
+  url:
+    description: Address of the Reeprov server.
+    required: true
+  gate-key:
+    description: A gate credential of the project, from a secret.
+    required: true
+  baseline:
+    description: Id of the approved baseline.
+    required: true
+  run:
+    description: Id of the candidate run. Leave empty for a baseline over a dataset.
+  cases:
+    description: JSON file with the run of every dataset case, as {"case id":"run id"}.
+  policy:
+    description: Gate policy as id@version.
+  suite:
+    description: The suite version that you expect, as id@version.
+  dataset:
+    description: The dataset version that you expect, as id@version.
+  ref:
+    description: Your name for the candidate.
+    default: ${{ github.sha }}
+  output:
+    description: File for the whole decision as JSON.
+    default: reeprov-gate.json
+
+outputs:
+  status:
+    description: PASS, WARN, FAIL, INCONCLUSIVE, NOT_COMPARABLE or NO_DECISION.
+    value: ${{ steps.gate.outputs.status }}
+  exit-code:
+    description: 0, 1, 2 or 3.
+    value: ${{ steps.gate.outputs.exit-code }}
+  gate-id:
+    description: Id of the stored decision.
+    value: ${{ steps.gate.outputs.gate-id }}
+
+runs:
+  using: composite
+  steps:
+    - id: gate
+      shell: bash
+      # Inputs go through the environment: a value can never become part of the script.
+      env:
+        REEPROV_URL: ${{ inputs.url }}
+        REEPROV_GATE_KEY: ${{ inputs.gate-key }}
+        GATE: ${{ github.action_path }}/reeprov-gate.mjs
+        IN_BASELINE: ${{ inputs.baseline }}
+        IN_RUN: ${{ inputs.run }}
+        IN_CASES: ${{ inputs.cases }}
+        IN_POLICY: ${{ inputs.policy }}
+        IN_SUITE: ${{ inputs.suite }}
+        IN_DATASET: ${{ inputs.dataset }}
+        IN_REF: ${{ inputs.ref }}
+        IN_OUTPUT: ${{ inputs.output }}
+      run: |
+        node "$GATE" --baseline "$IN_BASELINE" --run "$IN_RUN" --cases "$IN_CASES" --policy "$IN_POLICY" \
+          --suite "$IN_SUITE" --dataset "$IN_DATASET" --ref "$IN_REF" --output "$IN_OUTPUT"

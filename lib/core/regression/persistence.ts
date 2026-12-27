@@ -24,6 +24,8 @@ import {
   regressionGateResultSchema,
   regressionReportSchema,
 } from "../contracts/regression";
+import { ApiError } from "@/lib/api/errors";
+import { hashPayload } from "../capture/hashing";
 import { recordCollection } from "@/lib/storage/recordCollection";
 
 // ── 1. Baselines ─────────────────────────────────────────────────────────────
@@ -72,7 +74,19 @@ const policies = recordCollection<RegressionGatePolicy>({
   columns: (p) => ({ policy_id: p.policy_id, version: p.version, name: p.name }),
 });
 
-export const saveRegressionGatePolicy = (policy: RegressionGatePolicy): Promise<void> => policies.save(policy);
+/** A policy version is immutable: decisions name it. */
+export async function saveRegressionGatePolicy(policy: RegressionGatePolicy): Promise<RegressionGatePolicy> {
+  const parsed = regressionGatePolicySchema.parse(policy);
+  return policies.change([`${parsed.policy_id}@v${parsed.version}`], async () => {
+    const existing = await getRegressionGatePolicy(parsed.policy_id, parsed.version);
+    if (existing) {
+      if (hashPayload(existing) === hashPayload(parsed)) return existing;
+      throw new ApiError(409, "policy_version_conflict", `Gate policy '${parsed.policy_id}@${parsed.version}' already exists with other content. Save the change as a new version.`, true);
+    }
+    await policies.save(parsed);
+    return parsed;
+  });
+}
 export const getRegressionGatePolicy = (id: string, version = 1): Promise<RegressionGatePolicy | null> =>
   policies.get({ policy_id: id, version });
 export const listRegressionGatePolicies = (): Promise<RegressionGatePolicy[]> => policies.list();
@@ -100,7 +114,7 @@ const gateResults = recordCollection<RegressionGateResult>({
 
 export const saveRegressionGateResult = (result: RegressionGateResult): Promise<void> => gateResults.save(result);
 export const getRegressionGateResult = (id: string): Promise<RegressionGateResult | null> => gateResults.get({ gate_id: id });
-export const listRegressionGateResults = (): Promise<RegressionGateResult[]> => gateResults.list();
+export const listRegressionGateResults = (baselineId?: string): Promise<RegressionGateResult[]> => gateResults.list({ baseline_id: baselineId });
 export const deleteGateResultsForBaseline = (baselineId: string): Promise<number> => gateResults.removeWhere({ baseline_id: baselineId });
 
 // ── 4. Reports ───────────────────────────────────────────────────────────────

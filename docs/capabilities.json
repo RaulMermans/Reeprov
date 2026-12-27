@@ -449,7 +449,7 @@
   {
    "id": "experiment-verification",
    "area": "Diagnose and experiment",
-   "name": "Experiment verification",
+   "name": "Verification of investigation experiments",
    "class": "PARTIALLY_QUALIFIED",
    "evidence": [
     "tests/s18/experiment.test.ts",
@@ -465,7 +465,7 @@
   {
    "id": "experiment-batches",
    "area": "Diagnose and experiment",
-   "name": "Batch experiment runner",
+   "name": "Evaluation campaigns",
    "class": "EXPERIMENTAL",
    "evidence": [
     "lib/core/experiment/__tests__/experimentPlanningAndGovernor.test.ts",
@@ -474,7 +474,7 @@
    "runs": [
     "ci"
    ],
-   "limits": "Fixture adapters. No paid model was called."
+   "limits": "Called experiments before Sprint 32. Fixture adapters. No paid model was called."
   },
   {
    "id": "evals-deterministic",
@@ -484,12 +484,13 @@
    "evidence": [
     "lib/core/evals/__tests__/gradersAndRunner.test.ts",
     "tests/s26/dataIntegrity.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "tests/s32/datasets.test.ts"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "A completed evaluation is not a passed task. Datasets, unlike suites, can still change within a version."
+   "limits": "A completed evaluation is not a passed task. Datasets from before Sprint 32 must be released once before they can gate."
   },
   {
    "id": "evals-model-graded",
@@ -510,12 +511,28 @@
    "evidence": [
     "lib/core/regression/__tests__/regressionEngine.test.ts",
     "tests/s26/gatePreconditions.test.ts",
-    "scripts/qualify-golden-lifecycle.mjs"
+    "scripts/qualify-golden-lifecycle.mjs",
+    "tests/s32/releaseGate.test.ts",
+    "scripts/qualify-release-gate.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "The HTTP route answers 200 for every verdict. CI must read exit_code or use the CLI."
+   "limits": "A pass holds for the given cases and checks. The HTTP route answers 200 for every verdict: read exit_code, or use the client."
+  },
+  {
+   "id": "ci-release-gate",
+   "area": "Verify and prevent regression",
+   "name": "Release gate in CI",
+   "class": "QUALIFIED",
+   "evidence": [
+    "scripts/qualify-release-gate.mjs",
+    "tests/s32/gateCredential.test.ts"
+   ],
+   "runs": [
+    "ci"
+   ],
+   "limits": "GitHub Actions and plain shell. The sample project lives in this repository; no outside project uses it yet."
   },
   {
    "id": "moody-blues-evidence",
@@ -580,11 +597,13 @@
   {
    "id": "scoped-credentials",
    "area": "Operate and secure",
-   "name": "Read-only and runner credentials",
+   "name": "Read-only, runner and gate credentials",
    "class": "QUALIFIED",
    "evidence": [
     "tests/s29/scopedAccess.test.ts",
-    "scripts/qualify-replay.mjs"
+    "scripts/qualify-replay.mjs",
+    "tests/s32/gateCredential.test.ts",
+    "scripts/qualify-release-gate.mjs"
    ],
    "runs": [
     "ci"

@@ -37,7 +37,7 @@ export class RegressionCaseCuration {
    */
   static async curateFailureAsRegressionCase(
     options: CurateFailureOptions
-  ): Promise<EvalCase> {
+  ): Promise<EvalCase & { dataset_id: string; dataset_version: number }> {
     const run = await getCanonicalRun(options.runId);
     if (!run) {
       throw new Error(`Run "${options.runId}" not found; cannot curate into regression case.`);
@@ -45,32 +45,21 @@ export class RegressionCaseCuration {
 
     const configHash = run.configuration_snapshot?.config_hash || "unknown_config";
 
-    const evalCase = await saveRunAsEvalCase(options.runId, {
+    // Provenance is part of the case, so it is stored with it.
+    return saveRunAsEvalCase(options.runId, {
       datasetId: options.datasetId,
-      datasetVersion: options.datasetVersion ?? 1,
+      datasetVersion: options.datasetVersion,
       caseName: options.caseName,
       expected: options.expectedBehavior,
-      tags: [
-        "regression_case",
-        "curated_production_failure",
-        options.failureCategory,
-        ...(options.tags ?? []),
-      ],
+      tags: ["regression_case", "curated_production_failure", options.failureCategory, ...(options.tags ?? [])],
+      metadata: {
+        source_run_id: options.runId,
+        source_incident: options.sourceIncident,
+        curated_by: options.curatedBy,
+        curated_at: new Date().toISOString(),
+        failure_category: options.failureCategory,
+        original_configuration_hash: configHash,
+      },
     });
-
-    // Enrich case metadata with provenance
-    evalCase.metadata = {
-      ...evalCase.metadata,
-      source_run_id: options.runId,
-      source_incident: options.sourceIncident,
-      curated_by: options.curatedBy,
-      curated_at: new Date().toISOString(),
-      failure_category: options.failureCategory,
-      original_configuration_hash: configHash,
-    };
-
-    (evalCase as any).dataset_id = options.datasetId;
-
-    return evalCase;
   }
 }

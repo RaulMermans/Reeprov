@@ -1,5 +1,5 @@
 /**
- * Experiment Lab Engine Public Facade.
+ * Evaluation Campaign Engine Public Facade (stored as experiments, ADR 0012).
  */
 
 export * from "./planner";

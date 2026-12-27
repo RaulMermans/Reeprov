@@ -8,6 +8,7 @@ import type {
   RegressionFinding,
   RegressionCaseResult,
 } from "@/lib/core/contracts/regression";
+import { GATE_EXIT_CODE } from "@/lib/core/contracts/gateExitCode";
 import type {
   CapabilitySnapshot,
   CapabilityDriftReport,
@@ -86,6 +87,7 @@ export function RegressionStudioView() {
         setReports(loadedReports);
         if (loadedReports.length > 0) {
           setCurrentReport(loadedReports[0]);
+          setCurrentGate(loadedReports[0].gate_result); // Also a decision that a pipeline asked for.
         }
 
         const loadedSnapshots: CapabilitySnapshot[] = capRes.snapshots ?? [];
@@ -128,13 +130,14 @@ export function RegressionStudioView() {
 
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.error || "Regression check failed");
+        throw new Error(err.message || err.error || "Regression check failed");
       }
 
       const data = await res.json();
       setCurrentGate(data.gateResult);
       setCurrentReport(data.report);
-      setReports((prev) => [data.report, ...prev]);
+      // The same input finds its first decision again.
+      setReports((prev) => [data.report, ...prev.filter((r) => r.report_id !== data.report.report_id)]);
     } catch (err) {
       setEvalError((err as Error).message);
     } finally {
@@ -163,9 +166,13 @@ export function RegressionStudioView() {
         setNewBaselineRunId("");
         setNewBaselineSuiteId("");
         setNewBaselineReason("");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || err.error || "The baseline was not approved.");
       }
     } catch (err) {
-      console.error("Failed to approve baseline:", err);
+      setShowBaselineModal(false);
+      setEvalError((err as Error).message);
     }
   }
 
@@ -339,16 +346,19 @@ export function RegressionStudioView() {
                     Candidate: <code className="font-mono text-slate-800">{currentGate.candidate_run_id}</code> |
                     Baseline: <code className="font-mono text-slate-800">{currentGate.baseline_id}</code>
                   </p>
+                  {currentGate.bindings && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      Suite: <code className="font-mono text-slate-800">{currentGate.bindings.suite.suite_id}@{currentGate.bindings.suite.version}</code> |
+                      Dataset: <code className="font-mono text-slate-800">{currentGate.bindings.dataset ? `${currentGate.bindings.dataset.dataset_id}@${currentGate.bindings.dataset.version}` : "none"}</code>
+                      {currentGate.reason_codes.length > 0 && <> | Reasons: <code className="font-mono text-slate-800">{currentGate.reason_codes.join(", ")}</code></>}
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-lg bg-slate-900 px-4 py-2 text-right">
                   <div className="text-[10px] font-mono text-slate-400">CI EXIT CODE</div>
                   <div className="text-lg font-mono font-bold text-teal-400">
-                    {currentGate.status === "PASS"
-                      ? "0 (PROCEED)"
-                      : currentGate.status === "FAIL"
-                      ? "1 (BLOCK_RELEASE)"
-                      : "2 (INCONCLUSIVE)"}
+                    {["0 (PROCEED)", "1 (BLOCK_RELEASE)", "2 (NO VERDICT)"][GATE_EXIT_CODE[currentGate.status]]}
                   </div>
                 </div>
               </div>

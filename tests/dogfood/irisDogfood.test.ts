@@ -64,6 +64,7 @@ describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
   afterEach(() => {
     process.env = originalEnv;
     vi.restoreAllMocks();
+    vi.unstubAllGlobals(); // restoreAllMocks leaves a stubbed fetch in place.
   });
 
   // 1. One Authorization Policy Engine
@@ -334,7 +335,6 @@ describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
     // Save failure run as a regression case
     const regressionCase = await saveRunAsEvalCase("iris-run-failure-001", {
       datasetId: "iris_morning_brief_regressions",
-      datasetVersion: 1,
       caseName: "morning_brief_hallucinated_attendee_regression",
       expected: {
         status: "completed",

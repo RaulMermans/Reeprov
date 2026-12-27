@@ -14,6 +14,6 @@ Canonical nav: `lib/studio/navigation.ts`.
 | Connect Agent | `/dashboard/connect` | project wizard (private) |
 | Settings | `/dashboard/settings` | private only |
 
-Developer tools remain at `/dashboard/integrations`, `/dashboard/workflows`, `/dashboard/scanner`, `/dashboard/reports`, `/dashboard/experiments`.
+Developer tools remain at `/dashboard/integrations`, `/dashboard/workflows`, `/dashboard/scanner`, `/dashboard/reports`, `/dashboard/campaigns` (`/dashboard/experiments` redirects).
 
 Public Cloud Run allowlist: `scripts/cloud-demo-gateway.mjs`. New pages are listed there; settings, scanner, and mutations are not.

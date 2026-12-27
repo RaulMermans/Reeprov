@@ -8,3 +8,6 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
   }
   return body as Record<string, unknown>;
 }
+
+/** The same for handlers that check every field themselves. */
+export const readJson = readJsonObject as (request: Request) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any

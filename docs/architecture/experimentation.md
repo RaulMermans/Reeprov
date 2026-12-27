@@ -1,4 +1,6 @@
-# Integrated experimentation (Sprint 18)
+# Investigation experiments (Sprint 18)
+
+"Experiment" means this: a change tested inside an investigation. Comparing variants over many cases is an [evaluation campaign](experiment-runtime.md) ([ADR 0012](../adr/0012-evaluation-campaigns-and-datasets.md)).
 
 Persistent investigations own the engineering context. Experiments coordinate **existing** replay, host-runner, comparison, evaluation, and regression engines. They are not a second execution or evaluation platform.
 

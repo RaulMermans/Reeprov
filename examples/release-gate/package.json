@@ -1,0 +1,14 @@
+{
+  "name": "refund-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small refund agent whose CI may only release what passes its Reeprov gate.",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "cases": "node run-cases.mjs"
+  },
+  "dependencies": {
+    "@reeprov/client": "0.1.0-beta.1"
+  }
+}

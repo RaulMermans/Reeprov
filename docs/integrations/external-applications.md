@@ -23,6 +23,9 @@ const { evidence, evaluations, replays, gates } = await res.json();
 | --- | --- | --- |
 | `GET /api/runs` | The runs of the key's project, without free text | `runs:read` |
 | `GET /api/runs/{id}/reliability` | State of the evidence, evaluations, replays, forks, gates, and who produced what | `runs:read` |
+| `GET /api/baselines?project_id=…` | The approved baselines, with suite and dataset version | `runs:read` |
+| `GET /api/regressions/gate?baseline_id=…` | The decisions against a baseline, newest first | `runs:read` |
+| `GET /api/regressions/gate?id=…` | One decision, whether it still holds, and whether it authorizes a release | `runs:read` |
 | `GET /api/runs/{id}/replay-eligibility` | Whether and from where it can be replayed | `runs:read` |
 | `GET /api/runs/{id}/canonical`, `/checkpoints`, `/replays`, `GET /api/runs/{id}` | Recorded content | `content:read`, issued with `--content` |
 
@@ -39,6 +42,11 @@ const { evidence, evaluations, replays, gates } = await res.json();
 - `evidence.state` `DAMAGED` means that nothing about this run may be relied on.
 - Say "signed by", not "verified by". `outcome_check` says whether an outcome was checked. See the [trust model](../security/evidence-trust-model.md).
 - `EXTERNAL_ASSERTION` is somebody else's verdict.
+
+- Show `authorizes_release`, not the stored status alone: a decision can be outdated.
+- `INCONCLUSIVE` and `NOT_COMPARABLE` are neither good nor bad. Say "not decided".
+
+A read-only key gets the codes of a decision, not text that comes from runs.
 
 ## Start a replay
 

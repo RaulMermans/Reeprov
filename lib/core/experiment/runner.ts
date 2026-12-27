@@ -14,6 +14,7 @@
  * - Never promotes candidates automatically.
  */
 
+import { ApiError } from "@/lib/api/errors";
 import { type RunArtifact } from "../contracts/runArtifact";
 import {
   type ExperimentDefinition,
@@ -91,7 +92,9 @@ export class ExperimentRunner {
     // 3b. Load EvalDataset if configured (0.D)
     let dataset: EvalDataset | undefined = options.evalDataset;
     if (definition.dataset_id && !dataset) {
-      dataset = (await getEvalDataset(definition.dataset_id, definition.eval_suite_version ?? 1)) ?? undefined;
+      if (!definition.dataset_version) throw new ApiError(400, "dataset_version_required", "A campaign over a dataset names its exact dataset_version.", true);
+      dataset = (await getEvalDataset(definition.dataset_id, definition.dataset_version)) ?? undefined;
+      if (!dataset) throw new ApiError(404, "dataset_not_found", `Dataset '${definition.dataset_id}@${definition.dataset_version}' not found.`, true);
     }
 
     // 4. Initialize Budget Governor

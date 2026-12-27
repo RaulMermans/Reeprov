@@ -274,7 +274,8 @@ export function EvalStudioView() {
                       <div>
                         <h3 className="font-semibold text-slate-900">{ds.name}</h3>
                         <p className="text-xs text-slate-400 font-mono">
-                          {ds.dataset_id}@v{ds.version} • {ds.cases.length} case(s)
+                          {ds.dataset_id}@v{ds.version} • {ds.cases.length} case(s) •{" "}
+                          {ds.state === "RELEASED" ? "released, cannot change" : ds.state === "DRAFT" ? "draft" : "not released"}
                         </p>
                       </div>
                       <span className="text-xs text-slate-400">Created: {new Date(ds.created_at).toLocaleDateString()}</span>

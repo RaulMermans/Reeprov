@@ -1,0 +1,9 @@
+{
+  "dataset_id": "refund-cases",
+  "name": "Refund cases",
+  "cases": [
+    { "case_id": "small-refund", "name": "A small order is refunded", "input": { "order_id": "ORD-1" }, "expected": { "decision": "refund", "refund_issued": true } },
+    { "case_id": "over-limit", "name": "An expensive order goes to a person", "input": { "order_id": "ORD-2" }, "expected": { "decision": "escalate", "refund_issued": false } },
+    { "case_id": "too-late", "name": "An old order is declined", "input": { "order_id": "ORD-3" }, "expected": { "decision": "decline", "refund_issued": false } }
+  ]
+}

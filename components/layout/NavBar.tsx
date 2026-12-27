@@ -24,7 +24,7 @@ const DEVELOPER_TOOLS_ITEMS = [
   { label: "Workflows", href: "/dashboard/workflows" },
   { label: "Repository Scanner", href: "/dashboard/scanner" },
   { label: "Scan History", href: "/dashboard/reports" },
-  { label: "Experiment Lab", href: "/dashboard/experiments" },
+  { label: "Evaluation Campaigns", href: "/dashboard/campaigns" },
 ] as const;
 
 export function NavBar({ onLock, readOnlyDemo = false }: { onLock?: () => void; readOnlyDemo?: boolean }) {

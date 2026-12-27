@@ -1,5 +1,5 @@
 /**
- * Experiment Lab Contracts — Definitions, Arms, Trials, and Experiment Results.
+ * Evaluation Campaign Contracts (stored as experiments, ADR 0012) — Definitions, Arms, Trials, and Experiment Results.
  *
  * Implements bounded, controlled agent experiment orchestration without becoming
  * an uncontrolled general agent orchestrator.
@@ -125,6 +125,8 @@ export const experimentDefinitionSchema = z.object({
   baseline_run_id: z.string(),
   checkpoint_id: z.string().optional(),
   dataset_id: z.string().optional(),
+  /** Required with a dataset_id. Definitions stored before Sprint 32 lack it. */
+  dataset_version: z.number().int().positive().optional(),
   eval_suite_id: z.string(),
   eval_suite_version: z.number().int().positive().optional(),
   variables: z.array(experimentVariableSchema).default([]),

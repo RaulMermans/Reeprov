@@ -44,7 +44,7 @@ On the starting commit, the script stops at host replay: payloads above 4 KB do 
 
 ## Release qualification matrix
 
-For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 29.
+For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 32.
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 2
 | Data integrity | Files and PostgreSQL, hosted | Hosted pass |
 | Crash at any write | No acknowledged evidence lost | Tested points pass on both stores: [Sprint 29](S29-acceptance.md#crash-campaign) |
 | Signed results and scoped keys | Every refusal tested, both stores | Pass: [Sprint 29](S29-acceptance.md) |
+| Release gate in CI | A regressed agent blocked, a fixed one accepted, no owner key in the pipeline | Hosted pass with the sample in this repository: [Sprint 32](S32-acceptance.md). A separate public sample repository is pending |
 | Two servers, one database | Tested, or documented as unsupported | Two servers pass: [Sprint 29](S29-acceptance.md#two-servers) |
 | Golden lifecycle | Both stores, hosted | Hosted pass |
 | Connection methods | Each offered method from a clean install | Hosted pass: [Sprint 27](S27-acceptance.md) |
@@ -63,4 +64,4 @@ For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 2
 | Registry packages | Installed from npm and PyPI | Hosted pass for the 0.1.0 betas. The current versions are not published |
 | Operating systems | Linux and macOS | Linux; macOS for connectivity and storage |
 | Security review | Independent of the author | Not done |
-| Debt | Nothing marked "Blocks V1" | Three entries: D7, D11, D21 |
+| Debt | Nothing marked "Blocks V1" | One entry: D21, which needs approval to publish |
