@@ -35,11 +35,14 @@ Every pull request must pass the automated CI gate before merge:
 npm run ci
 ```
 
-`npm run ci` runs four strict checks sequentially:
-1. `npm run lint` — ESLint rules with strict boundary checking.
-2. `npm run typecheck` — TypeScript compiler checks (`tsc --noEmit`).
-3. `npm run test` — Vitest unit & integration test suite (must run 100% offline).
-4. `npm run build` — Next.js production build verification.
+`npm run ci` runs these in order:
+1. `audit:rename` and `audit:paths` — no old product names, no private paths.
+2. `lint` — ESLint. The number of warnings may only fall.
+3. `typecheck` — `tsc --noEmit`.
+4. `test` — Vitest. It must run offline. Tests for PostgreSQL run when `REEPROV_TEST_DATABASE_URL` names a disposable database.
+5. `build` — the production build.
+
+Hosted CI adds PostgreSQL, browsers, and the built packages on Linux, macOS and Windows.
 
 > [!IMPORTANT]
 > **No Network-Dependent Tests:** Default CI tests must run offline with zero live external network or LLM API calls. Use deterministic mocks and synthetic fixtures.
@@ -70,11 +73,13 @@ Reeprov Studio (Next.js Dashboard) / Local CLI (`reeprov`)
 
 ## Public API & Stability Rules
 
-When adding or modifying interfaces, classify them according to our stability taxonomy:
-- **PUBLIC:** Guaranteed backwards-compatible within minor versions (HTTP Ingest, `@reeprov/client`, `reeprov-client`, `reeprov` CLI).
-- **EXPERIMENTAL:** Subject to refinement across releases (e.g. advanced semantic evaluators, new memory ablation adapters).
-- **INTERNAL:** Private server and studio components (`lib/core/*`, database helpers). Not exposed externally.
-- **LEGACY:** Retained temporarily for backward compatibility with deprecation warnings (e.g. `pulse` CLI command, `AGENTPULSE_*` env fallbacks).
+What is public, and what a change to it needs: [API stability](docs/architecture/api-stability.md).
+
+- `tests/contracts/freeze.test.ts` fails when a change would break a client. **Change the code, not the frozen file.**
+- An addition (a new optional field, route or method) is recorded with `npm run contracts:freeze`. Commit the changed `docs/contracts/frozen.json`.
+- A breaking change needs a new version of that contract and the agreement of the maintainer first. Open an issue.
+- `lib/`, `components/` and the database tables are internal.
+- **Evidence:** what the documentation claims must have a test or a recorded result. Change a capability's class only in `docs/capabilities.json`, with its evidence, then run `npm run docs:capabilities`.
 
 ---
 

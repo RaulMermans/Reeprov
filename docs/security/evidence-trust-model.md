@@ -17,6 +17,18 @@ They are never combined into one "verified" flag, and one answer never raises an
 
 Whether the stored record is intact is a fifth, separate answer: `evidence.state` is `FINISHED`, `UNFINISHED` or `DAMAGED`.
 
+## Five words that are not the same
+
+| Word | Says | Does not say |
+| --- | --- | --- |
+| **Recorded** | The SDK, or another source with the project's key, sent this. It is stored unchanged | That it happened so |
+| **Replayed** | The agent's code ran again on a developer's machine, with the recorded answers instead of real calls, and did or did not do the same | That it would do the same with a real model |
+| **Signed** | The holder of a registered key sent exactly this result | That the result is true |
+| **Independently evaluated** | The Reeprov server graded the recorded output with a fixed suite. The producer had no part in it | That the recording is true, or that the suite asks the right questions |
+| **Externally asserted** | Another tool or person says so. Reeprov keeps it under their name | Anything that Reeprov checked |
+
+A release needs evaluated evidence. None of the others can replace it: [release gate](../evaluation/release-gate.md).
+
 ## Evidence authority
 
 | Evidence | Source | Integrity checked | Signed | Attribution | Independent verification |

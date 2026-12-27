@@ -6,9 +6,14 @@
   "description": "A small refund agent whose CI may only release what passes its Reeprov gate.",
   "scripts": {
     "setup": "node setup.mjs",
-    "cases": "node run-cases.mjs"
+    "cases": "node run-cases.mjs",
+    "check": "node check.mjs"
   },
   "dependencies": {
     "@reeprov/client": "0.1.0-beta.1"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.11"
   }
 }

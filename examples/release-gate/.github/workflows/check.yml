@@ -1,0 +1,38 @@
+# For this sample as a repository of its own: installs the published packages,
+# starts a server that lives as long as the job, and expects the regression to
+# be refused. The pipeline of a real agent is workflow-example.yml.
+name: The gate refuses the regression
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # The server package. It must be on npm.
+      REEPROV_PACKAGE: reeprov@0.2.0-beta.1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Start a server for this job
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "REEPROV_ACCESS_KEY=$key" >> "$GITHUB_ENV"
+          echo "REEPROV_URL=http://127.0.0.1:3000" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/reeprov" && cd "$RUNNER_TEMP/reeprov"
+          npm install --silent "$REEPROV_PACKAGE"
+          REEPROV_MODE=self_hosted REEPROV_HOST=127.0.0.1 REEPROV_ACCESS_KEY=$key nohup npx reeprov start > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://127.0.0.1:3000/api/health > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/reeprov/server.log"; exit 1
+      - run: npm run check

@@ -222,6 +222,14 @@ describe("the frozen contracts", () => {
     expect(Object.values(EXIT)).not.toContain(NO_DECISION);
   });
 
+  it("are all in the HTTP reference", () => {
+    const text = readFileSync(join(process.cwd(), "docs/api-reference.md"), "utf8");
+    const { endpoints } = JSON.parse(readFileSync(FROZEN, "utf8")) as Frozen;
+    const routes = [...new Set(endpoints.map((e) => e.replace(/ \(.*$/, "")))];
+    expect(routes.length).toBeGreaterThan(20);
+    expect(routes.filter((route) => !text.includes(`\`${route}`))).toEqual([]);
+  });
+
   it("name commands that the command line knows", () => {
     const help = execFileSync(process.execPath, ["bin/reeprov.mjs", "--help"], { encoding: "utf8" });
     for (const command of COMMANDS) for (const word of command.split(" ")) expect(help, command).toContain(word);

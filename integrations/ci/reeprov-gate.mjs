@@ -18,10 +18,11 @@
  * environment, and never printed.
  */
 
+import { realpathSync } from "node:fs";
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 export const EXIT = { PASS: 0, WARN: 0, FAIL: 1, INCONCLUSIVE: 2, NOT_COMPARABLE: 2 };
 export const NO_DECISION = 3;
@@ -167,7 +168,16 @@ export async function main(argv, env = process.env, print = console) {
   return code;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Also when the path that started it has a symbolic link in it. Otherwise nothing would run, and exit code 0 would mean "release". */
+function isStarted() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isStarted()) {
   process.exitCode = await main(process.argv.slice(2)).catch((error) => {
     console.error(`reeprov-gate failed: ${error?.message ?? error}`);
     return NO_DECISION;

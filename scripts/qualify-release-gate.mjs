@@ -255,6 +255,13 @@ async function main() {
     }
   });
 
+  await step("the sample checks itself on that empty server, and leaves nothing behind", async () => {
+    const output = await must("node", ["check.mjs"], { REEPROV_URL: studio.url, REEPROV_ACCESS_KEY: accessKey });
+    assert.match(output, /^regressed: FAIL, exit code 1 .*\nfixed: PASS, exit code 0 .*\nfixed, without .* exit code 2 /);
+    const { projects } = await studio.ok("GET", "/api/projects");
+    assert.deepEqual(projects.filter((p) => JSON.stringify(p).includes("refund-check-")), []);
+  });
+
   await step("an unavailable server gives no decision", async () => {
     await studio.kill();
     return expectGate(3, ["unreachable"], "runs-b.json");
