@@ -16,7 +16,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import console from "node:console";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
@@ -47,7 +47,83 @@ const paths = [];
 /** Everything that has to read the same after the upgrade. */
 const readAll = async (server) => Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await server.ok("GET", path)])));
 
+const FIRST_AGENT = `
+import { ReeprovClient } from "@reeprov/client";
+const client = new ReeprovClient({ workflowId: "first", failOpen: false });
+const { run_id } = await client.startRun({ summary: "from the first beta" });
+await client.modelCallCompleted({ run_id, model: "scripted", provider: "none", prompt: "p", response: { a: 1 }, input_tokens: 1, output_tokens: 1 });
+await client.toolCallCompleted({ run_id, tool_name: "lookup", arguments: { id: 1 }, output: { found: true }, permission_class: "read_only" });
+await client.completeRun({ run_id, summary: "done", output: { ok: true } });
+console.log(run_id);
+`;
+
+/** 0.1.0-beta.1, the only published release. It has no scoped keys, datasets or gate, and its SDK comes from npm. */
+async function fromFirstBeta() {
+  await mkdir(app);
+  await writeFile(join(app, "agent.mjs"), FIRST_AGENT);
+  await exec("npm", ["install", "--silent", "--no-audit", "--no-fund", "@reeprov/client@0.1.0-beta.1"], { cwd: app });
+  let key, recorded;
+  const ids = [];
+  const agent = (server) => node(["agent.mjs"], { REEPROV_ENABLED: "true", REEPROV_URL: server.url, REEPROV_INGEST_KEY: key, REEPROV_PROJECT_ID: project, REEPROV_PROJECT_NAME: project });
+  /** What a run says. How it is wrapped has changed since. */
+  const facts = async (server) => Promise.all(ids.map(async (id) => {
+    const { runRecord, traceEvents, toolCalls } = await server.ok("GET", `/api/runs/${id}`);
+    const { boundaries } = await server.ok("GET", `/api/runs/${id}/canonical`);
+    return {
+      run: [runRecord.run_id, runRecord.project_id, runRecord.status, runRecord.summary, runRecord.started_at],
+      events: traceEvents.map((e) => [e.event_id, e.event_type, e.timestamp]), tools: toolCalls.map((t) => [t.tool_name, t.status]),
+      calls: boundaries.map((b) => [b.boundary_id, b.boundary_type, b.name, b.input, b.output]),
+    };
+  }));
+
+  await step("the first beta records runs through its published SDK", async () => {
+    await before.start();
+    key = (await before.ok("POST", "/api/projects", { id: project, name: project })).rawIngestKey;
+    ids.push(await agent(before), await agent(before));
+    recorded = await facts(before);
+    assert.ok(recorded.every((r) => r.events.length >= 4 && r.run[2] === "completed"), JSON.stringify(recorded));
+    await before.kill();
+  });
+  await backup();
+  await step("this release reads the same runs, calls and events", async () => {
+    await after.start();
+    assert.deepEqual(await facts(after), recorded);
+  });
+  await step("the published SDK and its old key go on recording", async () => {
+    const id = await agent(after);
+    assert.equal((await after.ok("GET", `/api/runs/${id}`)).runRecord.status, "completed");
+  });
+  await step("the project can be exported, deleted and imported", async () => {
+    const archive = await after.ok("GET", `/api/projects/${project}/export`);
+    await after.ok("DELETE", `/api/projects/${project}?confirmation=${project}`);
+    await after.ok("POST", "/api/project-imports", archive);
+    assert.deepEqual(await facts(after), recorded);
+    await after.kill();
+  });
+  await step("the way back: the backup is restored and the first beta reads it", async () => {
+    await restore();
+    await before.start();
+    assert.deepEqual(await facts(before), recorded);
+  });
+}
+
+const backup = () => step("a backup is made as documented", async () => {
+  if (databaseUrl) await exec("pg_dump", ["--no-owner", "--file", join(work, "reeprov.sql"), databaseUrl]);
+  else await cp(store, join(work, "backup"), { recursive: true });
+});
+async function restore() {
+  if (databaseUrl) {
+    await exec("psql", ["-qv", "ON_ERROR_STOP=1", databaseUrl, "-c", "SET client_min_messages = error; DROP SCHEMA public CASCADE; CREATE SCHEMA public"]);
+    await exec("psql", ["-qv", "ON_ERROR_STOP=1", databaseUrl, "-f", join(work, "reeprov.sql")]);
+  } else {
+    await rm(store, { recursive: true });
+    await cp(join(work, "backup"), store, { recursive: true });
+  }
+}
+
 async function main() {
+  const { version } = JSON.parse(await readFile(join(resolve(process.env.UPGRADE_FROM), "package.json"), "utf8"));
+  if (version === "0.1.0-beta.1") return fromFirstBeta();
   await cp(join(root, "examples/release-gate"), app, { recursive: true });
   await exec("npm", ["install", "--silent", "--no-audit", "--no-fund", await packTypescriptSdk(join(work, "sdk"))], { cwd: app });
   let env, baseline, runs, recorded;
@@ -69,10 +145,7 @@ async function main() {
     await before.kill();
   });
 
-  await step("a backup is made as documented", async () => {
-    if (databaseUrl) await exec("pg_dump", ["--no-owner", "--file", join(work, "reeprov.sql"), databaseUrl]);
-    else await cp(store, join(work, "backup"), { recursive: true });
-  });
+  await backup();
 
   await step("this release reads all of it unchanged", async () => {
     await after.start();
@@ -95,13 +168,7 @@ async function main() {
   });
 
   await step("the way back: the backup is restored and the earlier release reads it", async () => {
-    if (databaseUrl) {
-      await exec("psql", ["-qv", "ON_ERROR_STOP=1", databaseUrl, "-c", "SET client_min_messages = error; DROP SCHEMA public CASCADE; CREATE SCHEMA public"]);
-      await exec("psql", ["-qv", "ON_ERROR_STOP=1", databaseUrl, "-f", join(work, "reeprov.sql")]);
-    } else {
-      await rm(store, { recursive: true });
-      await cp(join(work, "backup"), store, { recursive: true });
-    }
+    await restore();
     await before.start();
     assert.deepEqual(await readAll(before), recorded);
   });

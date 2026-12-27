@@ -95,7 +95,7 @@ jobs:
       - name: SDK tests
         run: npm run test:sdk
       - name: Data integrity on files and PostgreSQL
-        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s32 tests/s34 tests/s19/postgres.test.ts
+        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s32 tests/s34 tests/s35 tests/s19/postgres.test.ts
       - name: Build Studio
         run: npm run build
       - name: Golden lifecycle on files
@@ -291,6 +291,8 @@ jobs:
         run: |
           python -m pip install --quiet uv==0.11.32
           npm ci
+      - name: No known vulnerability in what is installed
+        run: npm audit --audit-level=high
       - name: Build this release and the earlier one
         run: |
           npm run build
@@ -343,6 +345,164 @@ jobs:
             distribution-*.json
             reference-*.json
             upgrade-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The files of `distribution`, unchanged, through the whole lifecycle on every platform that the
+  # support table names. The checkout provides the script only: nothing is installed or built from it.
+  platforms:
+    name: platforms (${{ matrix.os }}, Node ${{ matrix.node }}, Python ${{ matrix.python }})
+    needs: distribution
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, node: 20, python: "3.10" }
+          - { os: ubuntu-24.04, node: 22, python: "3.13" }
+          - { os: ubuntu-24.04, node: 24, python: "3.14" }
+          - { os: ubuntu-24.04, node: 26, python: "3.11" }
+          - { os: ubuntu-24.04-arm, node: 22, python: "3.12" }
+          - { os: macos-15, node: 22, python: "3.13" }
+          - { os: macos-15, node: 24, python: "3.14" }
+          - { os: macos-15-intel, node: 22, python: "3.12" }
+          - { os: windows-2025, node: 22, python: "3.12" }
+          - { os: windows-2025, node: 24, python: "3.13" }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/release
+      - name: Whole lifecycle with the packages
+        run: npm run test:lifecycle
+        env:
+          LIFECYCLE_EVIDENCE: lifecycle.json
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifecycle-${{ matrix.os }}-node${{ matrix.node }}
+          path: lifecycle.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # The same files with every PostgreSQL version that its project still maintains, in both directions.
+  postgres-versions:
+    name: PostgreSQL ${{ matrix.postgres }}
+    needs: distribution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [14, 15, 16, 17, 18]
+    services:
+      postgres:
+        image: postgres:${{ matrix.postgres }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      PG: postgres://postgres@127.0.0.1:5432
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/release
+      - name: Record in PostgreSQL, restore in files, and the other way round
+        run: |
+          for name in recorded restored; do psql "$PG" -c "CREATE DATABASE $name"; done
+          LIFECYCLE_EVIDENCE=lifecycle-from-postgres.json LIFECYCLE_DATABASE_URL="$PG/recorded" npm run test:lifecycle
+          LIFECYCLE_EVIDENCE=lifecycle-to-postgres.json LIFECYCLE_RESTORE_DATABASE_URL="$PG/restored" npm run test:lifecycle
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifecycle-postgres-${{ matrix.postgres }}
+          path: lifecycle-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # This release on what 0.1.0-beta.1, the only published one, left behind: its store and its container volume.
+  upgrade-from-published:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: upgrade
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Checkout 0.1.0-beta.1
+        uses: actions/checkout@v4
+        with:
+          ref: e8b54e03c8edcf5a6fc17fe49aa17031157a038f
+          path: .earlier-release
+      - name: Move it out of this checkout
+        run: mv .earlier-release "$RUNNER_TEMP/earlier"
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build both images
+        run: |
+          docker build -q -t reeprov:earlier "$RUNNER_TEMP/earlier"
+          docker build -q -t reeprov:this .
+      - name: The container on the volume of the earlier one
+        run: npm run test:container
+        env:
+          CONTAINER_FROM: reeprov:earlier
+          CONTAINER_IMAGE: reeprov:this
+          CONTAINER_EVIDENCE: container.json
+      - name: Install and build both releases
+        run: |
+          (npm ci && npm run build) & first=$!
+          (cd "$RUNNER_TEMP/earlier" && npm ci && npm run build) & second=$!
+          wait $first && wait $second
+      - name: Upgrade and back, on files and PostgreSQL
+        run: |
+          UPGRADE_EVIDENCE=upgrade-published-files.json npm run test:upgrade
+          UPGRADE_EVIDENCE=upgrade-published-postgres.json UPGRADE_DATABASE_URL=postgres://postgres@127.0.0.1:5432/upgrade npm run test:upgrade
+        env:
+          UPGRADE_FROM: ${{ runner.temp }}/earlier
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-from-published
+          path: |
+            container.json
+            upgrade-published-*.json
           if-no-files-found: ignore
           retention-days: 30
 

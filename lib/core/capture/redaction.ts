@@ -86,7 +86,8 @@ const UNSTORABLE_MARK = "[REPLACED_UNSTORABLE_CHARACTER]";
 export function sanitizeString(
   text: string,
   additionalPatterns: RegExp[] = [],
-  redactEnv = true
+  /** The values themselves save reading the environment again for each string. */
+  redactEnv: boolean | string[] = true
 ): { sanitized: string; redacted: boolean; matches: string[] } {
   if (!text || typeof text !== "string") {
     return { sanitized: text, redacted: false, matches: [] };
@@ -124,7 +125,7 @@ export function sanitizeString(
   }
 
   if (redactEnv) {
-    for (const secretVal of getSensitiveEnvValues()) {
+    for (const secretVal of Array.isArray(redactEnv) ? redactEnv : getSensitiveEnvValues()) {
       if (result.includes(secretVal)) {
         didRedact = true;
         matches.push("[REDACTED_ENV_SECRET]");
@@ -136,13 +137,17 @@ export function sanitizeString(
   return { sanitized: result, redacted: didRedact, matches };
 }
 
+const plainName = (name: string) => name.toLowerCase().replace(/[-_]/g, "");
+const normalizedNames = new WeakMap<string[], string[]>();
+
 /**
  * Checks whether an object key name represents a sensitive field.
  */
 export function isSensitiveKey(key: string, sensitiveList: string[]): boolean {
-  const normalized = key.toLowerCase().replace(/[-_]/g, "");
-  return sensitiveList.some((sensitive) => {
-    const normSensitive = sensitive.toLowerCase().replace(/[-_]/g, "");
+  let names = normalizedNames.get(sensitiveList);
+  if (names?.length !== sensitiveList.length) normalizedNames.set(sensitiveList, (names = sensitiveList.map(plainName)));
+  const normalized = plainName(key);
+  return names.some((normSensitive) => {
     // Broad substring matching redacts structural fields such as
     // token_measurement and breaks canonical schemas during validation.
     return normalized === normSensitive || normalized.endsWith(normSensitive);
@@ -163,6 +168,7 @@ function sanitizeValue(
   value: unknown,
   policy: CapturePolicy,
   fieldsRedacted: Set<string>,
+  envValues: string[],
   seen = new WeakSet<object>()
 ): unknown {
   if (value === null || value === undefined) {
@@ -173,7 +179,7 @@ function sanitizeValue(
     const { sanitized, redacted, matches } = sanitizeString(
       value,
       policy.redaction.additionalSecretPatterns ?? [],
-      policy.redaction.redactEnvironmentVariables ?? true
+      envValues
     );
     if (redacted) {
       matches.forEach((m) => fieldsRedacted.add(m));
@@ -205,7 +211,7 @@ function sanitizeValue(
 
     try {
       if (Array.isArray(value)) {
-        return value.map((item) => sanitizeValue(item, policy, fieldsRedacted, seen));
+        return value.map((item) => sanitizeValue(item, policy, fieldsRedacted, envValues, seen));
       }
 
       const result: Record<string, unknown> = {};
@@ -231,7 +237,7 @@ function sanitizeValue(
         }
 
         // 2. Otherwise recurse
-        result[k] = sanitizeValue(v, policy, fieldsRedacted, seen);
+        result[k] = sanitizeValue(v, policy, fieldsRedacted, envValues, seen);
       }
 
       return result;
@@ -327,7 +333,7 @@ export function sanitizePayload<T = unknown>(
 
   // Mode: SAFE_CONTENT or FULL_CONTENT
   // Note: FULL_CONTENT still runs mandatory secret scrubbing!
-  const sanitized = sanitizeValue(payload, policy, fieldsRedacted) as T;
+  const sanitized = sanitizeValue(payload, policy, fieldsRedacted, policy.redaction.redactEnvironmentVariables ?? true ? getSensitiveEnvValues() : []) as T;
   const persistedHash = hashPayload(sanitized, policy.hashAlgorithm);
   const didRedact = fieldsRedacted.size > 0 || originalHash !== persistedHash;
 
@@ -355,8 +361,16 @@ export function sanitizeCanonicalValue<T>(value: T, policy: CapturePolicy): T {
 
 /** Scrub structural fields of an assembled record without changing its schema. */
 export function sanitizeCanonicalRecord<T>(value: T, policy: CapturePolicy): T {
-  return sanitizePayload(value, {
-    policy: { ...policy, redaction: { ...policy.redaction, enabled: true } },
-    modeOverride: "SAFE_CONTENT",
-  }).value;
+  return scrub(value, policy).value;
 }
+
+/** Whether scrubbing an assembled record would leave it as it is. */
+export function isSanitizedRecord(value: unknown, policy: CapturePolicy): boolean {
+  const { original_hash, persisted_hash } = scrub(value, policy);
+  return original_hash === persisted_hash;
+}
+
+const scrub = <T>(value: T, policy: CapturePolicy) => sanitizePayload(value, {
+  policy: { ...policy, redaction: { ...policy.redaction, enabled: true } },
+  modeOverride: "SAFE_CONTENT",
+});

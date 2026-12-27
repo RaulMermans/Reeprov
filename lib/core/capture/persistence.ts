@@ -16,11 +16,10 @@ import { getDb, hasDatabaseUrl } from "../../db/client";
 import { ensureSchema } from "../../db/migrate";
 import { getRunStore } from "../../db/getStores";
 import { globalCaptureMetrics } from "./metrics";
-import { sanitizeCanonicalRecord } from "./redaction";
+import { isSanitizedRecord } from "./redaction";
 import { DEFAULT_CAPTURE_POLICY } from "./policy";
 import { getContentStore, storeNamedContent } from "./contentStore";
 import { splitPayloads } from "./payloads";
-import { canonicalJsonStringify } from "./hashing";
 import { traceEventTypeSchema, type TraceEvent } from "../../proof-layer/schemas";
 import type { SavedRun } from "../../runs/runTypes";
 import type { z } from "zod";
@@ -171,8 +170,7 @@ async function persistCanonicalRun(received: RunArtifact): Promise<{ success: bo
   try {
     // Validate before either storage backend writes a byte. Existing unsafe
     // artifacts remain untouched and must be remediated explicitly.
-    if (canonicalJsonStringify(sanitizeCanonicalRecord(received, DEFAULT_CAPTURE_POLICY)) !==
-        canonicalJsonStringify(received)) {
+    if (!isSanitizedRecord(received, DEFAULT_CAPTURE_POLICY)) {
       throw new ApiError(422, "privacy_validation_failed", "PRIVACY_VALIDATION_FAILED: canonical run contains unsanitized sensitive content; remediate the artifact before persistence.", false);
     }
     const { artifact, blobs } = splitPayloads(received);

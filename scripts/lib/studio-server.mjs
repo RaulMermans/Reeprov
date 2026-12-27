@@ -1,6 +1,7 @@
 /** What the qualification scripts share: a production server of their own and its API. */
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -63,7 +64,9 @@ export class StudioServer {
     const port = await freePort();
     this.url = `http://127.0.0.1:${port}`;
     const installed = this.installed ?? (this.checkout ? undefined : process.env.REEPROV_INSTALLED);
-    this.process = spawn(process.execPath, installed ? [join(installed, "node_modules/reeprov/bin/reeprov.mjs"), "start"] : ["bin/start-reeprov.mjs"], {
+    // 0.1.0-beta.1 starts its script with tsx.
+    const shipped = existsSync(join(this.checkout ?? root, "bin/start-reeprov.mjs")) ? ["bin/start-reeprov.mjs"] : ["node_modules/tsx/dist/cli.mjs", "scripts/start-reeprov.ts"];
+    this.process = spawn(process.execPath, installed ? [join(installed, "node_modules/reeprov/bin/reeprov.mjs"), "start"] : shipped, {
       // An installed server has to work from any directory.
       cwd: installed ? tmpdir() : this.checkout ?? root,
       env: cleanEnv({
