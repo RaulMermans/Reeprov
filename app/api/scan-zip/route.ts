@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
+import { readBytes } from "@/lib/api/readBody";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { getReportStore } from "@/lib/db/getStores";
 import { runScanPipeline } from "@/lib/reports/runScanPipeline";
@@ -15,9 +16,13 @@ export async function POST(request: Request) {
       throw invalidRequest('Upload a ZIP file as multipart/form-data in the field named "zip".');
     }
 
+    // Room for the multipart envelope around the largest archive.
+    const upload = await readBytes(request, DIRECT_ZIP_UPLOAD_MAX_BYTES + 64 * 1024, invalidRequest(
+      `Uploaded ZIP is too large for direct upload. Maximum size is ${DIRECT_ZIP_UPLOAD_MAX_MB} MB. Use GitHub repository scanning for larger repositories.`,
+    ));
     let formData: FormData;
     try {
-      formData = await request.formData();
+      formData = await new Response(upload, { headers: { "content-type": contentType } }).formData();
     } catch {
       throw invalidRequest('Upload a ZIP file as multipart/form-data in the field named "zip".');
     }

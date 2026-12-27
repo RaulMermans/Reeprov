@@ -14,6 +14,10 @@ import type { RedactionStatus } from "../contracts/replay";
 
 // ── Secret Patterns ─────────────────────────────────────────────────────────
 
+/**
+ * Recorded text can come from an agent's own users, so every pattern has to take
+ * linear time on any text: repeats that can start anywhere are bounded.
+ */
 export const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   // Anthropic API keys (must precede generic sk- pattern)
   { pattern: /\bsk-ant-[a-zA-Z0-9_-]{20,}\b/g, replacement: "[REDACTED_ANTHROPIC_KEY]" },
@@ -30,12 +34,12 @@ export const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = 
   { pattern: /\bBearer\s+[a-zA-Z0-9_.~+/-]{16,}=*/gi, replacement: "Bearer [REDACTED_BEARER_TOKEN]" },
   // Private Key blocks (PEM)
   {
-    pattern: /-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+)?PRIVATE KEY-----/g,
+    pattern: /-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END (?:[A-Z ]+)?PRIVATE KEY-----/g,
     replacement: "[REDACTED_PRIVATE_KEY]",
   },
-  // DB & service URLs with passwords: proto://user:password@host
+  // DB & service URLs with passwords: proto://user:password@host, also without a user as in redis://:password@host
   {
-    pattern: /((?:https?|postgres|postgresql|mysql|mongodb|redis):\/\/[^:\s]+:)([^@\s]+)(@)/gi,
+    pattern: /((?:https?|postgres|postgresql|mysql|mongodb|rediss?):\/\/[^:\s]{0,256}:)([^@\s]{1,512})(@)/gi,
     replacement: "$1[REDACTED_CREDENTIALS]$3",
   },
   // URL secret query parameters: ?key=..., &token=...
@@ -71,6 +75,11 @@ function getSensitiveEnvValues(): string[] {
   return values;
 }
 
+/** A zero character and half of a surrogate pair. PostgreSQL can store neither, so neither store does. */
+// eslint-disable-next-line no-control-regex
+const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const UNSTORABLE_MARK = "[REPLACED_UNSTORABLE_CHARACTER]";
+
 /**
  * Sanitizes a raw string using regex secret patterns and optional env values.
  */
@@ -95,6 +104,14 @@ export function sanitizeString(
       matches.push(replacement);
       result = result.replace(pattern, replacement);
     }
+  }
+
+  const storable = result.replace(UNSTORABLE, "\uFFFD");
+  if (storable !== result) {
+    // Reported like a redaction: what is stored is not exactly what was sent.
+    didRedact = true;
+    matches.push(UNSTORABLE_MARK);
+    result = storable;
   }
 
   for (const customPattern of additionalPatterns) {
@@ -194,7 +211,9 @@ function sanitizeValue(
       const result: Record<string, unknown> = {};
       const obj = value as Record<string, unknown>;
 
-      for (const [k, v] of Object.entries(obj)) {
+      for (const [name, v] of Object.entries(obj)) {
+        const k = name.replace(UNSTORABLE, "\uFFFD");
+        if (k !== name) fieldsRedacted.add(UNSTORABLE_MARK);
         // If already redacted marker, preserve it
         if (typeof v === "string" && v.startsWith("[REDACTED_")) {
           result[k] = v;

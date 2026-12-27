@@ -118,6 +118,27 @@ export function isLoopbackRequest(request: Request): boolean {
 }
 
 /**
+ * True when a browser sends a change on behalf of a page that is not Studio.
+ * The session cookie and local access both work without the page knowing a key,
+ * and SameSite does not separate two ports or subdomains of one site.
+ * Programs send neither header and are not affected.
+ */
+export function isCrossOriginWrite(request: Request): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  const { headers } = request;
+  const site = headers.get("sec-fetch-site");
+  if (site) return site !== "same-origin" && site !== "none";
+  const origin = headers.get("origin");
+  if (!origin) return false;
+  const own = [headers.get("host"), headers.get("x-forwarded-host")].filter(Boolean);
+  try {
+    return !own.includes(new URL(origin).host);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Enforces loopback binding for PERSONAL_LOCAL mode.
  * Throws or returns an error string if personal_local is bound to a public interface.
  */

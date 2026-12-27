@@ -21,7 +21,7 @@
  */
 
 import { timingSafeEqual } from "node:crypto";
-import { getOperatingMode, isLoopbackRequest, type OperatingMode } from "./operatingMode";
+import { getOperatingMode, isCrossOriginWrite, isLoopbackRequest, type OperatingMode } from "./operatingMode";
 import { extractSessionToken, verifySession } from "./session";
 import { findCredential, isProjectCredential, type CredentialScope } from "./projectCredentials";
 import { hashIngestKey } from "@/lib/integrations/ingestKey";
@@ -197,6 +197,11 @@ export async function authorizeRequest(
   // A project credential is judged by itself in every mode. It never falls
   // through to a mode that would accept the request without a key.
   if (providedKey && isProjectCredential(providedKey)) return authorizeCredential(request, providedKey, mode, options);
+
+  // What follows can be granted without a key: by a cookie, or by being local.
+  if (!providedKey && isCrossOriginWrite(request)) {
+    throw new AccessControlError(403, "cross_origin_request", "Changes from a page of another origin are refused.");
+  }
 
   // Check Mode Policies:
   if (mode === "personal_local") {

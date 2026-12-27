@@ -66,9 +66,17 @@ export function normalizeApiError(error: unknown): ApiError {
     return githubError("GitHub API request failed. Try again later or check repository access.");
   }
 
+  if (isUnstorableText(error)) return unstorableText();
+
   console.error(error);
   return new ApiError(500, "unknown_error", "An unexpected error occurred.", false);
 }
+
+/** What PostgreSQL answers for a zero character or half a surrogate pair, in text and in JSON. */
+export const isUnstorableText = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && ["22021", "22P05"].includes(String((error as { code?: unknown }).code));
+
+export const unstorableText = () => invalidRequest("The request has a character that cannot be stored, such as U+0000.");
 
 function isGitHubError(error: unknown): error is {
   status: number;

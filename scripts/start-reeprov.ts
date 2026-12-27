@@ -120,6 +120,10 @@ export function validateLauncherConfig(
         logs,
       };
     }
+    // One key guards everything and nothing slows guesses down, so its length is the protection.
+    if (accessKey.length < 24) {
+      logs.push(`[Reeprov] WARNING: REEPROV_ACCESS_KEY has ${accessKey.length} characters and could be guessed. Use a random one, such as from \`openssl rand -hex 32\`.`);
+    }
   }
 
   // 3. Mode-specific notices

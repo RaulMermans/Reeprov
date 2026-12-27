@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const { accessKey } = await readOptionalJsonObject(request);
+    const { accessKey } = await readOptionalJsonObject(request, 4096); // read before anyone is known
     const provided = (typeof accessKey === "string" && accessKey) || request.headers.get("x-reeprov-key") || request.headers.get("x-agentpulse-key");
 
     const expected = process.env.REEPROV_ACCESS_KEY ?? process.env.AGENTPULSE_ACCESS_KEY;
