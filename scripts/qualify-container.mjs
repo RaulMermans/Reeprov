@@ -59,9 +59,10 @@ async function ok(...args) {
   assert.ok(status < 300, `${args[1]} ${args[2]}: ${status} ${JSON.stringify(body).slice(0, 500)}`);
   return body;
 }
+// camelCase: 0.1.0-beta.1 knows no other form.
 async function record(server, ingestKey, run_id) {
   await ok(server, "POST", "/api/runs/start", { run_id, project_id: project, project_name: project, workflow_id: "w", summary: "s" }, ingestKey);
-  await ok(server, "POST", "/api/traces/boundaries", { boundaries: [{ run_id, boundary_id: "one", boundary_type: "tool_call", name: "lookup", input: { id: 1 }, output: { text: "x".repeat(20_000) } }] }, ingestKey);
+  await ok(server, "POST", "/api/traces/boundaries", { boundaries: [{ runId: run_id, boundaryId: "one", boundaryType: "tool_call", name: "lookup", input: { id: 1 }, output: { text: "x".repeat(20_000) } }] }, ingestKey);
   await ok(server, "POST", "/api/runs/complete", { run_id, summary: "done", output: { ok: true } }, ingestKey);
 }
 const facts = async (server, id) => {
