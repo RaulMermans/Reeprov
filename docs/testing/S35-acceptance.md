@@ -55,7 +55,7 @@ Each one: old records read unchanged, the old key and SDK go on recording, and t
 
 ## Security
 
-[Dossier](../security/security-dossier.md). Internal: 10 findings, 3 of them high, all fixed except one low that became a warning. `npm audit`: no known vulnerability. **Independent review: none.**
+[Dossier](../security/security-dossier.md). Internal: 10 findings, 3 of them high, all fixed except one low that became a warning. `npm audit`: no known vulnerability in either lockfile of the repository. **Independent review: none.**
 
 ## Operations
 

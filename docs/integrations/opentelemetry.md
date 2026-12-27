@@ -4,7 +4,7 @@ Reeprov implements an **OTLP/HTTP traces receiver**.
 
 Supported protocol: **OTLP/HTTP** traces, proto **1.5.0**, encodings **JSON** and **protobuf**, compression **gzip** and **deflate**. Authentication: `x-reeprov-key` or `Authorization: Bearer`. Maximum compressed payload: 4 MB (uncompressed 8 MB, 1000 spans/request). Multi-trace batches persist each trace as its own canonical execution.
 
-Hosted CI sends traces with both official exporters: `examples/connect/otel-node` (`@opentelemetry/exporter-trace-otlp-http` 0.57.2, JSON, plain and gzip) and `examples/connect/otel-python` (`opentelemetry-exporter-otlp-proto-http` 1.46.2, protobuf, plain, gzip and deflate).
+Hosted CI sends traces with both official exporters: `examples/connect/otel-node` (`@opentelemetry/exporter-trace-otlp-http` 0.223.3 with SDK 2.12.0, JSON, plain and gzip) and `examples/connect/otel-python` (`opentelemetry-exporter-otlp-proto-http` 1.46.2, protobuf, plain, gzip and deflate).
 
 Spans above the limit are counted in `partialSuccess.rejectedSpans`. A span sent twice is stored once. A key used with the project id of another project is refused with 403. `gen_ai.agent.id` becomes the agent of the step.
 

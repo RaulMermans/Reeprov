@@ -292,7 +292,9 @@ jobs:
           python -m pip install --quiet uv==0.11.32
           npm ci
       - name: No known vulnerability in what is installed
-        run: npm audit --audit-level=high
+        run: |
+          npm audit --audit-level=high
+          npm audit --prefix examples/connect/otel-node --audit-level=high
       - name: Build this release and the earlier one
         run: |
           npm run build

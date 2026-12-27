@@ -61,7 +61,7 @@ An internal campaign against the running routes, the browser, both stores and th
 | 7 | `redis://:password@host` was stored unredacted | Medium | Fixed |
 | 8 | An owner's key that can be guessed was accepted without a word | Low | The launcher warns |
 | 9 | The gate script for CI did nothing and ended with exit code 0, which means "release", if the path that started it had a symbolic link in it, as temporary directories on macOS have. No attacker is needed | High | Fixed. Found by running the lifecycle on macOS. **Replace copies of `reeprov-gate.mjs` made before Sprint 35** |
-| 10 | Known vulnerabilities in development and build dependencies, one critical (`vite`) | Low here: not part of the running server | Updated. `npm audit` finds none |
+| 10 | Known vulnerabilities in development and build dependencies, one critical (`vite`) | Low here: not part of the running server | Updated. `npm audit` finds none, also in the OpenTelemetry example, which had two high ones and was not checked before |
 
 **Tried without success:** writing to another project with any ingest route, ids that look like paths, making the server request an address, unpacking outside the target, using a challenge twice or on another run, moving a signature to another project, slow patterns against the repository scanner.
 

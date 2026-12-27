@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 - A call that is added to a long run, and the reliability of one run among many, are read and stored in less than half the time. [Measurements](docs/operations/support-and-limits.md)
+- The OpenTelemetry example for Node.js uses SDK 2.12. The older one had known vulnerabilities.
 - The container image no longer holds development dependencies and the build cache.
 
 ### Added
