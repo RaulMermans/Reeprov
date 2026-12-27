@@ -131,6 +131,10 @@ function isApprovedCodeHit(relPath, line) {
   if (relPath === "packages/client-typescript/src/index.ts" && line.includes("AgentPulseClient")) {
     return true;
   }
+  // The frozen contract lists what the SDK exports, with the old names that it keeps.
+  if (relPath === "docs/contracts/frozen.json" && /^\s*"AgentPulse(Client|Error)/.test(line)) {
+    return true;
+  }
   if (relPath === "packages/client-typescript/src/client.ts" && (line.includes("AgentPulseClient") || line.includes("AgentPulseError") || line.includes("agentpulse") || line.includes("AGENTPULSE_"))) {
     return true;
   }
