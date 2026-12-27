@@ -13,9 +13,9 @@ import { DEFAULT_CAPTURE_POLICY } from "@/lib/core/capture/policy";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { refreshCanonicalFromLegacy } from "@/lib/core/capture/runPolicy";
 import type { RunEvidence } from "@/lib/core/contracts/evidence";
-import { getRunStore } from "@/lib/db/getStores";
+import { getRunStore, touchIntegrationForProject, type IngestAuthResult } from "@/lib/db/getStores";
 import { persistNormalizedResult } from "@/lib/ingest/persist";
-import { withRunWriteLock } from "@/lib/runs/runStore";
+import { requireLiveKey, storing } from "@/lib/ingest/storeRunEvidence";
 import type { NormalizationResult } from "@/lib/ingest/types";
 import type { EvalResult, TraceEvent } from "@/lib/proof-layer/schemas";
 import {
@@ -301,18 +301,23 @@ async function firstRunOfSession(projectId: string, runId: string, bundle: Proxy
 
 /**
  * Validates and stores a bundle. Safe to repeat: a bundle that is already stored adds nothing, and
- * one whose first push broke off halfway is completed.
+ * one that an earlier release stored halfway is completed.
  */
 export async function ingestProxyEvidence(
   payload: unknown,
   projectId: string,
   projectName: string,
+  auth?: IngestAuthResult,
 ): Promise<{ status: 200 | 201; receipt: ProxyEvidenceReceipt }> {
   const bundle = parseProxyEvidenceBundle(payload);
   const normalized = normalizeProxyEvidence(bundle, projectId);
-  // Held throughout, so the same bundle pushed twice at once is stored once. It must be taken before
-  // the database lock of `mutateCanonicalRun`, as storing events does, or the two deadlock.
-  return withRunWriteLock(normalized.runId, () => storeBundle(bundle, normalized, projectId, projectName));
+  // One change: the same bundle pushed twice at once is stored once, and never without its verdict.
+  const stored = await storing([`project:${projectId}`, `run:${normalized.runId}`], async () => {
+    if (auth) await requireLiveKey(auth);
+    return storeBundle(bundle, normalized, projectId, projectName);
+  });
+  await touchIntegrationForProject(projectId, { runId: normalized.runId });
+  return stored;
 }
 
 async function storeBundle(
@@ -370,8 +375,7 @@ async function storeBundle(
   });
   const saved = await runs.getRun(runId);
   if (outcome.rejected > 0 || outcome.conflicts.length > 0 || appended.some((result) => result.warning) || !finished || !saved) {
-    // No verdict was attached, so the run cannot pass a gate, and a second push completes it.
-    throw new ApiError(503, "persistence_failed", "The bundle was stored only in part. Push the same bundle again.", true);
+    throw new ApiError(503, "persistence_failed", "The bundle could not be stored whole, so nothing was. Push the same bundle again.", true);
   }
 
   const linked = await firstRunOfSession(projectId, runId, bundle);

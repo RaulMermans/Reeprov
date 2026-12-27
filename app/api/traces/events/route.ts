@@ -14,8 +14,9 @@
  *
  * Idempotency: an event resent with the same event_id and content is a
  * DUPLICATE and not stored again. The same event_id with other content is
- * REJECTED (EVENT_ID_CONFLICT). A storage write that fails is REJECTED
- * (PERSISTENCE_FAILED), never reported as accepted.
+ * REJECTED (EVENT_ID_CONFLICT). The accepted events of one run are stored
+ * together and are durable before the answer. When that fails, all of them are
+ * REJECTED (PERSISTENCE_FAILED), with status 503 when nothing was accepted.
  *
  * Eval pass-through: when an `eval_completed` event has well-formed metadata,
  * the shared `tryBuildEvalResultFromTraceEvent` helper builds an EvalResult
@@ -24,20 +25,22 @@
 
 import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
-import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { getRunStore, recordIngestDiagnostic, requireIngestAuth, touchIntegrationForProject } from "@/lib/db/getStores";
+import { ApiError, apiErrorResponse, invalidRequest } from "@/lib/api/errors";
+import { getRunStore, recordIngestDiagnostic, requireIngestAuth, touchIntegrationForProject, type IngestAuthResult } from "@/lib/db/getStores";
+import type { RecordDiagnosticInput } from "@/lib/diagnostics/diagnosticTypes";
+import { PersistenceError, mustStore, storingRun, writableRun } from "@/lib/ingest/storeRunEvidence";
+import { faultPoint } from "@/lib/storage/faultPoint";
 import { withoutNulls } from "@/lib/ingest/withoutNulls";
 import { traceEventSchema } from "@/lib/proof-layer/schemas";
-import type { TraceEvent } from "@/lib/proof-layer/schemas";
+import type { EvalResult, TraceEvent } from "@/lib/proof-layer/schemas";
 import { sanitizeCanonicalRecord } from "@/lib/core/capture/redaction";
 import { DEFAULT_CAPTURE_POLICY } from "@/lib/core/capture/policy";
 import { tryBuildEvalResultFromTraceEvent } from "@/lib/proof-layer/evalFromTrace";
 import { classifyZodIssues } from "@/lib/diagnostics/classifyIngestError";
-import { getCanonicalRun } from "@/lib/core/capture/persistence";
-import { applyPolicyToTraceEvent, capturePolicyForRun } from "@/lib/core/capture/runPolicy";
+import { getCanonicalRun, saveCanonicalRun } from "@/lib/core/capture/persistence";
+import { applyPolicyToTraceEvent, capturePolicyForRun, refreshCanonicalFromLegacy } from "@/lib/core/capture/runPolicy";
 import { ingestHttpStatus } from "@/lib/core/capture/ingestBoundaries";
 import { eventFingerprint } from "@/lib/ingest/identity";
-import type { CapturePolicy } from "@/lib/core/capture/types";
 import { agentIdFromMetadata, resolveExplicitAgentId } from "@/lib/core/contracts/identity";
 
 interface EventError {
@@ -82,8 +85,7 @@ export async function POST(request: Request) {
     }
 
     const results: EventResult[] = [];
-    const touchedProjects = new Set<string>();
-    const policies = new Map<string, CapturePolicy>();
+    const byRun = new Map<string, Array<{ index: number; parsed: TraceEvent }>>();
     const reject = (index: number, event_id: string, code: string, message: string) =>
       results.push({ index, event_id, status: "REJECTED", code, message });
 
@@ -125,87 +127,18 @@ export async function POST(request: Request) {
         ? { ...parseResult.data, agent_id: resolvedAgentId }
         : parseResult.data;
 
-      const run = await getRunStore().getRun(parseResult.data.run_id);
-      // A scoped ingest key may only append events to runs it owns. Treat a
-      // scope mismatch identically to "not found" so a scoped key cannot be
-      // used to probe for the existence of other projects' runs.
-      const ownedByScope = !auth.integration || run?.runRecord.project_id === auth.integration.projectId;
-      if (!run || !ownedByScope) {
-        const event = sanitizeCanonicalRecord(parseResult.data, DEFAULT_CAPTURE_POLICY);
-        reject(index, event.event_id, "RUN_NOT_FOUND", `Run "${event.run_id}" not found. Start the run first with POST /api/runs/start.`);
-        await recordIngestDiagnostic({
-          integrationId: auth.integration?.integrationId,
-          runId: event.run_id,
-          eventType: event.event_type,
-          category: "run_not_found",
-          errorCode: "404",
-          message: `Run "${event.run_id}" not found for incoming trace event.`,
-        });
-        continue;
-      }
-
-      const warnings: string[] = [];
-      let policy = policies.get(parseResult.data.run_id);
-      if (!policy) {
-        policy = capturePolicyForRun(await getCanonicalRun(parseResult.data.run_id));
-        policies.set(parseResult.data.run_id, policy);
-      }
-      // Build eval evidence from the verdict-bearing metadata before content
-      // minimization, then store the event under the run's content mode.
-      const evalResult = tryBuildEvalResultFromTraceEvent(sanitizeCanonicalRecord(parseResult.data, policy));
-      const event: TraceEvent = applyPolicyToTraceEvent(parseResult.data, policy);
-
-      const appended = await getRunStore().appendTraceEvent(event.run_id, event);
-      if (appended.warning) {
-        reject(index, event.event_id, "PERSISTENCE_FAILED", appended.warning);
-        continue;
-      }
-
-      if (!appended.appended) {
-        const prior = (await getRunStore().getRun(event.run_id))?.traceEvents.find((e) => e.event_id === event.event_id);
-        if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
-          reject(index, event.event_id, "EVENT_ID_CONFLICT", "This event_id already holds different content; the first record is kept.");
-          continue;
-        }
-      }
-
-      // If this is an eval_completed event with well-formed metadata, also
-      // append an EvalResult record via the shared helper. Duplicate events
-      // retry this idempotent append so a lost eval write can be repaired.
-      if (evalResult) {
-        const evalAppend = await getRunStore().appendEvalResult(event.run_id, evalResult);
-        if (evalAppend.warning) {
-          reject(index, event.event_id, "EVAL_PERSISTENCE_FAILED", evalAppend.warning);
-          continue;
-        }
-        if (appended.appended && !evalAppend.appended) {
-          warnings.push(`EVAL_ID_ALREADY_RECORDED: "${evalResult.eval_id}" already has a result in this run; the first result is kept.`);
-        }
-      } else if (event.event_type === "eval_completed") {
-        warnings.push("EVAL_NOT_RECORDED: eval_completed requires eval_id, eval_name and a boolean passed verdict; no EvalResult was stored.");
-        await recordIngestDiagnostic({
-          projectId: run.runRecord.project_id,
-          runId: event.run_id,
-          eventType: event.event_type,
-          category: "malformed_metadata",
-          errorCode: "422",
-          message: "eval_completed event requires eval_id, eval_name, and a boolean passed verdict; it was not converted to an EvalResult.",
-        });
-      }
-
-      // Mark integration active — once per project per batch (non-fatal).
-      const projectId = run.runRecord.project_id;
-      if (!touchedProjects.has(projectId)) {
-        touchedProjects.add(projectId);
-        void touchIntegrationForProject(projectId, { runId: event.run_id });
-      }
-
-      results.push({
-        index, event_id: event.event_id, status: appended.appended ? "ACCEPTED" : "DUPLICATE",
-        warnings: warnings.length > 0 ? warnings : undefined,
-      });
+      const { run_id } = parseResult.data;
+      byRun.set(run_id, [...(byRun.get(run_id) ?? []), { index, parsed: parseResult.data }]);
     }
+    faultPoint("events.after_validation");
 
+    for (const [runId, records] of byRun) {
+      const outcome = await storeEvents(runId, records, auth);
+      results.push(...outcome.results);
+      for (const diagnostic of outcome.diagnostics) await recordIngestDiagnostic(diagnostic);
+      if (outcome.projectId) await touchIntegrationForProject(outcome.projectId, { runId });
+    }
+    results.sort((a, b) => a.index - b.index);
     const rejected = results.filter((r) => r.status === "REJECTED");
     const errors: EventError[] = rejected.map((r) => ({ event_id: r.event_id, message: r.message ?? r.code ?? "rejected" }));
     const summary = {
@@ -216,8 +149,101 @@ export async function POST(request: Request) {
       results,
       errors,
     };
-    return NextResponse.json(summary, { status: ingestHttpStatus(summary) });
+    const storeFailed = rejected.length === results.length && rejected.some((r) => r.code === "PERSISTENCE_FAILED");
+    return NextResponse.json(summary, { status: storeFailed ? 503 : ingestHttpStatus(summary) });
   } catch (error) {
     return apiErrorResponse(error);
+  }
+}
+
+/**
+ * Stores the events of one run together with the canonical record that they
+ * belong to, so that an acknowledged event is part of the run's evidence even
+ * when the agent never reports an end.
+ */
+async function storeEvents(
+  runId: string,
+  records: Array<{ index: number; parsed: TraceEvent }>,
+  auth: IngestAuthResult,
+): Promise<{ results: EventResult[]; diagnostics: RecordDiagnosticInput[]; projectId?: string }> {
+  const refuseAll = (code: string, message: string): EventResult[] =>
+    records.map(({ index, parsed }) => ({ index, event_id: sanitizeCanonicalRecord(parsed.event_id, DEFAULT_CAPTURE_POLICY), status: "REJECTED", code, message }));
+  try {
+    return await storingRun(runId, async () => {
+      const store = getRunStore();
+      const results: EventResult[] = [];
+      const diagnostics: RecordDiagnosticInput[] = [];
+      const run = await writableRun(runId, auth);
+      if (!run) {
+        const safeId = sanitizeCanonicalRecord(runId, DEFAULT_CAPTURE_POLICY);
+        diagnostics.push(...records.map(({ parsed }) => ({
+          integrationId: auth.integration?.integrationId,
+          runId: safeId,
+          eventType: parsed.event_type,
+          category: "run_not_found" as const,
+          errorCode: "404",
+          message: `Run "${safeId}" not found for incoming trace event.`,
+        })));
+        return { results: refuseAll("RUN_NOT_FOUND", `Run "${safeId}" not found. Start the run first with POST /api/runs/start.`), diagnostics };
+      }
+
+      const canonical = await getCanonicalRun(runId);
+      const policy = capturePolicyForRun(canonical);
+      const known = new Map(run.traceEvents.map((event) => [event.event_id, event]));
+      const knownEvals = new Set(run.evalResults.map((e) => e.eval_id));
+      // Written once for the request: a write for each event would make a large batch quadratic.
+      const added: { events: TraceEvent[]; evalResults: EvalResult[] } = { events: [], evalResults: [] };
+      for (const { index, parsed } of records) {
+        const warnings: string[] = [];
+        // Build eval evidence from the verdict-bearing metadata before content
+        // minimization, then store the event under the run's content mode.
+        const evalResult = tryBuildEvalResultFromTraceEvent(sanitizeCanonicalRecord(parsed, policy));
+        const event = applyPolicyToTraceEvent(parsed, policy);
+        const prior = known.get(event.event_id);
+        if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
+          results.push({
+            index, event_id: event.event_id, status: "REJECTED", code: "EVENT_ID_CONFLICT",
+            message: "This event_id already holds different content; the first record is kept.",
+          });
+          continue;
+        }
+        if (!prior) {
+          added.events.push(event);
+          known.set(event.event_id, event);
+        }
+        // Also for a duplicate, which repairs an eval that an earlier release lost.
+        if (evalResult) {
+          const appended = !knownEvals.has(evalResult.eval_id);
+          if (appended) added.evalResults.push(evalResult);
+          knownEvals.add(evalResult.eval_id);
+          if (!prior && !appended) {
+            warnings.push(`EVAL_ID_ALREADY_RECORDED: "${evalResult.eval_id}" already has a result in this run; the first result is kept.`);
+          }
+        } else if (event.event_type === "eval_completed") {
+          warnings.push("EVAL_NOT_RECORDED: eval_completed requires eval_id, eval_name and a boolean passed verdict; no EvalResult was stored.");
+          diagnostics.push({
+            projectId: run.runRecord.project_id,
+            runId,
+            eventType: event.event_type,
+            category: "malformed_metadata",
+            errorCode: "422",
+            message: "eval_completed event requires eval_id, eval_name, and a boolean passed verdict; it was not converted to an EvalResult.",
+          });
+        }
+        results.push({ index, event_id: event.event_id, status: prior ? "DUPLICATE" : "ACCEPTED", warnings: warnings.length > 0 ? warnings : undefined });
+      }
+
+      if (added.events.length + added.evalResults.length > 0) {
+        mustStore(await store.appendEvidence(runId, added));
+        const saved = (await store.getRun(runId))!;
+        await saveCanonicalRun(refreshCanonicalFromLegacy(canonical, saved));
+      }
+      return { results, diagnostics, projectId: run.runRecord.project_id };
+    });
+  } catch (error) {
+    // The run's events were stored together, so none of them was.
+    if (error instanceof PersistenceError) return { results: refuseAll("PERSISTENCE_FAILED", error.message), diagnostics: [] };
+    if (error instanceof ApiError) return { results: refuseAll(error.error.toUpperCase(), error.message), diagnostics: [] };
+    throw error;
   }
 }

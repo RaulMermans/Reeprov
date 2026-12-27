@@ -1,24 +1,46 @@
-# Architecture: Centralized Access Control
+# Access control
 
-Reeprov implements a unified, mode-aware authorization framework in `lib/auth/accessControl.ts` centered around `authorizeRequest(request, options)`.
+Every route declares one capability in [`routeInventory.ts`](../../lib/auth/routeInventory.ts), and `authorizeRequest` in [`accessControl.ts`](../../lib/auth/accessControl.ts) checks it. A test tries every key at every route.
 
-## Capabilities
+## Keys
 
-The system classifies operations into five granular capabilities:
+| Key | Looks like | Reaches | Who holds it |
+| --- | --- | --- | --- |
+| Owner | `REEPROV_ACCESS_KEY`, or a browser session | Everything | The operator only |
+| Ingest | `ree_live_…` | Writes to its own project | The agent |
+| Read-only | `ree_read_…` | Reads its own project | The backend of an application that shows results |
+| Runner | `ree_run_…` | Reads its own project and submits results | The machine that replays |
+| Signing key | A PEM file | Nothing. It signs, it does not log in | The same machine. **It never leaves it** |
 
-1. `HEALTH_PUBLIC`: Public health and liveness checks (`/api/health`, `/api/auth/session`, etc.). No credentials required.
-2. `INGEST`: High-throughput ingestion of runs, traces, boundaries, and status updates. Requires a valid project-scoped ingest key (`ap_live_...`) or deployment ingest key.
-3. `DASHBOARD_READ`: Read access to projects, runs, checkpoints, lineage, comparisons, evals, and baselines.
-4. `DASHBOARD_WRITE`: Mutations to projects, evals, experiments, baselines, and fork operations.
-5. `ADMIN`: Administrative operations such as schema migrations (`/api/admin/migrate`) and demo seeding (`/api/demo`).
+Project keys are stored as hashes and shown once. They can expire (`--expires-days`) and are refused with the next request after revocation, on every server.
 
-## Ingest Isolation Boundary
+## Permissions
 
-Ingest credentials are strictly isolated from dashboard read/write credentials:
+| Operation | Owner | Ingest | Read-only | Runner | Unauthorized |
+| --- | --- | --- | --- | --- | --- |
+| Send runs, events, calls, checkpoints, OTLP, imports | Yes | Own project | No | No | No |
+| List runs; status, evaluations, gates, replay eligibility, attribution | Yes | No | Own project | Own project | No |
+| Recorded inputs, outputs, state and replays | Yes | No | Only with `--content` | Own project | No |
+| Get a challenge, submit a replay or fork | Yes | No | No | Own project, signed | No |
+| Evaluate, compare, investigate, gate, change settings | Yes | No | No | No | No |
+| Issue and revoke credentials, register runner keys | Yes | No | No | No | No |
+| Delete a run or a project | Yes, with confirmation for a project | No | No | No | No |
+| Health and session status | Yes | Yes | Yes | Yes | Yes |
 
-- Ingest keys starting with `ap_live_` are explicitly rejected when presented to `DASHBOARD_READ`, `DASHBOARD_WRITE`, or `ADMIN` endpoints with HTTP `403 Forbidden` (`ingest_key_disallowed`).
-- Scoped ingest keys tied to Project A are rejected with HTTP `403 Forbidden` (`forbidden_project_scope`) if used to emit traces for Project B.
+A project key that asks for another project's run gets 404, as if the run did not exist. `tests/s29/scopedAccess.test.ts` checks all of this on files and PostgreSQL, and that a refused request changes nothing.
 
-## Constant-Time Comparison
+In `personal_local`, requests from the same machine need no key. A request that brings a project key is still held to that key.
 
-All sensitive token comparisons utilize `crypto.timingSafeEqual` to eliminate timing-attack side channels.
+Comparisons use `crypto.timingSafeEqual`. Locking a browser session is stored, so it holds on other servers and after a restart.
+
+## Issue and revoke
+
+With `REEPROV_ACCESS_KEY` and `REEPROV_URL` set, on the operator's machine:
+
+```bash
+reeprov credentials issue --project my-agent --role read --label "status page" --expires-days 90
+reeprov credentials issue --project my-agent --role runner --label "laptop"
+reeprov credentials revoke --project my-agent --id cred_…
+```
+
+Runner signing keys are described in the [replay contracts](../replay/host-contract.md#sign-results).

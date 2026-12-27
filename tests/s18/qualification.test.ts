@@ -12,6 +12,8 @@ import { createHostAdapter } from "@/examples/external-agents/incident-triage/ad
 import suiteJson from "@/examples/external-agents/incident-triage/eval-suite.json";
 import { getCanonicalRun, saveCanonicalRun } from "@/lib/core/capture/persistence";
 import { runHostFork, runHostReplay } from "@/lib/core/external/hostRunner";
+import { baselineFingerprint, generateRunnerKey, readPrivateKey, resultDigest, signEnvelope } from "@/lib/core/attestation/envelope";
+import { registerRunnerKey } from "@/lib/core/attestation/registry";
 import { saveReplayResult } from "@/lib/core/replay/persistence";
 import { ProjectStore } from "@/lib/projects/projectStore";
 import { evalSuiteSchema } from "@/lib/core/contracts/evalDefinitions";
@@ -69,7 +71,19 @@ describe("S18 incident-triage qualification", () => {
     const adapter = createHostAdapter();
     const replay = await runHostReplay({ source: baseline, adapter });
     expect(replay.verification).toBe("VERIFIED");
-    await saveReplayResult(replay);
+    const key = generateRunnerKey();
+    await registerRunnerKey({ projectId: "s13-triage", name: "laptop", publicKey: key.publicKeyPem });
+    const signedReplay: typeof replay = {
+      ...replay,
+      attribution: {
+        status: "SIGNED", runner_name: "laptop", public_key: key.publicKeyPem, verified_at: replay.completed_at, stored_content: "AS_SIGNED", submitted_by: { role: "RUNNER" },
+        signed: signEnvelope({
+          result_type: "HOST_REPLAY", result_id: replay.replay_id, project_id: "s13-triage", run_id: live.run_id, experiment_id: null, adapter: null,
+          host_contract_version: "1.0", baseline_fingerprint: baselineFingerprint(baseline), checkpoint_id: null, result_digest: resultDigest(replay), challenge: "c",
+        }, readPrivateKey(key.privateKeyPem)),
+      },
+    };
+    await saveReplayResult(signedReplay);
     const fork = await runHostFork({
       source: baseline,
       adapter,
@@ -102,7 +116,16 @@ describe("S18 incident-triage qualification", () => {
     const expId = created.experiment.id;
     current = await compareExperiment(current.id, current.version, expId);
     current = await evaluateExperiment(current.id, current.version, expId, suite.suite_id, suite.version);
+    // A stored result that is no longer what its runner signed carries no decision.
+    await saveReplayResult({ ...signedReplay, limitations: ["edited in the store"] });
+    const edited = await verifyExperiment(current.id, current.version, expId);
+    expect(edited.verification.decision).toBe("INCOMPATIBLE_EVIDENCE");
+    await saveReplayResult(signedReplay);
+    current = edited.investigation;
     const verified = await verifyExperiment(current.id, current.version, expId);
+    // Who produced the evidence stands next to the decision, and does not change it.
+    const attributed = verified.verification.evidenceRefs.filter((ref) => ref.attribution).map((ref) => [ref.kind, ref.attribution!.status, ref.attribution!.runner_name]);
+    expect(attributed).toEqual([["replay_result", "SIGNED", "laptop"], ["fork_result", "UNSIGNED", undefined]]);
     expect(verified.verification.decision).toBe("VERIFIED_IMPROVEMENT");
 
     const resolved = await recordResolution(verified.investigation.id, verified.investigation.version, {

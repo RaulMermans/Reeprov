@@ -95,7 +95,7 @@ jobs:
       - name: SDK tests
         run: npm run test:sdk
       - name: Data integrity on files and PostgreSQL
-        run: npx vitest run tests/s26 tests/s27 tests/s28 tests/s19/postgres.test.ts
+        run: npx vitest run tests/s18 tests/s26 tests/s27 tests/s28 tests/s29 tests/s19/postgres.test.ts
       - name: Build Studio
         run: npm run build
       - name: Golden lifecycle on files
@@ -113,12 +113,33 @@ jobs:
         env:
           REPLAY_DATABASE_URL: ${{ env.REEPROV_TEST_DATABASE_URL }}
           REPLAY_EVIDENCE: replay-postgres.json
-      - name: Upload replay evidence
+      - name: Create databases for the crash and two-server campaigns
+        run: |
+          psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE crash'
+          psql -h 127.0.0.1 -U postgres -c 'CREATE DATABASE two_servers'
+      - name: Crash campaign on files
+        run: npm run test:crash
+        env:
+          CRASH_EVIDENCE: crash-files.json
+      - name: Crash campaign on PostgreSQL
+        run: npm run test:crash
+        env:
+          CRASH_DATABASE_URL: postgres://postgres@127.0.0.1:5432/crash
+          CRASH_EVIDENCE: crash-postgres.json
+      - name: Two servers on one database
+        run: npm run test:two-servers
+        env:
+          TWO_SERVERS_DATABASE_URL: postgres://postgres@127.0.0.1:5432/two_servers
+          TWO_SERVERS_EVIDENCE: two-servers.json
+      - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: replay-qualification
-          path: replay-*.json
+          name: replay-crash-and-two-server-evidence
+          path: |
+            replay-*.json
+            crash-*.json
+            two-servers.json
           if-no-files-found: ignore
           retention-days: 30
 
@@ -180,6 +201,12 @@ jobs:
           echo "CONNECTIVITY_DATABASE_URL=postgres://postgres@127.0.0.1:5432/reeprov" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: npm ci
+      # The default macOS file system ignores case in file names.
+      - name: Storage on a case-insensitive file system
+        if: runner.os == 'macOS'
+        run: |
+          touch "$RUNNER_TEMP/Case" && test -e "$RUNNER_TEMP/case"
+          npx vitest run tests/s29/recovery.test.ts tests/s29/upgrade.test.ts
       - name: Build Studio
         run: npm run build
       - name: Local trust, probed from the network

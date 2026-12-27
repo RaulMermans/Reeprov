@@ -7,6 +7,7 @@
  */
 
 import { z } from "zod";
+import { resultAttributionSchema } from "../attestation/attribution";
 import { runIdentitySchema } from "./identity";
 import { failureCategorySchema } from "./taxonomy";
 import { executionStepSchema, stateSnapshotSchema } from "./execution";
@@ -84,6 +85,8 @@ export const runProvenanceBlockSchema = z.object({
   captured_by: z.string().optional(),
   redaction_verified: z.boolean().default(false),
   metadata: z.record(z.string(), z.unknown()).optional(),
+  /** Set by the server on the run of an uploaded fork. */
+  attribution: resultAttributionSchema.optional(),
 });
 
 export type RunProvenanceBlock = z.infer<typeof runProvenanceBlockSchema>;

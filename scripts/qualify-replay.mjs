@@ -100,10 +100,32 @@ class Agent {
     const out = join(this.dir, `${command}-${results.length}-${Math.random().toString(36).slice(2)}.json`);
     const run = await exec(process.execPath, [join(root, "bin/reeprov.mjs"), command, "--run", runId, "--adapter", this.adapter, "--server", studio.url, "--out", out, ...flags], {
       cwd: this.dir,
-      env: cleanEnv({ REEPROV_ACCESS_KEY: ACCESS_KEY, REEPROV_STORE_DIR: join(this.dir, "cli-store"), ...env }),
+      // The runner has no owner key: its credential and its signing key are all it needs.
+      env: cleanEnv({ REEPROV_RUNNER_CREDENTIAL: this.runnerCredential, REEPROV_RUNNER_KEY_FILE: this.keyFile, REEPROV_STORE_DIR: join(this.dir, "cli-store"), ...env }),
     }).then(() => ({ code: 0 }), (error) => ({ code: error.code, stderr: error.stderr }));
     const result = JSON.parse(await readFile(out, "utf8").catch(() => { throw new Error(`${command} wrote no result: ${run.stderr}`); }));
     return { ...result, exit_code: run.code };
+  }
+
+  /** The project, its ingest key, a runner credential and a registered signing key, all through the shipped CLI and API. */
+  async setUp() {
+    this.key = (await ok("POST", "/api/projects", { id: this.projectId, name: this.name })).rawIngestKey;
+    const owner = async (...args) => JSON.parse((await exec(process.execPath, [join(root, "bin/reeprov.mjs"), ...args, "--server", studio.url], {
+      cwd: work, env: cleanEnv({ REEPROV_ACCESS_KEY: ACCESS_KEY }),
+    })).stdout);
+    this.runnerCredential = (await owner("credentials", "issue", "--project", this.projectId, "--role", "runner", "--label", "qualification")).key;
+    this.readCredential = (await owner("credentials", "issue", "--project", this.projectId, "--role", "read", "--label", "application")).key;
+    this.keyFile = join(work, `${this.projectId}.pem`);
+    const { public_key } = await owner("runner-key", "create", "--out", this.keyFile);
+    await writeFile(`${this.keyFile}.pub`, public_key);
+    await owner("runner-key", "register", "--project", this.projectId, "--name", `${this.name}-runner`, "--public-key", `${this.keyFile}.pub`);
+  }
+
+  /** What an application sees with its read-only key. */
+  async reliability(runId) {
+    const res = await api("GET", `/api/runs/${runId}/reliability`, undefined, this.readCredential);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    return res.body;
   }
 
   async mutations(list) {
@@ -157,7 +179,10 @@ async function qualify(agent) {
     assert.deepEqual([replay.status, replay.verification, replay.exit_code], ["MATCHED", "VERIFIED", 0], JSON.stringify(replay.divergences));
     assert.equal(replay.boundaries_substituted, agent.calls.length);
     assert.equal(replay.boundary_matches.filter((m) => m.failure_substituted).length, agent.name === "streaming-interrupted" ? 0 : agent.failures);
-    return { substituted: replay.boundaries_substituted, host_steps: replay.steps_executed, state_checks: replay.state_checks.length, output: replay.output_check.status };
+    const [seen] = (await agent.reliability(bad.run_id)).replays;
+    assert.deepEqual([seen.replay_id, seen.trust.attribution.status, seen.trust.attribution.runner_name, seen.trust.outcome_check],
+      [replay.replay_id, "SIGNED", `${agent.name}-runner`, "NOT_CHECKED"]);
+    return { attribution: "SIGNED", substituted: replay.boundaries_substituted, host_steps: replay.steps_executed, state_checks: replay.state_checks.length, output: replay.output_check.status };
   });
 
   await agent.check("checkpoint restoration", async () => {
@@ -217,6 +242,7 @@ async function qualify(agent) {
     const upload = (change) => {
       const copy = globalThis.structuredClone(replay);
       delete copy.exit_code;
+      copy.replay_id = "replay_tampered";
       change(copy);
       return api("POST", `/api/runs/${bad.run_id}/replays`, { replay: copy });
     };
@@ -231,7 +257,11 @@ async function qualify(agent) {
       const res = await upload(change);
       assert.equal(res.status, 422, `${what}: HTTP ${res.status}`);
     }
-    return { refused: Object.keys(attempts) };
+    const reused = await upload((r) => { r.replay_id = replay.replay_id; r.limitations = ["changed"]; });
+    assert.equal(reused.status, 409, "other content under a stored id");
+    const unsigned = await api("POST", `/api/runs/${bad.run_id}/replays`, { replay: { ...replay, exit_code: undefined, replay_id: "replay_unsigned" } }, agent.runnerCredential);
+    assert.deepEqual([unsigned.status, unsigned.body.errors[0].split(":")[0]], [422, "SIGNATURE_REQUIRED"]);
+    return { refused: [...Object.keys(attempts), "other content under a stored id", "an unsigned result from a runner"] };
   });
   agent.failingRun = bad.run_id;
 }
@@ -310,10 +340,9 @@ async function main() {
 
   const contracts = await ok("GET", "/api/contracts");
   assert.equal(contracts.host.contract_version, "1.0");
-  for (const agent of agents) agent.key = (await ok("POST", "/api/projects", { id: agent.projectId, name: agent.name })).rawIngestKey;
 
   const minimal = new Agent({ name: "minimal-host-adapter", env: {}, key: undefined });
-  minimal.key = (await ok("POST", "/api/projects", { id: minimal.projectId, name: minimal.name })).rawIngestKey;
+  await Promise.all([...agents, minimal].map((agent) => agent.setUp()));
   await Promise.all([
     ...agents.map(qualify),
     (async () => {

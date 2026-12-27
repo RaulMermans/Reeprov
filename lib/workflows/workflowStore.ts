@@ -7,7 +7,7 @@
  *     {registryId}.json     — full SavedWorkflowSpec
  *
  * This implementation is swappable: callers depend only on WorkflowStore.
- * Fails gracefully if the filesystem is read-only (e.g. Vercel production).
+ * A damaged entry is an error when it is read, never "not found".
  *
  * Deduplication:
  *   If a workflow with the same workflowId + sourceReportId already exists,
@@ -16,7 +16,7 @@
  *   registryId (callers control identity).
  */
 
-import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateRegistryId } from "./workflowId";
 import {
@@ -28,75 +28,41 @@ import {
   type WorkflowStore,
 } from "./workflowTypes";
 
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
+import { readOwnedJson, removeOwnedJson, writeOwnedJson } from "@/lib/storage/fileKey";
+import { indexFile, settleStore, storeRoot, withStoreTransaction } from "@/lib/storage/storeTransaction";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
-function storeDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "workflows");
-}
+const storeDir = () => join(storeRoot(), "workflows");
+const registryIdOf = (saved: SavedWorkflowSpec) => saved?.registryId;
 
-function indexPath(): string {
-  return join(storeDir(), "index.json");
-}
-
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
-function workflowPath(registryId: string): string {
-  return join(storeDir(), `${safeId(registryId)}.json`);
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-async function ensureStoreDir(): Promise<void> {
-  const dir = storeDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
+async function rebuildIndex(): Promise<SavedWorkflowSummary[]> {
+  const summaries: SavedWorkflowSummary[] = [];
+  for (const name of await readdir(storeDir()).catch(() => [] as string[])) {
+    if (!name.endsWith(".json") || name === "index.json") continue;
+    try {
+      summaries.push(buildWorkflowSummary(JSON.parse(await readFile(join(storeDir(), name), "utf8")) as SavedWorkflowSpec));
+    } catch {
+      // not a readable entry
+    }
   }
+  return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-async function readIndex(): Promise<SavedWorkflowSummary[]> {
-  try {
-    const raw = await readFile(indexPath(), "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) return parsed as SavedWorkflowSummary[];
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeIndex(entries: SavedWorkflowSummary[]): Promise<void> {
-  await writeFile(indexPath(), JSON.stringify(entries, null, 2), "utf8");
-}
+const index = indexFile<SavedWorkflowSummary>({ path: () => join(storeDir(), "index.json"), idField: "registryId", rebuild: rebuildIndex });
 
 async function readSavedWorkflow(registryId: string): Promise<SavedWorkflowSpec | null> {
-  try {
-    const raw = await readFile(workflowPath(registryId), "utf8");
-    return JSON.parse(raw) as SavedWorkflowSpec;
-  } catch {
-    return null;
-  }
+  await settleStore();
+  return readOwnedJson<SavedWorkflowSpec>(storeDir(), registryId, ".json", registryIdOf);
 }
 
 async function writeSavedWorkflow(saved: SavedWorkflowSpec): Promise<void> {
-  await writeFile(workflowPath(saved.registryId), JSON.stringify(saved, null, 2), "utf8");
+  await writeOwnedJson(storeDir(), saved.registryId, ".json", registryIdOf, saved);
+  await index.put(buildWorkflowSummary(saved));
 }
 
-async function upsertIndex(summary: SavedWorkflowSummary): Promise<void> {
-  const existing = await readIndex();
-  const filtered = existing.filter((e) => e.registryId !== summary.registryId);
-  await writeIndex([summary, ...filtered]);
-}
+/** Finding an entry and replacing it must not be separated, or one report gets two entries. */
+export const workflowLock = (workflowId: string): string => `workflow:${workflowId}`;
 
 // ── Find existing by deduplication key ───────────────────────────────────────
 
@@ -105,8 +71,7 @@ async function findExistingByDedupeKey(
   sourceReportId: string | undefined,
 ): Promise<SavedWorkflowSummary | null> {
   if (!sourceReportId) return null;
-  const index = await readIndex();
-  return index.find(
+  return (await index.read()).find(
     (e) => e.workflowId === workflowId && e.sourceReportId === sourceReportId,
   ) ?? null;
 }
@@ -116,8 +81,7 @@ async function findExistingByDedupeKey(
 export const fileWorkflowStore: WorkflowStore = {
 
   async saveWorkflow(input: SaveWorkflowInput): Promise<SavedWorkflowSpec> {
-    await ensureStoreDir();
-
+    return withStoreTransaction([workflowLock(input.workflowId)], async () => {
     const now = new Date().toISOString();
 
     // Deduplication: if same workflowId + sourceReportId exists, replace it.
@@ -148,75 +112,43 @@ export const fileWorkflowStore: WorkflowStore = {
     };
 
     await writeSavedWorkflow(saved);
-    await upsertIndex(buildWorkflowSummary(saved));
-
     return saved;
+    });
   },
 
   async listWorkflows(filters): Promise<SavedWorkflowSummary[]> {
-    try {
-      let entries = await readIndex();
-      if (filters?.projectId) {
-        entries = entries.filter((e) => e.projectId === filters.projectId);
-      }
-      if (filters?.source) {
-        entries = entries.filter((e) => e.source === filters.source);
-      }
-      if (filters?.status) {
-        entries = entries.filter((e) => e.status === filters.status);
-      }
-      if (filters?.confidence) {
-        entries = entries.filter((e) => e.confidence === filters.confidence);
-      }
-      if (filters?.workflowId) {
-        entries = entries.filter((e) => e.workflowId === filters.workflowId);
-      }
-      if (filters?.limit && filters.limit > 0) {
-        entries = entries.slice(0, filters.limit);
-      }
-      return entries;
-    } catch {
-      return [];
-    }
+    const { limit, ...fields } = filters ?? {};
+    const wanted = Object.entries(fields).filter(([, value]) => value);
+    const entries = (await index.read()).filter((e) => wanted.every(([field, value]) => e[field as keyof SavedWorkflowSummary] === value));
+    return limit && limit > 0 ? entries.slice(0, limit) : entries;
   },
 
-  async getWorkflow(registryId: string): Promise<SavedWorkflowSpec | null> {
-    return readSavedWorkflow(registryId);
-  },
+  getWorkflow: readSavedWorkflow,
 
   async getWorkflowByWorkflowId(workflowId: string): Promise<SavedWorkflowSpec | null> {
-    try {
-      const index = await readIndex();
-      const match = index.find((e) => e.workflowId === workflowId);
-      if (!match) return null;
-      return readSavedWorkflow(match.registryId);
-    } catch {
-      return null;
-    }
+    const match = (await index.read()).find((e) => e.workflowId === workflowId);
+    return match ? readSavedWorkflow(match.registryId) : null;
   },
 
   async updateWorkflowStatus(registryId: string, status: WorkflowRegistryStatus): Promise<SavedWorkflowSpec | null> {
-    try {
-      const saved = await readSavedWorkflow(registryId);
-      if (!saved) return null;
-      saved.status = status;
-      saved.updatedAt = new Date().toISOString();
+    const found = await readSavedWorkflow(registryId);
+    if (!found) return null;
+    return withStoreTransaction([workflowLock(found.workflowId)], async () => {
+      const current = await readSavedWorkflow(registryId);
+      if (!current) return null;
+      const saved = { ...current, status, updatedAt: new Date().toISOString() };
       await writeSavedWorkflow(saved);
-      await upsertIndex(buildWorkflowSummary(saved));
       return saved;
-    } catch {
-      return null;
-    }
+    });
   },
 
   async deleteWorkflow(registryId: string): Promise<boolean> {
-    try {
-      await unlink(workflowPath(registryId));
-      const existing = await readIndex();
-      await writeIndex(existing.filter((e) => e.registryId !== registryId));
-      return true;
-    } catch {
-      return false;
-    }
+    const found = await readSavedWorkflow(registryId);
+    if (!found) return false;
+    return withStoreTransaction([workflowLock(found.workflowId)], async () => {
+      const removed = await removeOwnedJson<SavedWorkflowSpec>(storeDir(), registryId, ".json", registryIdOf);
+      await index.remove(registryId);
+      return removed;
+    });
   },
 };

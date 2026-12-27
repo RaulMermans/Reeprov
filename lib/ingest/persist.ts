@@ -1,11 +1,12 @@
 import { ApiError } from "@/lib/api/errors";
-import { getRunStore, touchIntegrationForProject } from "@/lib/db/getStores";
+import { getRunStore, touchIntegrationForProject, type IngestAuthResult } from "@/lib/db/getStores";
 import { mutateCanonicalRun, getCanonicalRun } from "@/lib/core/capture/persistence";
 import { applyPolicyToTraceEvent, capturePolicyForRun, refreshCanonicalFromLegacy } from "@/lib/core/capture/runPolicy";
-import { withRunWriteLock } from "@/lib/runs/runStore";
 import { runRecordSchema, traceEventSchema } from "@/lib/proof-layer/schemas";
+import { inStoreTransaction } from "@/lib/storage/storeTransaction";
 import type { TraceEvent } from "@/lib/proof-layer/schemas";
 import { eventFingerprint } from "./identity";
+import { mustStore, requireLiveKey, storing } from "./storeRunEvidence";
 import type { NormalizationResult } from "./types";
 
 export interface PersistIngestOutcome {
@@ -27,6 +28,7 @@ export async function persistNormalizedBatch(
   results: NormalizationResult[],
   projectId: string,
   projectName: string,
+  auth?: IngestAuthResult,
 ): Promise<PersistIngestOutcome[]> {
   const outcomes: PersistIngestOutcome[] = [];
   for (const result of results) {
@@ -34,6 +36,7 @@ export async function persistNormalizedBatch(
       { ...result, relatedTraces: undefined },
       projectId,
       projectName,
+      auth,
     ));
   }
   return outcomes;
@@ -43,11 +46,12 @@ export async function persistNormalizedResult(
   result: NormalizationResult,
   projectId: string,
   projectName: string,
+  auth?: IngestAuthResult,
 ): Promise<PersistIngestOutcome> {
   const related = result.relatedTraces ?? [];
   if (related.length > 0) {
     const [primary, ...rest] = flattenTraces(result);
-    const outcomes = await persistNormalizedBatch([primary!, ...rest], projectId, projectName);
+    const outcomes = await persistNormalizedBatch([primary!, ...rest], projectId, projectName, auth);
     const merged: PersistIngestOutcome = {
       runId: primary!.runId,
       accepted: 0,
@@ -71,7 +75,8 @@ export async function persistNormalizedResult(
   let rejected = 0;
   const ingestReceivedAt = new Date().toISOString();
 
-  await withRunWriteLock(result.runId, async () => {
+  await storing([`project:${projectId}`, `run:${result.runId}`], async () => {
+    if (auth) await requireLiveKey(auth);
     const store = getRunStore();
     let existing = await store.getRun(result.runId);
     if (!existing) {
@@ -92,14 +97,15 @@ export async function persistNormalizedResult(
         artifact_refs: [],
         summary: result.summary,
       });
-      const created = await store.createRun(runRecord);
-      if (!created.saved) throw new Error(created.warning ?? "persistence_unavailable");
+      mustStore(await store.createRun(runRecord));
       existing = await store.getRun(result.runId);
     } else if (existing.runRecord.project_id !== projectId) {
       throw new ApiError(409, "run_id_conflict", `run_id "${result.runId}" already exists for a different project.`, true);
     }
 
     const policy = capturePolicyForRun(await getCanonicalRun(result.runId));
+    const known = new Map((existing?.traceEvents ?? []).map((e) => [e.event_id, e]));
+    const added: TraceEvent[] = [];
     for (const raw of result.events) {
       const parsed = traceEventSchema.safeParse({ ...raw, run_id: result.runId });
       if (!parsed.success) {
@@ -107,23 +113,18 @@ export async function persistNormalizedResult(
         continue;
       }
       const event: TraceEvent = applyPolicyToTraceEvent(parsed.data, policy);
-      const appended = await store.appendTraceEvent(result.runId, event);
-      if (appended.warning) {
-        rejected += 1;
-        continue;
-      }
-      if (appended.appended) {
+      const prior = known.get(event.event_id);
+      if (!prior) {
+        known.set(event.event_id, event);
+        added.push(event);
         accepted += 1;
-        continue;
-      }
-      existing = await store.getRun(result.runId);
-      const prior = existing?.traceEvents.find((e) => e.event_id === event.event_id);
-      if (prior && eventFingerprint(prior) !== eventFingerprint(event)) {
+      } else if (eventFingerprint(prior) !== eventFingerprint(event)) {
         conflicts.push({ event_id: event.event_id, reason: "conflicting_duplicate" });
       } else {
         duplicates += 1;
       }
     }
+    if (added.length > 0) mustStore(await store.appendEvidence(result.runId, { events: added }));
 
     let saved = await store.getRun(result.runId);
     if (saved) {
@@ -191,7 +192,8 @@ export async function persistNormalizedResult(
     }
   });
 
-  void touchIntegrationForProject(projectId, { runId: result.runId });
+  // A caller with a transaction of its own does this after it: the run is not stored yet.
+  if (!inStoreTransaction()) await touchIntegrationForProject(projectId, { runId: result.runId });
   return {
     runId: result.runId,
     accepted,

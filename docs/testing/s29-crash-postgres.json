@@ -1,0 +1,215 @@
+{
+  "result": "pass",
+  "backend": "postgres",
+  "finished_at": "2026-12-26T23:02:27.064Z",
+  "node": "v22.24.0",
+  "cases": [
+    {
+      "fault_point": "run.before_create",
+      "request": "start",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 201"
+    },
+    {
+      "fault_point": "events.after_validation",
+      "request": "events",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "start",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.before_commit",
+      "request": "events",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "events",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_payload",
+      "request": "calls with a large payload",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_run_record",
+      "request": "calls with a large payload",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.before_commit",
+      "request": "calls with a large payload",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "calls with a large payload",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "checkpoint.before_store",
+      "request": "checkpoint",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 201"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "checkpoint",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.before_commit",
+      "request": "completion",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "failure",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "completion",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "result.before_store",
+      "request": "signed replay result",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 201"
+    },
+    {
+      "fault_point": "tx.before_commit",
+      "request": "signed replay result",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 201"
+    },
+    {
+      "fault_point": "project.deleting",
+      "request": "project deletion",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "project deletion",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 404"
+    },
+    {
+      "fault_point": "project.deleting:2",
+      "request": "project deletion",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "nothing stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "tx.after_commit",
+      "request": "signed replay result",
+      "backend": "postgres",
+      "acknowledged": false,
+      "state_after_restart": "whole change stored",
+      "data_loss": "none",
+      "retry": "HTTP 200"
+    },
+    {
+      "fault_point": "SIGKILL after 5 acknowledgements",
+      "request": "6 concurrent writers to one run",
+      "backend": "postgres",
+      "acknowledged": "5 requests",
+      "state_after_restart": "every acknowledged record stored",
+      "data_loss": "none",
+      "retry": "not repeated"
+    },
+    {
+      "fault_point": "SIGKILL after 40 acknowledgements",
+      "request": "6 concurrent writers to one run",
+      "backend": "postgres",
+      "acknowledged": "41 requests",
+      "state_after_restart": "every acknowledged record stored",
+      "data_loss": "none",
+      "retry": "not repeated"
+    },
+    {
+      "fault_point": "SIGKILL after 120 acknowledgements",
+      "request": "6 concurrent writers to one run",
+      "backend": "postgres",
+      "acknowledged": "120 requests",
+      "state_after_restart": "every acknowledged record stored",
+      "data_loss": "none",
+      "retry": "not repeated"
+    }
+  ]
+}

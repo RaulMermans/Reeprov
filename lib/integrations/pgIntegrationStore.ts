@@ -7,6 +7,7 @@
 
 import { getDb } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/db/migrate";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
 import { generateIntegrationId } from "./integrationId";
 import { generateRawIngestKey, hashIngestKey, previewIngestKey } from "./ingestKey";
 import type {
@@ -86,32 +87,17 @@ export const pgIntegrationStore: IntegrationStore = {
     await ensureSchema();
     const sql = getDb();
 
-    // Build dynamic conditions using postgres.js tagged templates.
-    // We apply filters in JS after the base query for simplicity.
-    const limit = filters?.limit && filters.limit > 0 ? filters.limit : 200;
-
-    let rows = await sql`
+    const rows = await sql`
       SELECT * FROM ap_integrations
+      WHERE TRUE
+        ${filters?.projectId ? sql`AND project_id = ${filters.projectId}` : sql``}
+        ${filters?.status ? sql`AND status = ${filters.status}` : sql``}
+        ${filters?.mode ? sql`AND mode = ${filters.mode}` : sql``}
+        ${filters?.language ? sql`AND language = ${filters.language}` : sql``}
       ORDER BY updated_at DESC
-      LIMIT ${limit}
+      ${filters?.limit && filters.limit > 0 ? sql`LIMIT ${filters.limit}` : sql``}
     `;
-
-    let items = rows.map((r) => rowToIntegration(r as Record<string, unknown>));
-
-    if (filters?.projectId) {
-      items = items.filter((i) => i.projectId === filters.projectId);
-    }
-    if (filters?.status) {
-      items = items.filter((i) => i.status === filters.status);
-    }
-    if (filters?.mode) {
-      items = items.filter((i) => i.mode === filters.mode);
-    }
-    if (filters?.language) {
-      items = items.filter((i) => i.language === filters.language);
-    }
-
-    return items;
+    return rows.map((row) => rowToIntegration(row as Record<string, unknown>));
   },
 
   async getIntegration(integrationId: string): Promise<ProjectIntegration | null> {
@@ -175,12 +161,13 @@ export const pgIntegrationStore: IntegrationStore = {
     projectId: string,
     opts: { runId?: string; runStatus?: string },
   ): Promise<ProjectIntegration | null> {
-    await ensureSchema();
+    // Two servers can see the first event of a project at the same moment.
+    return withStoreTransaction([`integration:${projectId}`], async () => {
     const sql = getDb();
     const now = new Date();
 
     // Find existing integration for this project.
-    const existing = await this.getIntegrationByProjectId(projectId);
+    const existing = await pgIntegrationStore.getIntegrationByProjectId(projectId);
 
     if (!existing) {
       // Auto-create a lightweight integration.
@@ -225,6 +212,7 @@ export const pgIntegrationStore: IntegrationStore = {
     `;
     if (rows.length === 0) return null;
     return rowToIntegration(rows[0] as Record<string, unknown>);
+    });
   },
 
   async generateIngestKey(integrationId: string): Promise<{ integration: ProjectIntegration; rawKey: string } | null> {

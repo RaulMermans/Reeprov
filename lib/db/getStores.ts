@@ -32,6 +32,7 @@ import type { WorkflowStore } from "@/lib/workflows/workflowTypes";
 import type { DiagnosticStore, RecordDiagnosticInput } from "@/lib/diagnostics/diagnosticTypes";
 
 import { getReeprovEnv } from "@/lib/config/env";
+import { outsideTransaction, withStoreTransaction } from "@/lib/storage/storeTransaction";
 
 let loggedPostgresStore = false;
 export function _resetLoggedPostgresStore(): void {
@@ -189,7 +190,11 @@ export async function touchIntegrationForProject(
   opts: { runId?: string; runStatus?: string } = {},
 ): Promise<void> {
   try {
-    await getIntegrationStore().recordEventSeen(projectId, opts);
+    await outsideTransaction(() => withStoreTransaction([`project:${projectId}`], async () => {
+      // The project can have been deleted since the event was stored. It must not come back empty.
+      if (opts?.runId && !(await getRunStore().getRun(opts.runId))) return;
+      await getIntegrationStore().recordEventSeen(projectId, opts ?? {});
+    }));
   } catch (err) {
     console.error("[integrations] touchIntegrationForProject error:", err);
   }

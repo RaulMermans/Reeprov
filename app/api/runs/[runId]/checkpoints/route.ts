@@ -16,7 +16,9 @@ import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
 import { authorizeRequest } from "@/lib/auth/accessControl";
-import { getRunStore, requireIngestAuth } from "@/lib/db/getStores";
+import { requireRunAccess } from "@/lib/auth/runAccess";
+import { requireIngestAuth } from "@/lib/db/getStores";
+import { storingRun, writableRun } from "@/lib/ingest/storeRunEvidence";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 import { observeCheckpoint, registerCheckpoint } from "@/lib/core/capture/checkpointRegistration";
 import { assessCheckpoint, verifiedResumesFrom } from "@/lib/core/fork/restorability";
@@ -28,8 +30,9 @@ interface RouteParams {
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await authorizeRequest(request, { capability: "DASHBOARD_READ" });
+    const auth = await authorizeRequest(request, { capability: "PROJECT_CONTENT" });
     const { runId } = await params;
+    await requireRunAccess(auth, runId);
 
     const canonical = await getCanonicalRun(runId);
     if (!canonical) {
@@ -62,20 +65,18 @@ export async function POST(request: Request, { params }: RouteParams) {
     const { runId } = await params;
     const body = await readJsonObject(request);
 
-    const run = await getRunStore().getRun(runId);
-    const ownedByScope = !auth.integration || run?.runRecord.project_id === auth.integration.projectId;
-    if (!run || !ownedByScope) {
+    const kind = body["kind"];
+    if (kind !== "register" && kind !== "observe") throw invalidRequest('kind must be "register" or "observe".');
+    const result = await storingRun(runId, async () => {
+      const run = await writableRun(runId, auth);
+      return run && (kind === "register" ? registerCheckpoint(runId, body, run) : observeCheckpoint(runId, body, run));
+    });
+    if (!result) {
       return NextResponse.json(
         { status: "REJECTED", code: "RUN_NOT_FOUND", message: `Run "${runId}" not found or not owned by integration scope.` },
         { status: 404 },
       );
     }
-
-    const kind = body["kind"];
-    const result =
-      kind === "register" ? await registerCheckpoint(runId, body, run)
-        : kind === "observe" ? await observeCheckpoint(runId, body, run)
-          : (() => { throw invalidRequest('kind must be "register" or "observe".'); })();
 
     const status =
       result.status === "REJECTED"

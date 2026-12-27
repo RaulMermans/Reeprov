@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
 import { authorizeRequest, AccessControlError } from "@/lib/auth/accessControl";
+import { requireRunAccess } from "@/lib/auth/runAccess";
 import { inlinePayloads } from "@/lib/core/capture/payloads";
 import { getCanonicalRun } from "@/lib/core/capture/persistence";
 
@@ -20,8 +21,9 @@ interface RouteParams {
 
 export async function GET(request: Request, { params }: RouteParams) {
   try {
-    await authorizeRequest(request, { capability: "DASHBOARD_READ" });
+    const auth = await authorizeRequest(request, { capability: "PROJECT_CONTENT" });
     const { runId } = await params;
+    await requireRunAccess(auth, runId);
 
     const canonical = await getCanonicalRun(runId);
     if (!canonical) {

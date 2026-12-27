@@ -9,11 +9,13 @@
  * (one pool per container lifetime).
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 
 type Sql = ReturnType<typeof postgres>;
 
 let _sql: Sql | null = null;
+const transaction = new AsyncLocalStorage<Sql>();
 
 /**
  * Returns true if a DATABASE_URL environment variable is configured.
@@ -46,12 +48,15 @@ export function sslModeFor(url: string): false | "require" | "verify-full" | "pr
 }
 
 /**
- * Returns the shared postgres.js client.
+ * Returns the shared postgres.js client, or the surrounding transaction, so
+ * that every store called inside one takes part in it.
  * Throws if DATABASE_URL is not configured.
  *
  * SSL handling: see sslModeFor.
  */
 export function getDb(): Sql {
+  const current = transaction.getStore();
+  if (current) return current;
   if (_sql) return _sql;
 
   const url = process.env["DATABASE_URL"];
@@ -92,4 +97,19 @@ export async function closeDb(): Promise<void> {
   const sql = _sql;
   _sql = null;
   await sql.end({ timeout: 5 });
+}
+
+/** The transaction this call chain runs in, if any. */
+export const currentTransaction = (): Sql | undefined => transaction.getStore();
+
+/** Runs `fn` outside the surrounding transaction. */
+export const leaveTransaction = <T>(fn: () => T): T => transaction.exit(fn);
+
+/**
+ * Runs `fn` in one database transaction, or in the surrounding one. A failed
+ * statement always rolls the whole transaction back, even when a store caught it.
+ */
+export async function runInTransaction<T>(fn: () => Promise<T>): Promise<T> {
+  if (transaction.getStore()) return fn();
+  return (await getDb().begin((tx) => transaction.run(tx as unknown as Sql, fn))) as T;
 }

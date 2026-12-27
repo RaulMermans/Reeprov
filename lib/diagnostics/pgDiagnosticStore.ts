@@ -6,7 +6,7 @@
  *
  * Retention: on every insert, rows older than DIAGNOSTIC_RETENTION_MS for the
  * same projectId are deleted, and only the MAX_DIAGNOSTICS_PER_PROJECT most
- * recent rows per projectId are kept. Cleanup is best-effort and non-fatal —
+ * recent rows per projectId (or without one) are kept. Cleanup is best-effort and non-fatal —
  * a cleanup failure never blocks the insert from succeeding.
  */
 
@@ -66,25 +66,24 @@ export const pgDiagnosticStore: DiagnosticStore = {
     `;
 
     // Best-effort retention cleanup. Never blocks the write above.
-    if (input.projectId) {
-      try {
-        const cutoff = new Date(Date.now() - DIAGNOSTIC_RETENTION_MS);
-        await sql`
-          DELETE FROM ap_ingest_diagnostics
-          WHERE project_id = ${input.projectId} AND created_at < ${cutoff}
-        `;
-        await sql`
-          DELETE FROM ap_ingest_diagnostics
-          WHERE diagnostic_id IN (
-            SELECT diagnostic_id FROM ap_ingest_diagnostics
-            WHERE project_id = ${input.projectId}
-            ORDER BY created_at DESC
-            OFFSET ${MAX_DIAGNOSTICS_PER_PROJECT}
-          )
-        `;
-      } catch (err) {
-        console.error("[diagnostics] retention cleanup failed:", err);
-      }
+    const projectId = input.projectId ?? null;
+    try {
+      const cutoff = new Date(Date.now() - DIAGNOSTIC_RETENTION_MS);
+      await sql`
+        DELETE FROM ap_ingest_diagnostics
+        WHERE project_id IS NOT DISTINCT FROM ${projectId} AND created_at < ${cutoff}
+      `;
+      await sql`
+        DELETE FROM ap_ingest_diagnostics
+        WHERE diagnostic_id IN (
+          SELECT diagnostic_id FROM ap_ingest_diagnostics
+          WHERE project_id IS NOT DISTINCT FROM ${projectId}
+          ORDER BY created_at DESC
+          OFFSET ${MAX_DIAGNOSTICS_PER_PROJECT}
+        )
+      `;
+    } catch (err) {
+      console.error("[diagnostics] retention cleanup failed:", err);
     }
 
     return rowToDiagnostic(rows[0] as Record<string, unknown>);
@@ -93,26 +92,14 @@ export const pgDiagnosticStore: DiagnosticStore = {
   async listDiagnostics(filters): Promise<IngestDiagnostic[]> {
     await ensureSchema();
     const sql = getDb();
-    const limit = filters?.limit && filters.limit > 0 ? filters.limit : 20;
-
-    // Query a broader window ordered by recency, then apply filters in JS
-    // (consistent with pgIntegrationStore.listIntegrations), so combined
-    // projectId + integrationId filters behave as AND, not either/or.
     const rows = await sql`
       SELECT * FROM ap_ingest_diagnostics
+      WHERE TRUE
+        ${filters?.projectId ? sql`AND project_id = ${filters.projectId}` : sql``}
+        ${filters?.integrationId ? sql`AND integration_id = ${filters.integrationId}` : sql``}
       ORDER BY created_at DESC
-      LIMIT ${Math.max(limit * 5, 200)}
+      ${filters?.limit && filters.limit > 0 ? sql`LIMIT ${filters.limit}` : sql``}
     `;
-
-    let items = rows.map((r) => rowToDiagnostic(r as Record<string, unknown>));
-
-    if (filters?.projectId) {
-      items = items.filter((d) => d.projectId === filters.projectId);
-    }
-    if (filters?.integrationId) {
-      items = items.filter((d) => d.integrationId === filters.integrationId);
-    }
-
-    return items.slice(0, limit);
+    return rows.map((r) => rowToDiagnostic(r as Record<string, unknown>));
   },
 };

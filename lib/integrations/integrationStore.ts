@@ -10,7 +10,7 @@
  * Fails gracefully if the filesystem is read-only (e.g. Vercel production).
  */
 
-import { access, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readdir, stat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateIntegrationId } from "./integrationId";
 import { generateRawIngestKey, hashIngestKey, previewIngestKey } from "./ingestKey";
@@ -24,89 +24,54 @@ import {
   type UpdateIntegrationInput,
 } from "./integrationTypes";
 
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
-import { withRunLock } from "@/lib/storage/runLock";
+import { readOwnedJson, removeOwnedJson, writeOwnedJson } from "@/lib/storage/fileKey";
+import { indexFile, settleStore, storeRoot, withStoreTransaction } from "@/lib/storage/storeTransaction";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
-function storeDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "integrations");
-}
-
-function indexPath(): string {
-  return join(storeDir(), "index.json");
-}
-
-function safeId(id: string): string {
-  return id.replace(/[^a-z0-9_-]/gi, "");
-}
-
-function integrationPath(integrationId: string): string {
-  return join(storeDir(), `${safeId(integrationId)}.json`);
-}
+const storeDir = () => join(storeRoot(), "integrations");
+const idOf = (saved: ProjectIntegration) => saved?.integrationId;
 
 /**
  * Every change reads the store, then writes it. Unserialized, a run arriving
  * while a key is revoked could write the old key back.
  */
 const locked = <A extends unknown[], T>(change: (...args: A) => Promise<T>) =>
-  (...args: A): Promise<T> => withRunLock(join(storeDir(), ".locks"), "integrations", () => change(...args));
+  (...args: A): Promise<T> => withStoreTransaction(["integrations"], () => change(...args));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function ensureStoreDir(): Promise<void> {
-  const dir = storeDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
-  }
-}
-
-async function readIndex(): Promise<ProjectIntegration[]> {
-  try {
-    const raw = await readFile(indexPath(), "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) return parsed as ProjectIntegration[];
-    return [];
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
-}
-
-async function writeIndex(entries: ProjectIntegration[]): Promise<void> {
-  const tmp = `${indexPath()}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
-  await writeFile(tmp, JSON.stringify(entries, null, 2), "utf8");
-  await rename(tmp, indexPath());
-}
+const index = indexFile<ProjectIntegration>({
+  path: () => join(storeDir(), "index.json"),
+  idField: "integrationId",
+  async rebuild() {
+    const names = await readdir(storeDir()).catch(() => [] as string[]);
+    const saved = await Promise.all(names.filter((name) => name.endsWith(".json") && name !== "index.json").map(async (name) => {
+      try {
+        const value = JSON.parse(await readFile(join(storeDir(), name), "utf8")) as ProjectIntegration;
+        return typeof value.projectId === "string" ? [value] : [];
+      } catch {
+        return [];
+      }
+    }));
+    const found = saved.flat().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    // A damaged list with nothing to rebuild it from must not look like a store without projects.
+    if (found.length === 0 && await stat(join(storeDir(), "index.json")).catch(() => null)) {
+      throw new Error("The list of projects is damaged and no project file is left to rebuild it from. Restore the integrations folder from a backup.");
+    }
+    return found;
+  },
+});
+const readIndex = index.read;
 
 async function readSavedIntegration(integrationId: string): Promise<ProjectIntegration | null> {
-  try {
-    const raw = await readFile(integrationPath(integrationId), "utf8");
-    return JSON.parse(raw) as ProjectIntegration;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
+  await settleStore();
+  return readOwnedJson<ProjectIntegration>(storeDir(), integrationId, ".json", idOf);
 }
 
 async function writeSavedIntegration(integration: ProjectIntegration): Promise<void> {
-  const target = integrationPath(integration.integrationId);
-  const tmp = `${target}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
-  await writeFile(tmp, JSON.stringify(integration, null, 2), "utf8");
-  await rename(tmp, target);
-}
-
-async function upsertIndex(integration: ProjectIntegration): Promise<void> {
-  const existing = await readIndex();
-  const filtered = existing.filter((e) => e.integrationId !== integration.integrationId);
-  await writeIndex([integration, ...filtered]);
+  await writeOwnedJson(storeDir(), integration.integrationId, ".json", idOf, integration);
+  await index.put(integration);
 }
 
 // ── File-backed implementation ────────────────────────────────────────────────
@@ -114,7 +79,6 @@ async function upsertIndex(integration: ProjectIntegration): Promise<void> {
 export const fileIntegrationStore: IntegrationStore = {
 
   createIntegration: locked(async (input: CreateIntegrationInput): Promise<ProjectIntegration> => {
-    await ensureStoreDir();
 
     const now = new Date().toISOString();
     const integrationId = generateIntegrationId();
@@ -136,7 +100,6 @@ export const fileIntegrationStore: IntegrationStore = {
     };
 
     await writeSavedIntegration(integration);
-    await upsertIndex(integration);
 
     return integration;
   }),
@@ -167,8 +130,8 @@ export const fileIntegrationStore: IntegrationStore = {
 
   async getIntegrationByProjectId(projectId: string): Promise<ProjectIntegration | null> {
     try {
-      const index = await readIndex();
-      const match = index.find((e) => e.projectId === projectId);
+      const all = await readIndex();
+      const match = all.find((e) => e.projectId === projectId);
       if (!match) return null;
       return readSavedIntegration(match.integrationId);
     } catch {
@@ -195,7 +158,6 @@ export const fileIntegrationStore: IntegrationStore = {
       };
 
       await writeSavedIntegration(updated);
-      await upsertIndex(updated);
       return updated;
     } catch {
       return null;
@@ -204,10 +166,8 @@ export const fileIntegrationStore: IntegrationStore = {
 
   deleteIntegration: locked(async (integrationId: string): Promise<boolean> => {
     try {
-      await unlink(integrationPath(integrationId));
-      const existing = await readIndex();
-      await writeIndex(existing.filter((e) => e.integrationId !== integrationId));
-      return true;
+      await index.remove(integrationId);
+      return await removeOwnedJson<ProjectIntegration>(storeDir(), integrationId, ".json", idOf);
     } catch {
       return false;
     }
@@ -218,12 +178,11 @@ export const fileIntegrationStore: IntegrationStore = {
     opts: { runId?: string; runStatus?: string },
   ): Promise<ProjectIntegration | null> => {
     try {
-      const index = await readIndex();
-      const match = index.find((e) => e.projectId === projectId);
+      const all = await readIndex();
+      const match = all.find((e) => e.projectId === projectId);
 
       if (!match) {
         // Auto-create a lightweight integration for this project.
-        await ensureStoreDir();
         const now = new Date().toISOString();
         const integrationId = generateIntegrationId();
         const newIntegration: ProjectIntegration = {
@@ -240,7 +199,6 @@ export const fileIntegrationStore: IntegrationStore = {
           updatedAt: now,
         };
         await writeSavedIntegration(newIntegration);
-        await upsertIndex(newIntegration);
         return newIntegration;
       }
 
@@ -262,7 +220,6 @@ export const fileIntegrationStore: IntegrationStore = {
       };
 
       await writeSavedIntegration(updated);
-      await upsertIndex(updated);
       return updated;
     } catch {
       return null;
@@ -282,7 +239,6 @@ export const fileIntegrationStore: IntegrationStore = {
     };
 
     await writeSavedIntegration(updated);
-    await upsertIndex(updated);
     return { integration: updated, rawKey };
   }),
 
@@ -298,13 +254,12 @@ export const fileIntegrationStore: IntegrationStore = {
     };
 
     await writeSavedIntegration(updated);
-    await upsertIndex(updated);
     return updated;
   }),
 
   async findByIngestKeyHash(hash: string): Promise<ProjectIntegration | null> {
-    const index = await readIndex();
-    const match = index.find((e) => e.ingestKeyHash === hash);
+    const all = await readIndex();
+    const match = all.find((e) => e.ingestKeyHash === hash);
     if (!match) return null;
     return readSavedIntegration(match.integrationId);
   },

@@ -1,0 +1,105 @@
+{
+  "result": "pass",
+  "finished_at": "2026-12-26T23:02:33.261Z",
+  "node": "v22.24.0",
+  "scenarios": [
+    {
+      "scenario": "both start on one database",
+      "server_a": "starts",
+      "server_b": "starts",
+      "durable_outcome": "both ready",
+      "result": "pass"
+    },
+    {
+      "scenario": "the same start sent to both",
+      "server_a": "start",
+      "server_b": "the same start",
+      "durable_outcome": "one run; 1 created, 5 existing",
+      "result": "pass"
+    },
+    {
+      "scenario": "conflicting records under one id",
+      "server_a": "a call",
+      "server_b": "another call with its id",
+      "durable_outcome": "the acknowledged one is stored, the other was refused",
+      "result": "pass"
+    },
+    {
+      "scenario": "completion against failure",
+      "server_a": "complete",
+      "server_b": "fail",
+      "durable_outcome": "one outcome, the same on both servers",
+      "result": "pass"
+    },
+    {
+      "scenario": "duplicate records",
+      "server_a": "event and call",
+      "server_b": "the same event and call",
+      "durable_outcome": "each stored once, the other answered as a duplicate",
+      "result": "pass"
+    },
+    {
+      "scenario": "concurrent ingestion into one run",
+      "server_a": "30 requests",
+      "server_b": "30 requests",
+      "durable_outcome": "60 records, one unbroken sequence, every payload readable from either server",
+      "result": "pass"
+    },
+    {
+      "scenario": "concurrent checkpoint registration",
+      "server_a": "10 checkpoints",
+      "server_b": "10 checkpoints, one shared id",
+      "durable_outcome": "19 checkpoints; the second state under one id was refused",
+      "result": "pass"
+    },
+    {
+      "scenario": "one challenge for two results",
+      "server_a": "a result",
+      "server_b": "another result with its challenge",
+      "durable_outcome": "the challenge was used once",
+      "result": "pass"
+    },
+    {
+      "scenario": "reads on the other server at once",
+      "server_a": "writes",
+      "server_b": "reads after each acknowledgement",
+      "durable_outcome": "10 of 10 acknowledged writes visible",
+      "result": "pass"
+    },
+    {
+      "scenario": "concurrent replay submissions",
+      "server_a": "a signed result",
+      "server_b": "the same result, and another",
+      "durable_outcome": "each result once, signed; changed content under a stored id refused",
+      "result": "pass"
+    },
+    {
+      "scenario": "credential revocation",
+      "server_a": "revokes",
+      "server_b": "uses the credential",
+      "durable_outcome": "refused on the other server with the next request",
+      "result": "pass"
+    },
+    {
+      "scenario": "a locked browser session",
+      "server_a": "locks",
+      "server_b": "uses the session",
+      "durable_outcome": "refused on the other server with the next request",
+      "result": "pass"
+    },
+    {
+      "scenario": "project deletion during ingestion",
+      "server_a": "deletes the project",
+      "server_b": "writes to it",
+      "durable_outcome": "nothing left or recreated; keys refused at once; the other project untouched",
+      "result": "pass"
+    },
+    {
+      "scenario": "one server is killed while both write",
+      "server_a": "killed, restarted with an empty directory",
+      "server_b": "goes on",
+      "durable_outcome": "68 acknowledged writes, all stored; the survivor was not blocked",
+      "result": "pass"
+    }
+  ]
+}

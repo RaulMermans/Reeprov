@@ -7,16 +7,19 @@
  *     {reportId}.json    — full SavedReport
  *
  * This implementation is swappable: callers depend only on ReportStore.
- * Fails gracefully if the filesystem is read-only (e.g. Vercel production).
+ * A save on a read-only file system answers `saved: false`. A damaged report is
+ * an error when it is read, never "not found".
  */
 
-import { access, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ScanReport } from "@/lib/scanner/types";
 import { buildSavedReportSummary, type ReportStore, type SavedReport, type SavedReportSummary, type SaveResult } from "./reportTypes";
 
 import { getReeprovEnv } from "@/lib/config/env";
 import { getReeprovHome } from "@/lib/storage/dataPath";
+import { readOwnedJson, removeOwnedJson, writeOwnedJson } from "@/lib/storage/fileKey";
+import { indexFile, settleStore, withStoreTransaction } from "@/lib/storage/storeTransaction";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
@@ -34,41 +37,24 @@ function storeDir(): string {
   return join(getReeprovHome(), "reports");
 }
 
-function indexPath(): string {
-  return join(storeDir(), "index.json");
-}
+const reportIdOf = (report: SavedReport) => report?.reportId;
 
-function reportPath(reportId: string): string {
-  // Safety: only allow safe ID characters to prevent path traversal.
-  const safe = reportId.replace(/[^a-z0-9_-]/gi, "");
-  return join(storeDir(), `${safe}.json`);
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-async function ensureStoreDir(): Promise<void> {
-  const dir = storeDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
+async function rebuildIndex(): Promise<SavedReportSummary[]> {
+  const reports: SavedReport[] = [];
+  for (const name of await readdir(storeDir()).catch(() => [] as string[])) {
+    if (!name.endsWith(".json") || name === "index.json") continue;
+    try {
+      const report = JSON.parse(await readFile(join(storeDir(), name), "utf8")) as SavedReport;
+      buildSavedReportSummary(report);
+      reports.push(report);
+    } catch {
+      // not a readable report
+    }
   }
+  return reports.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).map(buildSavedReportSummary);
 }
 
-async function readIndex(): Promise<SavedReportSummary[]> {
-  try {
-    const raw = await readFile(indexPath(), "utf8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (Array.isArray(parsed)) return parsed as SavedReportSummary[];
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-async function writeIndex(entries: SavedReportSummary[]): Promise<void> {
-  await writeFile(indexPath(), JSON.stringify(entries, null, 2), "utf8");
-}
+const index = indexFile<SavedReportSummary>({ path: () => join(storeDir(), "index.json"), idField: "reportId", rebuild: rebuildIndex });
 
 // ── File-backed implementation ────────────────────────────────────────────────
 
@@ -76,62 +62,32 @@ export const fileReportStore: ReportStore = {
   async saveReport(report: ScanReport): Promise<SaveResult> {
     const reportId = report.reportId;
     const savedAt = new Date().toISOString();
-
     try {
-      await ensureStoreDir();
-
-      const savedReport: SavedReport = { ...report, savedAt };
-      await writeFile(reportPath(reportId), JSON.stringify(savedReport, null, 2), "utf8");
-
-      const summary = buildSavedReportSummary(report);
-      const existing = await readIndex();
-      // Remove any previous entry with the same reportId (idempotent upsert).
-      const filtered = existing.filter((e) => e.reportId !== reportId);
-      // Prepend so newest is first.
-      await writeIndex([summary, ...filtered]);
-
+      await withStoreTransaction([`report:${reportId}`], async () => {
+        await writeOwnedJson<SavedReport>(storeDir(), reportId, ".json", reportIdOf, { ...report, savedAt });
+        await index.put(buildSavedReportSummary(report));
+      });
       return { saved: true, reportId, savedAt };
     } catch (err) {
-      const warning =
-        err instanceof Error ? err.message : "Unknown persistence error";
-      return { saved: false, reportId, warning };
+      return { saved: false, reportId, warning: err instanceof Error ? err.message : "Unknown persistence error" };
     }
   },
 
-  async listReports(
-    filters?: { projectId?: string; limit?: number },
-  ): Promise<SavedReportSummary[]> {
-    try {
-      let entries = await readIndex();
-      if (filters?.projectId) {
-        entries = entries.filter((e) => e.projectId === filters.projectId);
-      }
-      if (filters?.limit && filters.limit > 0) {
-        entries = entries.slice(0, filters.limit);
-      }
-      return entries;
-    } catch {
-      return [];
-    }
+  async listReports(filters?: { projectId?: string; limit?: number }): Promise<SavedReportSummary[]> {
+    const entries = (await index.read()).filter((e) => !filters?.projectId || e.projectId === filters.projectId);
+    return filters?.limit && filters.limit > 0 ? entries.slice(0, filters.limit) : entries;
   },
 
   async getReport(reportId: string): Promise<SavedReport | null> {
-    try {
-      const raw = await readFile(reportPath(reportId), "utf8");
-      return JSON.parse(raw) as SavedReport;
-    } catch {
-      return null;
-    }
+    await settleStore();
+    return readOwnedJson<SavedReport>(storeDir(), reportId, ".json", reportIdOf);
   },
 
   async deleteReport(reportId: string): Promise<boolean> {
-    try {
-      await unlink(reportPath(reportId));
-      const existing = await readIndex();
-      await writeIndex(existing.filter((e) => e.reportId !== reportId));
-      return true;
-    } catch {
-      return false;
-    }
+    return withStoreTransaction([`report:${reportId}`], async () => {
+      const removed = await removeOwnedJson<SavedReport>(storeDir(), reportId, ".json", reportIdOf);
+      if (removed) await index.remove(reportId);
+      return removed;
+    });
   },
 };

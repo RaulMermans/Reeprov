@@ -111,60 +111,29 @@ export const pgReportStore: ReportStore = {
   async listReports(
     filters?: { projectId?: string; limit?: number },
   ): Promise<SavedReportSummary[]> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const limit = filters?.limit && filters.limit > 0 ? filters.limit : 50;
-
-      if (filters?.projectId) {
-        const rows = await sql`
-          SELECT report_id, project_id, repo_name, source_type,
-                 overall_score, health_status, report_version, scanner_version,
-                 generated_at, saved_at, finding_counts, detected_counts
-          FROM ap_reports
-          WHERE project_id = ${filters.projectId}
-          ORDER BY saved_at DESC
-          LIMIT ${limit}
-        `;
-        return rows.map((r) => rowToSummary(r as Record<string, unknown>));
-      }
-
-      const rows = await sql`
-        SELECT report_id, project_id, repo_name, source_type,
-               overall_score, health_status, report_version, scanner_version,
-               generated_at, saved_at, finding_counts, detected_counts
-        FROM ap_reports
-        ORDER BY saved_at DESC
-        LIMIT ${limit}
-      `;
-      return rows.map((r) => rowToSummary(r as Record<string, unknown>));
-    } catch {
-      return [];
-    }
+    await ensureSchema();
+    const sql = getDb();
+    const rows = await sql`
+      SELECT report_id, project_id, repo_name, source_type,
+             overall_score, health_status, report_version, scanner_version,
+             generated_at, saved_at, finding_counts, detected_counts
+      FROM ap_reports
+      WHERE TRUE ${filters?.projectId ? sql`AND project_id = ${filters.projectId}` : sql``}
+      ORDER BY saved_at DESC, report_id DESC
+      ${filters?.limit && filters.limit > 0 ? sql`LIMIT ${filters.limit}` : sql``}
+    `;
+    return rows.map((r) => rowToSummary(r as Record<string, unknown>));
   },
 
   async getReport(reportId: string): Promise<SavedReport | null> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = await sql`
-        SELECT * FROM ap_reports WHERE report_id = ${reportId} LIMIT 1
-      `;
-      if (rows.length === 0) return null;
-      return rowToSavedReport(rows[0] as Record<string, unknown>);
-    } catch {
-      return null;
-    }
+    await ensureSchema();
+    const rows = await getDb()`SELECT * FROM ap_reports WHERE report_id = ${reportId} LIMIT 1`;
+    return rows.length === 0 ? null : rowToSavedReport(rows[0] as Record<string, unknown>);
   },
 
   async deleteReport(reportId: string): Promise<boolean> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const result = await sql`DELETE FROM ap_reports WHERE report_id = ${reportId}`;
-      return (result.count ?? 0) > 0;
-    } catch {
-      return false;
-    }
+    await ensureSchema();
+    const result = await getDb()`DELETE FROM ap_reports WHERE report_id = ${reportId}`;
+    return (result.count ?? 0) > 0;
   },
 };

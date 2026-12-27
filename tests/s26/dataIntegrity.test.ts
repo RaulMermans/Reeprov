@@ -260,6 +260,7 @@ describe.skipIf(!PG_URL)("PostgreSQL migration", () => {
       await migrate();
       await startRun("old", "p");
       await db.unsafe(`
+        DROP TABLE ap_schema_migrations;
         ALTER TABLE ap_trace_events DROP COLUMN agent_id, DROP COLUMN parent_event_id, DROP COLUMN ingest_seq;
         ALTER TABLE ap_tool_calls DROP COLUMN metadata, DROP COLUMN ingest_seq;
         ALTER TABLE ap_eval_results DROP COLUMN metadata, DROP COLUMN ingest_seq;

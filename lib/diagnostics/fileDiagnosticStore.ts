@@ -7,10 +7,9 @@
  * Retention: on every write, entries older than DIAGNOSTIC_RETENTION_MS are
  * pruned, and only the MAX_DIAGNOSTICS_PER_PROJECT most recent entries are
  * kept per projectId (entries without a projectId are capped globally).
- * Fails gracefully if the filesystem is read-only.
  */
 
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { generateDiagnosticId } from "./diagnosticId";
 import { redactDiagnosticMessage } from "./redact";
@@ -22,29 +21,10 @@ import {
   type RecordDiagnosticInput,
 } from "./diagnosticTypes";
 
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
+import { writeFileAtomic } from "@/lib/storage/runLock";
+import { storeRoot, withStoreTransaction } from "@/lib/storage/storeTransaction";
 
-function storeDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "diagnostics");
-}
-
-function indexPath(): string {
-  return join(storeDir(), "index.json");
-}
-
-async function ensureStoreDir(): Promise<void> {
-  const dir = storeDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
-  }
-}
+const indexPath = () => join(storeRoot(), "diagnostics", "index.json");
 
 async function readIndex(): Promise<IngestDiagnostic[]> {
   try {
@@ -58,7 +38,7 @@ async function readIndex(): Promise<IngestDiagnostic[]> {
 }
 
 async function writeIndex(entries: IngestDiagnostic[]): Promise<void> {
-  await writeFile(indexPath(), JSON.stringify(entries, null, 2), "utf8");
+  await writeFileAtomic(indexPath(), JSON.stringify(entries, null, 2));
 }
 
 /** Prunes by age, then caps per-project (or global, for entries with no projectId). */
@@ -80,8 +60,6 @@ function applyRetention(entries: IngestDiagnostic[]): IngestDiagnostic[] {
 
 export const fileDiagnosticStore: DiagnosticStore = {
   async recordDiagnostic(input: RecordDiagnosticInput): Promise<IngestDiagnostic> {
-    await ensureStoreDir();
-
     const diagnostic: IngestDiagnostic = {
       diagnosticId: generateDiagnosticId(),
       integrationId: input.integrationId,
@@ -95,9 +73,7 @@ export const fileDiagnosticStore: DiagnosticStore = {
       createdAt: new Date().toISOString(),
     };
 
-    const existing = await readIndex();
-    const next = applyRetention([diagnostic, ...existing]);
-    await writeIndex(next);
+    await withStoreTransaction(["diagnostics"], async () => writeIndex(applyRetention([diagnostic, ...await readIndex()])));
 
     return diagnostic;
   },

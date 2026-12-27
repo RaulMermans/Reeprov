@@ -28,21 +28,6 @@ const comparisons = recordCollection<RunComparison>({
     schema_version: c.schema_version,
     created_at: c.created_at,
   }),
-  children: async (sql, c) => {
-    for (const div of c.divergences) {
-      await sql`
-        INSERT INTO ap_comparison_divergences (
-          divergence_id, comparison_id, dimension, severity, deterministic, causal_status,
-          description, divergence_data, created_at
-        ) VALUES (
-          ${div.divergence_id}, ${c.comparison_id}, ${div.dimension}, ${div.severity ?? "info"},
-          ${div.deterministic ?? true}, ${div.causal_status ?? "OBSERVED_DIFFERENCE"},
-          ${div.description}, ${sql.json(div as never)}, ${c.created_at}
-        )
-        ON CONFLICT (divergence_id) DO NOTHING
-      `;
-    }
-  },
 });
 
 /** Saves a canonical RunComparison artifact. */

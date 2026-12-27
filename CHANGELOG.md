@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Security
+- Read-only keys (`ree_read_…`) and runner credentials (`ree_run_…`) for one project, with expiry and revocation. A runner or an application no longer needs the owner's access key.
+- Replay and fork results can be signed with an Ed25519 key that stays on the runner. A runner credential must sign. Results without a signature, and all earlier ones, are shown as unsigned.
+- A stored replay id cannot be reused for other content (409). It used to be overwritten.
+- Locking a session holds on every server and after a restart.
+- A key that is revoked while its request runs cannot store anything.
 - An uploaded replay or fork is compared with the stored recording. One that names calls, state, output or an adapter that the recording does not have is refused (422). Before, a made-up "verified" replay was stored.
 - `personal_local` trusts the network connection, not the `Host` header. A server started without the launcher on a public address no longer lets in remote callers who forge one. Requests from other sites in a local browser are refused.
 - `DELETE /api/projects/{id}` requires `?confirmation=<project id>`. Without it the answer is 400 `confirmation_required`; with another value, 400 `confirmation_mismatch`.
@@ -19,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PostgreSQL connections follow `sslmode`; remote hosts use TLS by default.
 
 ### Changed
+- One request is stored whole or not at all, on files and PostgreSQL: the run, its evidence, its payloads and its index.
+- Events are canonical evidence as soon as they are acknowledged. Runs of agents that died stay visibly unfinished.
+- Damaged evidence answers 409 `evidence_corrupted`. It used to read as an older or missing record.
+- The first outcome of a run stays. A repeated completion is a duplicate.
+- An identical call that is sent again without a `sequenceIndex` is a duplicate, not a conflict.
+- PostgreSQL has schema versions. The upgrade is automatic and only adds. **Back up first and stop all earlier servers**: [instructions](docs/operations/migration-and-recovery.md).
+- With PostgreSQL, servers no longer keep local copies of evidence.
+- Run ids that differ only in case have different files. Files of earlier releases stay readable.
 - `POST /api/traces/boundaries` reads every field in camelCase and snake_case. Contradictory names, unknown fields and a missing type are refused with a code. A boundary without input or outcome is stored as not replayable, with a warning.
 - A replay that is refused before the host starts reports its reasons in `limitations` and no divergence.
 - A replay self-check of a recording reports 0 executed steps: no host ran.
@@ -32,6 +45,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The evidence panel labels a passing verdict that nobody observed as "asserted".
 
 ### Added
+- `GET /api/runs/{id}/reliability`: the state of the evidence, evaluations, replays and gates, and who produced what, without recorded content.
+- `reeprov runner-key`, `reeprov credentials` and `reeprov storage verify | gc | quarantine`.
+- `npm run test:crash` kills real servers at chosen writes. `npm run test:two-servers` runs two servers on one database.
 - [Replay contracts](docs/replay/host-contract.md) 1.0, `GET /api/contracts`, `GET /api/runs/{id}/replay-eligibility` and `reeprov host-describe`.
 - Host replay and forks handle failed calls, retries, streams and interrupted runs. An adapter module can export `createCandidateDependencies()` for model calls that only a fork makes.
 - Three example agents: `branching-recovery`, `streaming-interrupted` and `minimal-host-adapter`.

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { mergeAuthHeaders } from "@/lib/auth/internalKey";
 import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
+import type { EvidenceTrust } from "@/lib/core/trust/evidenceTrust";
 import type { ReplayResult } from "@/lib/core/replay/contracts";
 import { deriveExecutionStates, type ExecutionStateLabel } from "@/lib/dashboard/executionState";
 
@@ -20,28 +21,35 @@ const STATE_TONE: Record<ExecutionStateLabel, "success" | "info" | "warning" | "
 function useRunEvidence(runId: string) {
   const [artifact, setArtifact] = useState<RunArtifact | null>(null);
   const [replays, setReplays] = useState<ReplayResult[]>([]);
+  const [damaged, setDamaged] = useState(false);
+  const [trust, setTrust] = useState<Record<string, EvidenceTrust>>({});
   useEffect(() => {
     let cancelled = false;
     const headers = mergeAuthHeaders();
     Promise.all([
-      fetch(`/api/runs/${encodeURIComponent(runId)}/canonical`, { headers }).then((r) => (r.ok ? r.json() : null)),
+      fetch(`/api/runs/${encodeURIComponent(runId)}/canonical`, { headers }).then(async (r) => {
+        if (!cancelled && r.status === 409) setDamaged((await r.json().catch(() => ({}))).error === "evidence_corrupted");
+        return r.ok ? r.json() : null;
+      }),
       fetch(`/api/runs/${encodeURIComponent(runId)}/replays`, { headers }).then((r) => (r.ok ? r.json() : { replays: [] })),
     ])
       .then(([canonical, replayData]) => {
         if (cancelled) return;
         setArtifact(canonical);
         setReplays(replayData?.replays ?? []);
+        setTrust(replayData?.trust ?? {});
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [runId]);
-  return { artifact, replays };
+  return { artifact, replays, trust, damaged };
 }
 
 export function ExecutionStateBadges({ runId }: { runId: string }) {
-  const { artifact, replays } = useRunEvidence(runId);
+  const { artifact, replays, damaged } = useRunEvidence(runId);
+  if (damaged) return <Badge tone="danger" title="The recorded evidence does not match its checksum. It cannot be replayed, evaluated or gated." data-testid="evidence-damaged">Evidence damaged</Badge>;
   if (!artifact) return null;
   return (
     <>
@@ -54,8 +62,22 @@ export function ExecutionStateBadges({ runId }: { runId: string }) {
   );
 }
 
+/** Says who sent the result. A signature is no verdict, so it never has the colour of one. */
+function AttributionBadge({ attribution }: { attribution: EvidenceTrust["attribution"] | undefined }) {
+  if (!attribution || attribution.status === "NOT_APPLICABLE") return null;
+  const label = attribution.status === "SIGNED"
+    ? `Signed by ${attribution.runner_name}${attribution.key_revoked ? ` (key revoked: ${attribution.key_revoked.reason.toLowerCase()})` : ""}`
+    : attribution.status === "UNSIGNED" ? "Unsigned" : "Signature no longer valid";
+  const tone = attribution.status === "SIGNATURE_NO_LONGER_VALID" || attribution.key_revoked?.reason === "COMPROMISED" ? "danger" : "neutral";
+  return (
+    <Badge tone={tone} title="Shows which registered key signed this result. It does not show that the result is true." data-testid="replay-attribution">
+      {label}
+    </Badge>
+  );
+}
+
 export function ReplaysPanel({ runId }: { runId: string }) {
-  const { replays } = useRunEvidence(runId);
+  const { replays, trust } = useRunEvidence(runId);
   return (
     <div className="grid gap-4" data-testid="replays-panel">
       <Card className="p-5">
@@ -86,6 +108,7 @@ export function ReplaysPanel({ runId }: { runId: string }) {
             <Badge tone={replay.host_execution?.kind === "HOST_REEXECUTED" ? "info" : "warning"} data-testid="replay-execution-kind">
               {replay.host_execution?.kind === "HOST_REEXECUTED" ? "Host code re-executed" : "Recorded self-check (no host code ran)"}
             </Badge>
+            <AttributionBadge attribution={trust[replay.replay_id]?.attribution} />
           </div>
           <dl className="mt-3 grid gap-2 text-xs text-slate-600 sm:grid-cols-4">
             <div><dt className="text-slate-400">Adapter</dt><dd className="font-mono">{replay.host_execution?.adapter ? `${replay.host_execution.adapter.adapter_id}@${replay.host_execution.adapter.adapter_version}` : "—"}</dd></div>

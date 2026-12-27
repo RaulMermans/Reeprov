@@ -8,11 +8,11 @@ This is the only place that states how mature a capability is. Its source is [ca
 
 | Class | Meaning | Count |
 | --- | --- | --- |
-| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 19 |
-| PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 10 |
+| QUALIFIED | Tests drive the real product path, run in hosted CI, and cover failure cases | 23 |
+| PARTIALLY_QUALIFIED | Tests drive the real path, but a stated part of it is untested | 9 |
 | IMPLEMENTED_UNVERIFIED | The code exists; nothing proves the whole path | 4 |
 | EXPERIMENTAL | Usable, may change, not to be relied on | 3 |
-| PLANNED | Not implemented | 2 |
+| PLANNED | Not implemented | 1 |
 | UNSUPPORTED | Not implemented and not promised | 5 |
 | DEPRECATED | Works, will be removed | 1 |
 
@@ -29,7 +29,7 @@ Where the evidence runs:
 - **An accepted request is not stored evidence.** The answer counts every record as accepted, duplicate or rejected. Read it.
 - **A finished evaluation is not a successful task.** It says that the graders ran.
 - **A finished experiment is not an improvement.** That needs replay, comparison and evaluation evidence for the same runs.
-- **Consistent evidence is not authentic evidence.** Hashes show that a record did not change after it arrived, not that it was true.
+- **Consistent evidence is not authentic evidence.** Hashes show that a record did not change after it arrived. A signature shows which key signed a result. Neither shows that it is true.
 - **An external verdict is not an independent verification.** A Moody Blues verdict stays asserted, also when its bundle is consistent.
 - **A local pass is not a hosted pass.** The tables say where each piece of evidence runs.
 
@@ -54,8 +54,9 @@ Where the evidence runs:
 | Capability | Class | Evidence | Runs in | Limits |
 | --- | --- | --- | --- | --- |
 | Redaction before storage (`redaction`) | PARTIALLY_QUALIFIED | [redaction.test.ts](../lib/core/capture/__tests__/redaction.test.ts), [otlp.integrity.test.ts](../tests/s16/otlp.integrity.test.ts) | ci | Pattern-based: a secret in an unknown format is stored as sent. STRUCTURE_ONLY avoids payloads. |
-| File store (`persistence-files`) | QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | One machine. A case-insensitive file system was not tested. |
-| PostgreSQL store (`persistence-postgres`) | PARTIALLY_QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [postgres.test.ts](../tests/s19/postgres.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | PostgreSQL 16, one server process. No managed provider, connection pooler, replica or second server was tested. |
+| File store (`persistence-files`) | QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-crash.mjs](../scripts/qualify-crash.mjs), [recovery.test.ts](../tests/s29/recovery.test.ts), [upgrade.test.ts](../tests/s29/upgrade.test.ts) | ci | One machine. Killed processes were tested at chosen points, power loss was not. |
+| PostgreSQL store (`persistence-postgres`) | QUALIFIED | [dataIntegrity.test.ts](../tests/s26/dataIntegrity.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [postgres.test.ts](../tests/s19/postgres.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-crash.mjs](../scripts/qualify-crash.mjs), [qualify-two-servers.mjs](../scripts/qualify-two-servers.mjs), [upgrade.test.ts](../tests/s29/upgrade.test.ts), [storeContracts.test.ts](../tests/s29/storeContracts.test.ts) | ci | PostgreSQL 16, up to two servers on one database. No managed provider, connection pooler or replica was tested. |
+| Crash recovery (`crash-recovery`) | QUALIFIED | [qualify-crash.mjs](../scripts/qualify-crash.mjs), [recovery.test.ts](../tests/s29/recovery.test.ts) | ci | Killed server processes at the listed points and under load. Not power loss, a full disk or a failed database host. |
 | Execution graph and timeline (`execution-graph`) | PARTIALLY_QUALIFIED | [buildVisualRunGraph.test.ts](../lib/visualGraph/__tests__/buildVisualRunGraph.test.ts), [genericity.test.ts](../lib/visualGraph/__tests__/genericity.test.ts), [connect-agent.spec.ts](../tests/browser/connect-agent.spec.ts) | ci | Timeline playback is not replay. Large runs were not measured. |
 | Context and memory diagnostics (`context-memory-diagnostics`) | EXPERIMENTAL | [contextIntelligence.test.ts](../lib/core/intelligence/__tests__/contextIntelligence.test.ts), [memoryIntelligence.test.ts](../lib/core/intelligence/__tests__/memoryIntelligence.test.ts) | ci | Heuristics on fixtures. No real agent run confirmed their findings. |
 
@@ -64,7 +65,7 @@ Where the evidence runs:
 | Capability | Class | Evidence | Runs in | Limits |
 | --- | --- | --- | --- | --- |
 | Recorded-boundary replay (`replay-recorded`) | QUALIFIED | [replayRuntime.test.ts](../lib/core/replay/__tests__/replayRuntime.test.ts), [runtimeTrust.test.ts](../lib/core/replay/__tests__/runtimeTrust.test.ts), [boundaryResolver.test.ts](../lib/core/replay/__tests__/boundaryResolver.test.ts), [sideEffects.test.ts](../tests/s28/sideEffects.test.ts) | ci | Substitutes recorded outputs. A self-check of the recording is not a re-run of the agent. |
-| Host replay (TypeScript agents) (`replay-host-typescript`) | QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-replay.mjs](../scripts/qualify-replay.mjs), [divergenceCorpus.test.ts](../tests/s28/divergenceCorpus.test.ts), [sideEffects.test.ts](../tests/s28/sideEffects.test.ts) | ci | Qualified on three synthetic reference agents of this repository, with retries, branches, streams and interruptions. No outside integration yet. The server checks that an uploaded result is consistent with the recording; it cannot prove who produced it. |
+| Host replay (TypeScript agents) (`replay-host-typescript`) | QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [qualify-replay.mjs](../scripts/qualify-replay.mjs), [divergenceCorpus.test.ts](../tests/s28/divergenceCorpus.test.ts), [sideEffects.test.ts](../tests/s28/sideEffects.test.ts) | ci | Qualified on three synthetic reference agents of this repository, with retries, branches, streams and interruptions. No outside integration yet. The server checks that a result fits the recording and who signed it; it cannot see whether the host ran. |
 | Host replay (Python agents) (`replay-host-python`) | UNSUPPORTED | [hostRunner.ts](../lib/core/external/hostRunner.ts), [0010-python-host-replay.md](../docs/adr/0010-python-host-replay.md) | nothing | Answers UNSUPPORTED_HOST_LANGUAGE. Not planned for V1. |
 | Operating-system isolation for host code (`replay-isolation`) | UNSUPPORTED | [S13-execution-boundaries.md](../docs/security/S13-execution-boundaries.md) | nothing | Network blocking intercepts Node APIs. Run untrusted code in your own container. |
 | Checkpoint observation (`checkpoint-observation`) | QUALIFIED | [externalReplayFork.test.ts](../tests/s13/externalReplayFork.test.ts), [sdkParity.test.ts](../tests/s13/sdkParity.test.ts) | ci | Says that a checkpoint was reached. Never restorable. |
@@ -76,7 +77,7 @@ Where the evidence runs:
 | --- | --- | --- | --- | --- |
 | Run comparison (`comparison`) | QUALIFIED | [runComparison.test.ts](../lib/core/comparison/__tests__/runComparison.test.ts), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | Finds where runs differ, not why. Both runs must belong to one project. |
 | Investigations and hypotheses (`investigations`) | QUALIFIED | [investigation.test.ts](../tests/s17/investigation.test.ts), [restart.test.ts](../tests/s19/restart.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | One operator. No per-user authorship. |
-| Experiment verification (`experiment-verification`) | PARTIALLY_QUALIFIED | [experiment.test.ts](../tests/s18/experiment.test.ts), [qualification.test.ts](../tests/s18/qualification.test.ts), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The server derives it, partly from what the replay runner reports. Holds for the tested case, not in general. |
+| Experiment verification (`experiment-verification`) | PARTIALLY_QUALIFIED | [experiment.test.ts](../tests/s18/experiment.test.ts), [qualification.test.ts](../tests/s18/qualification.test.ts), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The server derives it, partly from what the replay runner reports, and names who signed that. Holds for the tested case, not in general. |
 | Batch experiment runner (`experiment-batches`) | EXPERIMENTAL | [experimentPlanningAndGovernor.test.ts](../lib/core/experiment/__tests__/experimentPlanningAndGovernor.test.ts), [referenceProofs.test.ts](../lib/core/experiment/__tests__/referenceProofs.test.ts) | ci | Fixture adapters. No paid model was called. |
 
 ## Verify and prevent regression
@@ -87,14 +88,15 @@ Where the evidence runs:
 | Model-graded evaluation (`evals-model-graded`) | IMPLEMENTED_UNVERIFIED | [modelJudge.ts](../lib/core/evals/graders/modelJudge.ts) | nothing | Never run against a model provider in this repository's qualification. |
 | Baselines and regression gate (`regression-gate`) | QUALIFIED | [regressionEngine.test.ts](../lib/core/regression/__tests__/regressionEngine.test.ts), [gatePreconditions.test.ts](../tests/s26/gatePreconditions.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs) | ci | The HTTP route answers 200 for every verdict. CI must read exit_code or use the CLI. |
 | Moody Blues verdicts (`moody-blues-evidence`) | PARTIALLY_QUALIFIED | [__tests__](../lib/integrations/moody-blues/__tests__), [evidenceAuthority.test.ts](../tests/s26/evidenceAuthority.test.ts) | ci | An external assertion. Reeprov checks that a bundle is consistent, not that it is authentic. Moody Blues itself did not run in this qualification. |
-| Signed evidence (`evidence-authenticity`) | PLANNED | [ROADMAP.md](../docs/ROADMAP.md) | nothing | Nothing proves who produced a record beyond the ingest key that sent it. |
+| Signed runner results (`evidence-authenticity`) | QUALIFIED | [attribution.test.ts](../tests/s29/attribution.test.ts), [qualify-replay.mjs](../scripts/qualify-replay.mjs) | ci | Replay and fork results only. A signature names the registered key, not the truth of the result. Captured records are not signed. |
 | Policy drift, capability snapshots and release evidence (`drift-and-release-evidence`) | IMPLEMENTED_UNVERIFIED | [detector.ts](../lib/core/policyDrift/detector.ts), [snapshot.ts](../lib/core/capability/snapshot.ts), [snapshot.ts](../lib/core/releases/snapshot.ts) | nothing | Only policy drift has a unit test. No end-to-end run. |
 
 ## Operate and secure
 
 | Capability | Class | Evidence | Runs in | Limits |
 | --- | --- | --- | --- | --- |
-| Project-scoped ingest keys (`project-scoping`) | QUALIFIED | [ingestIsolation.test.ts](../lib/auth/__tests__/ingestIsolation.test.ts), [credentialLifecycle.route.test.ts](../tests/s15.1/credentialLifecycle.route.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [ingestAuthority.test.ts](../tests/s27/ingestAuthority.test.ts), [projectDeletion.test.ts](../tests/s27/projectDeletion.test.ts) | ci | Scopes writing. The operator's key reads every project. |
+| Project-scoped ingest keys (`project-scoping`) | QUALIFIED | [ingestIsolation.test.ts](../lib/auth/__tests__/ingestIsolation.test.ts), [credentialLifecycle.route.test.ts](../tests/s15.1/credentialLifecycle.route.test.ts), [ingestionConvergence.test.ts](../tests/s26/ingestionConvergence.test.ts), [qualify-golden-lifecycle.mjs](../scripts/qualify-golden-lifecycle.mjs), [ingestAuthority.test.ts](../tests/s27/ingestAuthority.test.ts), [projectDeletion.test.ts](../tests/s27/projectDeletion.test.ts), [scopedAccess.test.ts](../tests/s29/scopedAccess.test.ts) | ci | Agents, applications and runners each have keys for one project. The owner's key reaches every project. |
+| Read-only and runner credentials (`scoped-credentials`) | QUALIFIED | [scopedAccess.test.ts](../tests/s29/scopedAccess.test.ts), [qualify-replay.mjs](../scripts/qualify-replay.mjs) | ci | One project per key. For a backend: there are no short-lived tokens for browsers. |
 | Access modes (`access-modes`) | QUALIFIED | [routeSecurityContract.test.ts](../lib/auth/__tests__/routeSecurityContract.test.ts), [selfHosted.test.ts](../lib/auth/__tests__/selfHosted.test.ts), [accessBoundary.test.ts](../tests/s26/accessBoundary.test.ts), [localTrust.test.ts](../tests/s27/localTrust.test.ts), [qualify-local-trust.mjs](../scripts/qualify-local-trust.mjs) | ci | One owner. personal_local answers only connections from the same machine, however the server was started. Behind a proxy, use self_hosted. |
 | Multiple users or tenants (`multi-user`) | UNSUPPORTED | none | nothing | One access key per deployment. |
 | Project export (`project-export`) | IMPLEMENTED_UNVERIFIED | [projectExport.ts](../lib/projects/projectExport.ts), [projects.test.ts](../lib/projects/__tests__/projects.test.ts) | ci | Unit-tested for redaction. There is no import, so an export is not a backup. Copy the store or use pg_dump. |

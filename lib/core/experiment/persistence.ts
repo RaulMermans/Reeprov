@@ -17,7 +17,7 @@ import {
   type ExperimentDefinition,
   type ExperimentResult,
 } from "../contracts/experiment";
-import { recordCollection, wholeNumber } from "@/lib/storage/recordCollection";
+import { recordCollection } from "@/lib/storage/recordCollection";
 
 const definitions = recordCollection<ExperimentDefinition>({
   dir: ["experiments"],
@@ -63,21 +63,6 @@ const results = recordCollection<ExperimentResult>({
     created_at: r.created_at,
     completed_at: r.completed_at,
   }),
-  children: async (sql, r) => {
-    for (const t of r.trial_summaries) {
-      await sql`
-        INSERT INTO ap_experiment_trials (
-          trial_id, experiment_id, arm_id, repetition_index, derived_run_id, status,
-          candidate_cost_usd, grader_cost_usd, duration_ms, trial_data, started_at, completed_at
-        ) VALUES (
-          ${t.trial_id}, ${r.experiment_id}, ${t.arm_id}, ${t.repetition_index}, ${t.derived_run_id}, ${t.status},
-          ${t.candidate_cost_usd}, ${t.grader_cost_usd}, ${wholeNumber(t.duration_ms)}, ${sql.json(t as never)},
-          ${t.started_at}, ${t.completed_at ?? null}
-        )
-        ON CONFLICT (trial_id) DO NOTHING
-      `;
-    }
-  },
 });
 
 export const saveExperimentResult = (result: ExperimentResult): Promise<void> => results.save(result);

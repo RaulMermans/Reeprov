@@ -9,22 +9,42 @@
  *   - INGEST: Emit trace events, boundaries, start/complete/fail runs.
  *             Requires project-scoped ingest key or deployment ingest key.
  *             Ingest credentials NEVER grant dashboard read/write access.
- *   - ADMIN: Migrations, demo reset, storage administration.
+ *   - ADMIN: Migrations, demo reset, storage administration, project credentials.
+ *   - PROJECT_READ: Reliability information without recorded content.
+ *   - PROJECT_CONTENT: Recorded inputs, outputs and state of one project's runs.
+ *   - RESULT_SUBMIT: Submit replay and fork results.
+ *             The owner has all three. A project credential has the ones its
+ *             scopes name, for its own project, and nothing else: the caller
+ *             must compare `credential.projectId` with the record (`mayAccess`).
  *   - HEALTH_PUBLIC: Liveness/readiness probes.
  */
 
 import { timingSafeEqual } from "node:crypto";
 import { getOperatingMode, isLoopbackRequest, type OperatingMode } from "./operatingMode";
-import { extractSessionToken, verifySessionToken } from "./session";
+import { extractSessionToken, verifySession } from "./session";
+import { findCredential, isProjectCredential, type CredentialScope } from "./projectCredentials";
 import { hashIngestKey } from "@/lib/integrations/ingestKey";
 import { getReeprovEnv } from "@/lib/config/env";
+import { AccessControlError } from "./accessControlError";
+
+export { AccessControlError };
 
 export type AuthCapability =
   | "DASHBOARD_READ"
   | "DASHBOARD_WRITE"
   | "INGEST"
   | "ADMIN"
+  | "PROJECT_READ"
+  | "PROJECT_CONTENT"
+  | "RESULT_SUBMIT"
   | "HEALTH_PUBLIC";
+
+/** What a project credential needs for each capability it can have at all. */
+const CREDENTIAL_SCOPE: Partial<Record<AuthCapability, CredentialScope>> = {
+  PROJECT_READ: "runs:read",
+  PROJECT_CONTENT: "content:read",
+  RESULT_SUBMIT: "results:write",
+};
 
 export interface AuthorizeOptions {
   capability: AuthCapability;
@@ -38,20 +58,14 @@ export interface AuthorizeResult {
   projectId?: string;
   integrationId?: string;
   integration?: import("@/lib/integrations/integrationTypes").ProjectIntegration;
+  /** Set when a project credential was used, never for the owner. */
+  credential?: { credentialId: string; projectId: string; scopes: CredentialScope[] };
   reason?: string;
 }
 
-export class AccessControlError extends Error {
-  status: number;
-  code: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = "AccessControlError";
-    this.status = status;
-    this.code = code;
-  }
-}
+/** Whether this caller may touch a record of `projectId`. Answer "not found" when it may not. */
+export const mayAccess = (auth: AuthorizeResult, projectId: string | null | undefined): boolean =>
+  !auth.credential || auth.credential.projectId === projectId;
 
 function constantTimeEqual(left: string, right: string): boolean {
   const leftBuf = Buffer.from(left);
@@ -177,6 +191,10 @@ export async function authorizeRequest(
     );
   }
 
+  // A project credential is judged by itself in every mode. It never falls
+  // through to a mode that would accept the request without a key.
+  if (providedKey && isProjectCredential(providedKey)) return authorizeCredential(request, providedKey, mode, options);
+
   // Check Mode Policies:
   if (mode === "personal_local") {
     // Loopback privacy guarantee: local requests are automatically allowed
@@ -193,7 +211,7 @@ export async function authorizeRequest(
     if (accessKey) {
       // Check session cookie
       const sessionToken = extractSessionToken(request);
-      const session = verifySessionToken(sessionToken);
+      const session = await verifySession(sessionToken);
       if (session) {
         return {
           authorized: true,
@@ -233,7 +251,7 @@ export async function authorizeRequest(
     // In self_hosted mode, authentication is mandatory.
     // Check 1: HttpOnly bounded session cookie
     const sessionToken = extractSessionToken(request);
-    const session = verifySessionToken(sessionToken);
+    const session = await verifySession(sessionToken);
     if (session) {
       return {
         authorized: true,
@@ -295,5 +313,29 @@ export async function authorizeRequest(
     mode,
     capability,
     projectId,
+  };
+}
+
+async function authorizeCredential(
+  request: Request,
+  key: string,
+  mode: OperatingMode,
+  { capability, projectId }: AuthorizeOptions,
+): Promise<AuthorizeResult> {
+  if (mode === "personal_local" && !isLoopbackRequest(request)) {
+    throw new AccessControlError(403, "loopback_required", "PERSONAL_LOCAL only accepts local connections. Set REEPROV_MODE=self_hosted to allow remote access.");
+  }
+  const credential = await findCredential(key);
+  if (!credential) throw new AccessControlError(401, "invalid_credential", "Invalid, expired or revoked credential.");
+  const needed = CREDENTIAL_SCOPE[capability];
+  if (!needed || !credential.scopes.includes(needed)) {
+    throw new AccessControlError(403, "insufficient_scope", needed
+      ? `This credential does not have the scope '${needed}'.`
+      : "Project credentials cannot be used for this operation.");
+  }
+  if (projectId && projectId !== credential.project_id) throw new AccessControlError(404, "not_found", "Not found.");
+  return {
+    authorized: true, mode, capability, projectId: credential.project_id,
+    credential: { credentialId: credential.credential_id, projectId: credential.project_id, scopes: credential.scopes },
   };
 }

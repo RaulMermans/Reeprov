@@ -15,7 +15,7 @@
 import { type RunArtifact, runArtifactSchema } from "../contracts/runArtifact";
 import { type EvalResult, evalResultSchema } from "../contracts/evals";
 import type { VerificationEvent } from "../contracts/evidence";
-import { saveCanonicalRun } from "../capture/persistence";
+import { mutateCanonicalRun } from "../capture/persistence";
 
 export interface EvaluationEnrichmentOptions {
   evaluation_run_id?: string;
@@ -82,9 +82,18 @@ export async function enrichRunArtifactWithEvals(
     };
   });
 
-  // 4. Construct enriched artifact
-  const existingEvents = parsedArtifact.evidence?.verification_events ?? [];
-  const existingEvals = parsedArtifact.evals ?? [];
+  // 4. Persist if requested (default true), onto the run as it is stored now:
+  // evidence that arrived since `artifact` was read must not be lost.
+  if (options.persist === false) return attach(parsedArtifact, finalizedEvals, verificationEvents);
+  return mutateCanonicalRun(parsedArtifact.identity.run_id, (current) => {
+    const enriched = attach(current ?? parsedArtifact, finalizedEvals, verificationEvents);
+    return { artifact: enriched, value: enriched };
+  });
+}
+
+function attach(artifact: RunArtifact, finalizedEvals: EvalResult[], verificationEvents: VerificationEvent[]): RunArtifact {
+  const existingEvents = artifact.evidence?.verification_events ?? [];
+  const existingEvals = artifact.evals ?? [];
   // Merge evaluations: replace existing eval by id if present, otherwise append
   const evalMap = new Map<string, EvalResult>();
   for (const e of existingEvals) {
@@ -95,29 +104,25 @@ export async function enrichRunArtifactWithEvals(
   }
   const mergedEvals = Array.from(evalMap.values());
 
+  const next = existingEvents.length;
   const enriched: RunArtifact = {
-    ...parsedArtifact,
+    ...artifact,
     evals: mergedEvals,
     observability: {
-      ...parsedArtifact.observability,
+      ...artifact.observability,
       evals_passed: mergedEvals.filter((e) => e.passed).length,
       evals_failed: mergedEvals.filter((e) => !e.passed).length,
     },
     evidence: {
-      plan: parsedArtifact.evidence?.plan,
-      test_results: parsedArtifact.evidence?.test_results ?? [],
-      review_results: parsedArtifact.evidence?.review_results ?? [],
-      approval_events: parsedArtifact.evidence?.approval_events ?? [],
-      security_events: parsedArtifact.evidence?.security_events ?? [],
-      final_outcome: parsedArtifact.evidence?.final_outcome,
-      verification_events: [...existingEvents, ...verificationEvents],
+      plan: artifact.evidence?.plan,
+      test_results: artifact.evidence?.test_results ?? [],
+      review_results: artifact.evidence?.review_results ?? [],
+      approval_events: artifact.evidence?.approval_events ?? [],
+      security_events: artifact.evidence?.security_events ?? [],
+      final_outcome: artifact.evidence?.final_outcome,
+      verification_events: [...existingEvents, ...verificationEvents.map((event, index) => ({ ...event, sequence_index: next + index }))],
     },
   };
-
-  // 5. Persist if requested (default true)
-  if (options.persist !== false) {
-    await saveCanonicalRun(enriched);
-  }
 
   return enriched;
 }

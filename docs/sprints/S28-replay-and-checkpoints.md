@@ -50,7 +50,7 @@ No Python host replay in V1. The engine exists in TypeScript only, and its netwo
 
 ## Deployment
 
-Nothing was merged, published or deployed. `docs/CLOUD_RUN_DEMO.md` tells the owner to connect `main` to Cloud Build. The repository holds no trigger configuration, and no Cloud Build check appears on pull requests 63 and 65. Whether a trigger on `main` is active in the Google Cloud project is **not verified**: look there before merging.
+Nothing was merged, published or deployed. `docs/CLOUD_RUN_DEMO.md` tells the owner to connect `main` to Cloud Build. The repository holds no trigger configuration, and no Cloud Build check appears on pull requests 63 and 65. Whether a trigger on `main` is active in the Google Cloud project is **not verified**: look there before merging. *Added in Sprint 29: it is active. The merge to `main` started a Cloud Build check in project `reeprov-517221`, and it succeeded.*
 
 ## Limits
 
@@ -61,7 +61,7 @@ Nothing was merged, published or deployed. `docs/CLOUD_RUN_DEMO.md` tells the ow
 
 ## Proposed Sprint 29
 
-As in the [roadmap](../ROADMAP.md#sprint-29-evidence-integrity-and-verification), in this order:
+Now [done](S29-evidence-integrity.md), in this order:
 
 1. Signed runner results with a registered key (D2). It is the largest gap that this sprint leaves.
 2. A read-only key and a runner key (D26, D27).

@@ -44,7 +44,8 @@ export class StudioServer {
     Object.assign(this, { accessKey, store, databaseUrl, verbose, url: "" });
   }
 
-  async start() {
+  /** `env` adds variables for this start only. */
+  async start(env = {}) {
     const port = await freePort();
     this.url = `http://127.0.0.1:${port}`;
     this.process = spawn(process.execPath, ["bin/start-reeprov.mjs"], {
@@ -57,6 +58,7 @@ export class StudioServer {
         REEPROV_STORE_DIR: this.store,
         REEPROV_HOME: this.store,
         ...(this.databaseUrl ? { DATABASE_URL: this.databaseUrl } : {}),
+        ...env,
       }),
       stdio: ["ignore", "ignore", this.verbose ? "inherit" : "ignore"],
       detached: true,
@@ -79,6 +81,15 @@ export class StudioServer {
       return;
     }
     await exited;
+  }
+
+  /** Resolves when the server has stopped answering, for a server that kills itself. */
+  async stopped() {
+    for (let i = 0; i < 200; i++) {
+      if (!(await globalThis.fetch(`${this.url}/api/health`).then(() => true, () => false))) return this.kill();
+      await sleep(50);
+    }
+    throw new Error("The server is still answering.");
   }
 
   async api(method, path, body, key = this.accessKey, headers = {}) {

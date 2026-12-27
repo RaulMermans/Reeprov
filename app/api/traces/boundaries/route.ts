@@ -16,8 +16,9 @@
 
 import { readJsonObject } from "@/lib/api/readJson";
 import { NextResponse } from "next/server";
-import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
-import { requireIngestAuth, getRunStore } from "@/lib/db/getStores";
+import { ApiError, apiErrorResponse, invalidRequest } from "@/lib/api/errors";
+import { requireIngestAuth } from "@/lib/db/getStores";
+import { PersistenceError, storingRun, writableRun } from "@/lib/ingest/storeRunEvidence";
 import { BoundaryContractError, parseBoundaryRecord } from "@/lib/core/capture/boundaryContract";
 import type { RawBoundaryInput } from "@/lib/core/capture/types";
 import {
@@ -56,32 +57,24 @@ export async function POST(request: Request) {
     });
 
     for (const [runId, records] of byRun) {
-      const run = await getRunStore().getRun(runId);
-      const ownedByScope = !auth.integration || run?.runRecord.project_id === auth.integration.projectId;
-      if (!run || !ownedByScope) {
-        for (const { index, raw } of records) {
-          results.push({
-            index, run_id: runId, boundary_id: raw.boundaryId,
-            status: "REJECTED", code: "RUN_NOT_FOUND",
-            message: `Run "${runId}" not found or not owned by integration scope.`,
-          });
-        }
-        continue;
-      }
+      const refuseAll = (code: string, message: string) => results.push(...records.map(({ index, raw }) =>
+        ({ index, run_id: runId, boundary_id: raw.boundaryId, status: "REJECTED" as const, code, message })));
       try {
-        results.push(...(await ingestBoundariesForRun(runId, records, { legacyRun: run })));
-      } catch (err) {
-        for (const { index } of records) {
-          results.push({
-            index, run_id: runId, status: "REJECTED", code: "PERSISTENCE_FAILED",
-            message: err instanceof Error ? err.message : String(err),
-          });
-        }
+        const stored = await storingRun(runId, async () =>
+          (await writableRun(runId, auth)) ? ingestBoundariesForRun(runId, records) : null);
+        if (stored) results.push(...stored);
+        else refuseAll("RUN_NOT_FOUND", `Run "${runId}" not found or not owned by integration scope.`);
+      } catch (error) {
+        // The run's records were stored together, so none of them was.
+        if (error instanceof PersistenceError) refuseAll("PERSISTENCE_FAILED", error.message);
+        else if (error instanceof ApiError) refuseAll(error.error.toUpperCase(), error.message);
+        else throw error;
       }
     }
 
     const summary = summarizeIngest(results);
-    return NextResponse.json(summary, { status: ingestHttpStatus(summary) });
+    const storeFailed = summary.rejected === summary.results.length && summary.results.some((r) => r.code === "PERSISTENCE_FAILED");
+    return NextResponse.json(summary, { status: storeFailed ? 503 : ingestHttpStatus(summary) });
   } catch (error) {
     return apiErrorResponse(error);
   }

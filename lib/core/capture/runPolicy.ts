@@ -70,9 +70,20 @@ export function applyPolicyToTraceEvent(event: TraceEvent, policy: CapturePolicy
 export function refreshCanonicalFromLegacy(existing: RunArtifact | null, legacy: SavedRun): RunArtifact {
   const adapted = adaptLegacyRunToRunArtifact(legacy);
   if (!existing) return adapted;
+  const evals = [...existing.evals, ...adapted.evals.filter((e) => !existing.evals.some((known) => known.eval_id === e.eval_id))];
+  const { status, exit_reason, error, duration_ms } = existing.execution;
   const handoffs = new Map([...(adapted.handoffs ?? []), ...(existing.handoffs ?? [])].map((h) => [h.handoff_id, h]));
   return {
     ...adapted,
+    // The saved run cannot express these; a late record must not erase them.
+    execution: {
+      ...adapted.execution,
+      ...(exit_reason === undefined ? {} : { exit_reason }),
+      ...(error === undefined ? {} : { error }),
+      ...(duration_ms === undefined || adapted.execution.duration_ms !== undefined ? {} : { duration_ms }),
+      ...((status === "cancelled" || status === "timed_out") && adapted.execution.status === "failed" ? { status } : {}),
+    },
+    evals,
     environment: existing.provenance.capture_method === "legacy_adaptation" ? adapted.environment : existing.environment,
     boundaries: existing.boundaries,
     state: existing.state,
@@ -86,6 +97,7 @@ export function refreshCanonicalFromLegacy(existing: RunArtifact | null, legacy:
     evidence: existing.evidence ?? adapted.evidence,
     observability: {
       ...adapted.observability,
+      ...(evals.length > 0 ? { evals_passed: evals.filter((e) => e.passed).length, evals_failed: evals.filter((e) => !e.passed).length } : {}),
       model_calls_count: Math.max(
         adapted.observability.model_calls_count,
         existing.boundaries.filter((b) => b.boundary_type === "model_call").length,

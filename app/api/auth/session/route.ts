@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getReeprovEnv } from "@/lib/config/env";
 import { getOperatingMode, isLoopbackRequest } from "@/lib/auth/operatingMode";
 import { headlessAccessKey } from "@/lib/auth/accessControl";
-import { extractSessionToken, verifySessionToken } from "@/lib/auth/session";
+import { extractSessionToken, verifySession } from "@/lib/auth/session";
 
 export async function GET(request: Request): Promise<NextResponse> {
   const mode = getOperatingMode();
@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (mode === "personal_local" && getReeprovEnv("REEPROV_ACCESS_KEY")) {
     // An access key is configured: loopback alone is not enough.
     const token = extractSessionToken(request);
-    const valid = Boolean(token && verifySessionToken(token));
+    const valid = Boolean(await verifySession(token));
     return NextResponse.json({
       mode,
       isLocal,
@@ -33,7 +33,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   if (mode === "self_hosted") {
     const token = extractSessionToken(request);
-    const valid = Boolean(token && verifySessionToken(token));
+    const valid = Boolean(await verifySession(token));
 
     return NextResponse.json({
       mode,

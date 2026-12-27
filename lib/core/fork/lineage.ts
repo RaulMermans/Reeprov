@@ -10,8 +10,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunArtifact } from "../contracts/runArtifact";
-import { runArtifactSchema } from "../contracts/runArtifact";
-import { getCanonicalRun } from "../capture/persistence";
+import { canonicalDir, getCanonicalRun, openArtifact } from "../capture/persistence";
+import { settleStore } from "../../storage/storeTransaction";
 import { ensureSchema } from "../../db/migrate";
 import { getDb, hasDatabaseUrl } from "../../db/client";
 import type { CheckpointReference, ExperimentMutation } from "../contracts/lineage";
@@ -155,6 +155,15 @@ export async function getRootRun(runId: string): Promise<RunArtifact | null> {
   return currentRun;
 }
 
+/** A damaged child is no evidence that a checkpoint was resumed, and must not hide the others. */
+function readable(stored: unknown): RunArtifact[] {
+  try {
+    return [openArtifact(stored, "child")];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Returns all direct children of a given run.
  */
@@ -168,19 +177,11 @@ export async function getChildren(runId: string): Promise<RunArtifact[]> {
       JOIN ap_canonical_runs c ON r.run_id = c.run_id
       WHERE r.parent_run_id = ${runId}
     `;
-    return rows.map((row) => {
-      const raw = row["artifact_data"] as unknown;
-      return runArtifactSchema.parse(typeof raw === "string" ? JSON.parse(raw) : raw);
-    });
+    return rows.flatMap((row) => readable(row["artifact_data"]));
   }
 
-  const { getReeprovEnv } = await import("@/lib/config/env");
-  const { getReeprovHome } = await import("@/lib/storage/dataPath");
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  const storeDir = join(base, "runs");
+  await settleStore();
+  const storeDir = canonicalDir();
   const children: RunArtifact[] = [];
 
   try {
@@ -190,10 +191,7 @@ export async function getChildren(runId: string): Promise<RunArtifact[]> {
     for (const file of canonicalFiles) {
       try {
         const raw = await readFile(join(storeDir, file), "utf8");
-        const parsed = runArtifactSchema.parse(JSON.parse(raw));
-        if (parsed.lineage?.parent_run_id === runId) {
-          children.push(parsed);
-        }
+        children.push(...readable(raw).filter((child) => child.lineage?.parent_run_id === runId));
       } catch {
         // Skip unparseable files
       }

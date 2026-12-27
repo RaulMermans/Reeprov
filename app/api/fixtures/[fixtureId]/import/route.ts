@@ -99,7 +99,7 @@ export async function POST(request: Request, context: RouteContext) {
       await getRunStore().appendEvalResult(runId, evalResult);
     }
 
-    void touchIntegrationForProject(runRecord.project_id, {
+    await touchIntegrationForProject(runRecord.project_id, {
       runId,
       runStatus: runRecord.status,
     });

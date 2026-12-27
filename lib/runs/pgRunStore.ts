@@ -11,11 +11,11 @@
  *   ap_eval_results  — one row per eval result (FK → ap_runs)
  */
 
-import { getDb } from "@/lib/db/client";
+import { getDb, runInTransaction } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/db/migrate";
-import { contentHashesIn, deleteFileContent, releaseDbContent } from "@/lib/core/capture/contentStore";
 import type { TraceEvent, ToolCallRecord, EvalResult, RunRecord } from "@/lib/proof-layer/schemas";
-import { removeRunFiles, terminalStatus } from "./runStore";
+import { deleteStoredRun } from "./deleteRun";
+import { terminalStatus } from "./runStore";
 import type postgres from "postgres";
 import type { AppendResult, RunStore, RunSummary, SavedRun, SaveRunResult } from "./runTypes";
 
@@ -185,7 +185,7 @@ function rowToEvalResult(row: Record<string, any>): EvalResult {
 type SqlHandle = postgres.Sql | postgres.TransactionSql;
 
 /** INTEGER columns reject the fractional milliseconds SDK timers produce. */
-const wholeMs = (value: number | undefined) => (value === undefined ? null : Math.round(value));
+export const wholeMs = (value: number | undefined) => (value === undefined ? null : Math.round(value));
 const jsonOrNull = (sql: SqlHandle, value: unknown) => (value === undefined || value === null ? null : sql.json(value as never));
 const dateOrNull = (value: string | undefined) => (value ? new Date(value) : null);
 
@@ -260,9 +260,10 @@ export async function insertProjectedRecords(sql: SqlHandle, run: SavedRun): Pro
 async function append(runId: string, insert: (sql: SqlHandle) => Promise<boolean>): Promise<AppendResult> {
   try {
     await ensureSchema();
-    const sql = getDb();
-    const appended = await insert(sql);
-    await sql`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
+    const appended = await runInTransaction(async () => {
+      await getDb()`UPDATE ap_runs SET updated_at = NOW() WHERE run_id = ${runId}`;
+      return insert(getDb());
+    });
     return { appended, run_id: runId };
   } catch (err) {
     const warning = err instanceof Error ? err.message : "Unknown persistence error";
@@ -344,6 +345,12 @@ export const pgRunStore: RunStore = {
   },
 
   appendTraceEvent: (runId, event) => append(runId, (sql) => insertEvent(sql, runId, event)),
+  appendEvidence: (runId, { events, evalResults = [] }) => append(runId, async (sql) => {
+    let appended = false;
+    for (const event of events) appended = (await insertEvent(sql, runId, event)) || appended;
+    for (const evalResult of evalResults) appended = (await insertEval(sql, runId, evalResult)) || appended;
+    return appended;
+  }),
   appendToolCallRecord: (runId, toolCall) => append(runId, (sql) => insertToolCall(sql, runId, toolCall)),
   appendEvalResult: (runId, evalResult) => append(runId, (sql) => insertEval(sql, runId, evalResult)),
 
@@ -399,23 +406,5 @@ export const pgRunStore: RunStore = {
     });
   },
 
-  async deleteRun(runId: string): Promise<boolean> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const { deleted, freed } = await sql.begin(async (tx) => {
-        await tx`SELECT pg_advisory_xact_lock(hashtext(${`reeprov:run:${runId}`}))`;
-        const [row] = await tx`SELECT artifact_data::text AS artifact FROM ap_canonical_runs WHERE run_id = ${runId}`;
-        // ON DELETE CASCADE handles trace_events, tool_calls, eval_results.
-        const result = await tx`DELETE FROM ap_runs WHERE run_id = ${runId}`;
-        const payloads = await releaseDbContent(tx, contentHashesIn(String(row?.["artifact"] ?? "")));
-        return { deleted: (result.count ?? 0) > 0, freed: payloads };
-      });
-      await deleteFileContent(freed);
-      const localCopy = await removeRunFiles(runId);
-      return deleted || localCopy;
-    } catch {
-      return false;
-    }
-  },
+  deleteRun: deleteStoredRun,
 };

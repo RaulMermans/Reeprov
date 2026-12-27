@@ -14,47 +14,27 @@
  * - Duplicate trace event IDs (event_id) are deduplicated on append.
  */
 
-import { access, mkdir, readdir, readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { TraceEvent, ToolCallRecord, EvalResult, RunRecord } from "@/lib/proof-layer/schemas";
 import type { AppendResult, RunStore, RunSummary, SavedRun, SaveRunResult } from "./runTypes";
 import { buildRunSummary } from "./runSummary";
+import { deleteStoredRun } from "./deleteRun";
 
-import { hasDatabaseUrl } from "@/lib/db/client";
-import { getReeprovEnv } from "@/lib/config/env";
-import { getReeprovHome } from "@/lib/storage/dataPath";
-import { withRunLock, writeFileAtomic } from "@/lib/storage/runLock";
-import { fileKey, readOwnedJson, removeOwnedJson } from "@/lib/storage/fileKey";
-import { contentHashesIn, releaseFileContent } from "@/lib/core/capture/contentStore";
-import type { RunArtifact } from "@/lib/core/contracts/runArtifact";
+import { EvidenceCorruptError, readOwnedJson, removeOwnedJson, writeOwnedJson } from "@/lib/storage/fileKey";
+import { indexFile, settleStore, storeRoot, withRunTransaction } from "@/lib/storage/storeTransaction";
 
 // ── Store directory ───────────────────────────────────────────────────────────
 
-function storeDir(): string {
-  const base =
-    getReeprovEnv("REEPROV_STORE_DIR") ??
-    getReeprovEnv("REEPROV_HOME") ??
-    getReeprovHome();
-  return join(base, "runs");
-}
-
-function indexPath(): string {
-  return join(storeDir(), "index.json");
-}
-
-function runPath(runId: string): string {
-  return join(storeDir(), `${fileKey(runId)}.json`);
-}
+const storeDir = () => join(storeRoot(), "runs");
 
 /**
- * Serializes every read-modify-write of one run's files (legacy SavedRun and
- * canonical artifact share this lock). Re-entrant within one call chain.
+ * Serializes every read-modify-write of one record and stores its changes as
+ * one unit. The saved run and the canonical artifact share the run's key.
  */
-export function withRunWriteLock<T>(runId: string, fn: () => Promise<T>): Promise<T> {
-  return withRunLock(join(storeDir(), ".locks"), `run_${fileKey(runId)}`, fn);
-}
+export const withRunWriteLock = withRunTransaction;
 
-/** Like withRunWriteLock, but a lock failure becomes the method's failure result. */
+/** Like withRunWriteLock, but a failure becomes the method's failure result. */
 async function lockedOr<T>(runId: string, onError: (warning: string) => T, fn: () => Promise<T>): Promise<T> {
   try {
     return await withRunWriteLock(runId, fn);
@@ -63,89 +43,61 @@ async function lockedOr<T>(runId: string, onError: (warning: string) => T, fn: (
   }
 }
 
-/** The run index is shared by all runs and has its own lock. */
-export function withRunIndexLock<T>(fn: () => Promise<T>): Promise<T> {
-  return withRunLock(join(storeDir(), ".locks"), "run_index", fn);
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function ensureStoreDir(): Promise<void> {
-  const dir = storeDir();
-  try {
-    await access(dir);
-  } catch {
-    await mkdir(dir, { recursive: true });
-  }
-}
-
-async function readIndex(): Promise<RunSummary[]> {
-  try {
-    const parsed = JSON.parse(await readFile(indexPath(), "utf8")) as unknown;
-    if (Array.isArray(parsed)) return parsed as RunSummary[];
-  } catch {
-    // missing or damaged: the run files are the record, the index is derived
-  }
-  return rebuildIndex();
-}
+const savedRunId = (saved: SavedRun) => saved?.runRecord?.run_id;
 
 /** Lists stored runs from their own files, so a lost index never hides evidence. */
 async function rebuildIndex(): Promise<RunSummary[]> {
   const names = await readdir(storeDir()).catch(() => [] as string[]);
-  const summaries: RunSummary[] = [];
+  const summaries = new Map<string, RunSummary>();
   for (const name of names) {
     if (!name.endsWith(".json") || name.endsWith(".canonical.json") || name === "index.json") continue;
     try {
-      summaries.push(buildRunSummary(JSON.parse(await readFile(join(storeDir(), name), "utf8")) as SavedRun));
+      const summary = buildRunSummary(JSON.parse(await readFile(join(storeDir(), name), "utf8")) as SavedRun);
+      const known = summaries.get(summary.run_id);
+      if (!known || known.updatedAt < summary.updatedAt) summaries.set(summary.run_id, summary);
     } catch {
       // not a saved run
     }
   }
-  return summaries.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
+  return [...summaries.values()].sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
 }
 
-async function writeIndex(entries: RunSummary[]): Promise<void> {
-  await writeFileAtomic(indexPath(), JSON.stringify(entries, null, 2));
+const index = indexFile<RunSummary>({ path: () => join(storeDir(), "index.json"), idField: "run_id", rebuild: rebuildIndex });
+
+export async function readSavedRun(runId: string): Promise<SavedRun | null> {
+  await settleStore();
+  const saved = await readOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
+  if (saved && !Array.isArray(saved.traceEvents)) throw new EvidenceCorruptError(`The saved run ${runId}`, "it does not have the expected structure");
+  return saved;
 }
 
-const savedRunId = (saved: SavedRun) => saved?.runRecord?.run_id;
-
-async function readSavedRun(runId: string): Promise<SavedRun | null> {
-  return readOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
+/** Stores the record and its line in the run list. Part of the current store transaction. */
+export async function writeSavedRun(saved: SavedRun): Promise<void> {
+  await writeOwnedJson(storeDir(), saved.runRecord.run_id, ".json", savedRunId, saved);
+  await index.put(buildRunSummary(saved));
 }
 
-/** Removes the saved run, its canonical artifact and its index entry. */
-export async function removeRunFiles(runId: string): Promise<boolean> {
-  return withRunWriteLock(runId, async () => {
-    const artifact = await readOwnedJson<RunArtifact>(storeDir(), runId, ".canonical.json", (a) => a?.identity?.run_id);
-    const canonical = await removeOwnedJson<RunArtifact>(storeDir(), runId, ".canonical.json", (a) => a?.identity?.run_id);
-    const saved = await removeOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
-    await withRunIndexLock(async () => {
-      const existing = await readIndex();
-      if (existing.some((e) => e.run_id === runId)) await writeIndex(existing.filter((e) => e.run_id !== runId));
-    });
-    // With a database, the database decides which payloads are free.
-    if (artifact && !hasDatabaseUrl()) await releaseFileContent(contentHashesIn(JSON.stringify(artifact)));
-    return canonical || saved;
-  });
-}
-
-async function writeSavedRun(saved: SavedRun): Promise<void> {
-  await writeFileAtomic(runPath(saved.runRecord.run_id), JSON.stringify(saved, null, 2));
-}
-
-export async function upsertIndex(summary: RunSummary): Promise<void> {
-  await withRunIndexLock(async () => {
-    const existing = await readIndex();
-    const filtered = existing.filter((e) => e.run_id !== summary.run_id);
-    // Prepend so newest/most-recently-updated is first.
-    await writeIndex([summary, ...filtered]);
-  });
+/** Removes the saved run and its line in the run list. */
+export async function removeSavedRun(runId: string): Promise<boolean> {
+  const removed = await removeOwnedJson<SavedRun>(storeDir(), runId, ".json", savedRunId);
+  await index.remove(runId);
+  return removed;
 }
 
 /** A finished run keeps a failed or degraded verdict; anything else is completed. */
 export function terminalStatus(status: RunRecord["status"] | undefined): RunRecord["status"] {
   return status === "failed" || status === "degraded" ? status : "completed";
+}
+
+function addNew<T>(list: T[], items: T[], idOf: (item: T) => string): void {
+  const known = new Set(list.map(idOf));
+  for (const item of items) {
+    if (known.has(idOf(item))) continue;
+    known.add(idOf(item));
+    list.push(item);
+  }
 }
 
 // ── File-backed implementation ────────────────────────────────────────────────
@@ -157,8 +109,6 @@ export const fileRunStore: RunStore = {
     return lockedOr(run_id, (warning) => ({ saved: false, run_id, warning }), async () => {
 
       try {
-        await ensureStoreDir();
-
         const now = new Date().toISOString();
         const saved: SavedRun = {
           runRecord,
@@ -171,7 +121,6 @@ export const fileRunStore: RunStore = {
         };
 
         await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
 
         return { saved: true, run_id };
       } catch (err) {
@@ -181,25 +130,21 @@ export const fileRunStore: RunStore = {
     });
   },
 
-  async appendTraceEvent(runId: string, event: TraceEvent): Promise<AppendResult> {
+  appendTraceEvent: (runId, event) => fileRunStore.appendEvidence(runId, { events: [event] }),
+
+  async appendEvidence(runId, { events, evalResults = [] }): Promise<AppendResult> {
     return lockedOr(runId, (warning) => ({ appended: false, run_id: runId, warning }), async () => {
       try {
         const saved = await readSavedRun(runId);
         if (!saved) {
           return { appended: false, run_id: runId, warning: `Run ${runId} not found.` };
         }
-
-        // Idempotency: skip duplicate event_ids.
-        const exists = saved.traceEvents.some((e) => e.event_id === event.event_id);
-        if (!exists) {
-          saved.traceEvents.push(event);
-        }
-
+        const before = saved.traceEvents.length + saved.evalResults.length;
+        addNew(saved.traceEvents, events, (e) => e.event_id);
+        addNew(saved.evalResults, evalResults, (e) => e.eval_id);
         saved.updatedAt = new Date().toISOString();
         await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
-
-        return { appended: !exists, run_id: runId };
+        return { appended: saved.traceEvents.length + saved.evalResults.length > before, run_id: runId };
       } catch (err) {
         const warning = err instanceof Error ? err.message : "Unknown persistence error";
         return { appended: false, run_id: runId, warning };
@@ -223,7 +168,6 @@ export const fileRunStore: RunStore = {
 
         saved.updatedAt = new Date().toISOString();
         await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
 
         return { appended: !exists, run_id: runId };
       } catch (err) {
@@ -233,31 +177,7 @@ export const fileRunStore: RunStore = {
     });
   },
 
-  async appendEvalResult(runId: string, evalResult: EvalResult): Promise<AppendResult> {
-    return lockedOr(runId, (warning) => ({ appended: false, run_id: runId, warning }), async () => {
-      try {
-        const saved = await readSavedRun(runId);
-        if (!saved) {
-          return { appended: false, run_id: runId, warning: `Run ${runId} not found.` };
-        }
-
-        // Idempotency: skip duplicate eval_ids.
-        const exists = saved.evalResults.some((e) => e.eval_id === evalResult.eval_id);
-        if (!exists) {
-          saved.evalResults.push(evalResult);
-        }
-
-        saved.updatedAt = new Date().toISOString();
-        await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
-
-        return { appended: !exists, run_id: runId };
-      } catch (err) {
-        const warning = err instanceof Error ? err.message : "Unknown persistence error";
-        return { appended: false, run_id: runId, warning };
-      }
-    });
-  },
+  appendEvalResult: (runId, evalResult) => fileRunStore.appendEvidence(runId, { events: [], evalResults: [evalResult] }),
 
   async completeRun(runId: string, patch: Partial<RunRecord>): Promise<boolean> {
     return lockedOr(runId, () => false, async () => {
@@ -276,7 +196,6 @@ export const fileRunStore: RunStore = {
         saved.updatedAt = new Date().toISOString();
 
         await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
 
         return true;
       } catch {
@@ -300,7 +219,6 @@ export const fileRunStore: RunStore = {
         saved.updatedAt = new Date().toISOString();
 
         await writeSavedRun(saved);
-        await upsertIndex(buildRunSummary(saved));
 
         return true;
       } catch {
@@ -315,7 +233,7 @@ export const fileRunStore: RunStore = {
 
   async listRuns(filters?: { projectId?: string; workflowId?: string; status?: string; limit?: number }): Promise<RunSummary[]> {
     try {
-      let entries = await readIndex();
+      let entries = await index.read();
       if (filters?.projectId) {
         entries = entries.filter((e) => e.project_id === filters.projectId);
       }
@@ -335,10 +253,6 @@ export const fileRunStore: RunStore = {
   },
 
   async deleteRun(runId: string): Promise<boolean> {
-    try {
-      return await removeRunFiles(runId);
-    } catch {
-      return false;
-    }
+    return deleteStoredRun(runId);
   },
 };

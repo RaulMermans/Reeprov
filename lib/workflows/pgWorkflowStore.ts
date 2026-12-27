@@ -10,7 +10,9 @@
 
 import { getDb } from "@/lib/db/client";
 import { ensureSchema } from "@/lib/db/migrate";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
 import { generateRegistryId } from "./workflowId";
+import { workflowLock } from "./workflowStore";
 import {
   buildWorkflowSummary,
   type SavedWorkflowSpec,
@@ -87,8 +89,8 @@ function rowToSummary(row: Record<string, any>): SavedWorkflowSummary {
 
 export const pgWorkflowStore: WorkflowStore = {
 
-  async saveWorkflow(input: SaveWorkflowInput): Promise<SavedWorkflowSpec> {
-    await ensureSchema();
+  // Finding an entry and replacing it must not be separated, or one report gets two entries.
+  saveWorkflow: (input: SaveWorkflowInput): Promise<SavedWorkflowSpec> => withStoreTransaction([workflowLock(input.workflowId)], async () => {
     const sql = getDb();
     const now = new Date();
 
@@ -189,109 +191,55 @@ export const pgWorkflowStore: WorkflowStore = {
     `;
 
     return rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
-  },
+  }),
 
   async listWorkflows(filters): Promise<SavedWorkflowSummary[]> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const limit = filters?.limit && filters.limit > 0 ? filters.limit : 50;
-
-      const rows = await sql`
-        SELECT registry_id, workflow_id, project_id, project_name, name,
-               source, confidence, status, architecture_type,
-               node_count, edge_count, tool_count, eval_count,
-               missing_field_count, source_report_id, created_at, updated_at
-        FROM ap_workflow_specs
-        ORDER BY updated_at DESC
-        LIMIT ${limit * 5}
-      `;
-
-      let items = rows.map((r) => rowToSummary(r as Record<string, unknown>));
-
-      if (filters?.projectId) {
-        items = items.filter((i) => i.projectId === filters.projectId);
-      }
-      if (filters?.source) {
-        items = items.filter((i) => i.source === filters.source);
-      }
-      if (filters?.status) {
-        items = items.filter((i) => i.status === filters.status);
-      }
-      if (filters?.confidence) {
-        items = items.filter((i) => i.confidence === filters.confidence);
-      }
-      if (filters?.workflowId) {
-        items = items.filter((i) => i.workflowId === filters.workflowId);
-      }
-
-      return items.slice(0, limit);
-    } catch {
-      return [];
-    }
+    await ensureSchema();
+    const sql = getDb();
+    const { limit, projectId, source, status, confidence, workflowId } = filters ?? {};
+    const rows = await sql`
+      SELECT registry_id, workflow_id, project_id, project_name, name,
+             source, confidence, status, architecture_type,
+             node_count, edge_count, tool_count, eval_count,
+             missing_field_count, source_report_id, created_at, updated_at
+      FROM ap_workflow_specs
+      WHERE TRUE
+        ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+        ${source ? sql`AND source = ${source}` : sql``}
+        ${status ? sql`AND status = ${status}` : sql``}
+        ${confidence ? sql`AND confidence = ${confidence}` : sql``}
+        ${workflowId ? sql`AND workflow_id = ${workflowId}` : sql``}
+      ORDER BY updated_at DESC
+      ${limit && limit > 0 ? sql`LIMIT ${limit}` : sql``}
+    `;
+    return rows.map((r) => rowToSummary(r as Record<string, unknown>));
   },
 
   async getWorkflow(registryId: string): Promise<SavedWorkflowSpec | null> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = await sql`
-        SELECT * FROM ap_workflow_specs WHERE registry_id = ${registryId} LIMIT 1
-      `;
-      if (rows.length === 0) return null;
-      return rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
-    } catch {
-      return null;
-    }
+    await ensureSchema();
+    const rows = await getDb()`SELECT * FROM ap_workflow_specs WHERE registry_id = ${registryId} LIMIT 1`;
+    return rows.length === 0 ? null : rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
   },
 
   async getWorkflowByWorkflowId(workflowId: string): Promise<SavedWorkflowSpec | null> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = await sql`
-        SELECT * FROM ap_workflow_specs
-        WHERE workflow_id = ${workflowId}
-        ORDER BY updated_at DESC
-        LIMIT 1
-      `;
-      if (rows.length === 0) return null;
-      return rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
-    } catch {
-      return null;
-    }
+    await ensureSchema();
+    const rows = await getDb()`
+      SELECT * FROM ap_workflow_specs WHERE workflow_id = ${workflowId} ORDER BY updated_at DESC LIMIT 1
+    `;
+    return rows.length === 0 ? null : rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
   },
 
-  async updateWorkflowStatus(
-    registryId: string,
-    status: WorkflowRegistryStatus,
-  ): Promise<SavedWorkflowSpec | null> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const rows = await sql`
-        UPDATE ap_workflow_specs
-        SET status = ${status}, updated_at = NOW()
-        WHERE registry_id = ${registryId}
-        RETURNING *
-      `;
-      if (rows.length === 0) return null;
-      return rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
-    } catch {
-      return null;
-    }
+  async updateWorkflowStatus(registryId: string, status: WorkflowRegistryStatus): Promise<SavedWorkflowSpec | null> {
+    await ensureSchema();
+    const rows = await getDb()`
+      UPDATE ap_workflow_specs SET status = ${status}, updated_at = NOW() WHERE registry_id = ${registryId} RETURNING *
+    `;
+    return rows.length === 0 ? null : rowToSavedWorkflowSpec(rows[0] as Record<string, unknown>);
   },
 
   async deleteWorkflow(registryId: string): Promise<boolean> {
-    try {
-      await ensureSchema();
-      const sql = getDb();
-      const result = await sql`
-        DELETE FROM ap_workflow_specs WHERE registry_id = ${registryId}
-      `;
-      return (result.count ?? 0) > 0;
-    } catch {
-      return false;
-    }
+    await ensureSchema();
+    const result = await getDb()`DELETE FROM ap_workflow_specs WHERE registry_id = ${registryId}`;
+    return (result.count ?? 0) > 0;
   },
 };

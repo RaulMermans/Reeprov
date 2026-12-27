@@ -6,6 +6,9 @@
  */
 
 import { ApiError } from "@/lib/api/errors";
+import { deleteProjectCredentials } from "@/lib/auth/projectCredentials";
+import { deleteProjectRunnerKeys, deleteRunChallenges } from "@/lib/core/attestation/registry";
+import { withStoreTransaction } from "@/lib/storage/storeTransaction";
 import { ProjectStore } from "./projectStore";
 import { getRunStore } from "@/lib/db/getStores";
 import {
@@ -23,6 +26,28 @@ import { deleteProjectInvestigations } from "@/lib/core/investigation/persistenc
 import { deleteProjectPolicyEvidence } from "@/lib/core/policyDrift/persistence";
 import { deleteProjectReleases } from "@/lib/core/releases/persistence";
 import { deleteReplaysForRun } from "@/lib/core/replay/persistence";
+
+const RUNS_PER_TRANSACTION = 500;
+
+const runIdsOf = async (projectId: string): Promise<string[]> =>
+  (await getRunStore().listRuns({ projectId })).map((run) => run.run_id);
+
+async function deleteRunsWithEvidence(ids: string[]): Promise<number> {
+  // All locks first, in one order: a writer that holds one run and waits for the payload store must not wait for us.
+  return withStoreTransaction(ids.map((id) => `run:${id}`), async () => {
+    const runIds = new Set(ids);
+    await deleteEvaluationRunsFor(runIds);
+    await deleteComparisonsFor(runIds);
+    await deleteExperimentsFor(runIds);
+    for (const runId of ids) {
+      await deleteReplaysForRun(runId);
+      await deleteRunChallenges(runId);
+      await deleteIntelligenceForRun(runId);
+      await getRunStore().deleteRun(runId);
+    }
+    return ids.length;
+  });
+}
 
 export interface DeletionPreview {
   projectId: string;
@@ -84,26 +109,29 @@ export class ProjectDeletionManager {
       );
     }
 
-    // Evidence first, project last: a failure keeps the project, so it can be retried.
-    const runIds = new Set((await getRunStore().listRuns({ projectId })).map((run) => run.run_id));
-    for (const { baseline_id } of await listRegressionBaselines(projectId)) await deleteGateResultsForBaseline(baseline_id);
-    await deleteProjectRegressionReports(projectId);
-    await deleteProjectBaselines(projectId);
-    await deleteProjectInvestigations(projectId);
-    await deleteProjectCapabilities(projectId);
-    await deleteProjectPolicyEvidence(projectId);
-    await deleteProjectReleases(projectId);
-    await deleteEvaluationRunsFor(runIds);
-    await deleteComparisonsFor(runIds);
-    await deleteExperimentsFor(runIds);
-    for (const runId of runIds) {
-      await deleteReplaysForRun(runId);
-      await deleteIntelligenceForRun(runId);
-      await getRunStore().deleteRun(runId);
+    let deletedRunsCount = 0;
+    // A very large project goes in parts, so that no transaction needs more
+    // locks than PostgreSQL has. Each part is whole, and the project goes last.
+    while ((await runIdsOf(project.id)).length > RUNS_PER_TRANSACTION) {
+      deletedRunsCount += await withStoreTransaction([`project:${project.id}`], async () =>
+        deleteRunsWithEvidence((await runIdsOf(project.id)).slice(0, RUNS_PER_TRANSACTION)));
     }
-    const deletedRunsCount = runIds.size;
 
-    const deleted = await ProjectStore.deleteProject(projectId);
+    // Everything else is one change. No run can start while the project is
+    // locked, and an interrupted deletion leaves all of it.
+    const deleted = await withStoreTransaction([`project:${project.id}`], async () => {
+      for (const { baseline_id } of await listRegressionBaselines(project.id)) await deleteGateResultsForBaseline(baseline_id);
+      await deleteProjectRegressionReports(project.id);
+      await deleteProjectBaselines(project.id);
+      await deleteProjectInvestigations(project.id);
+      await deleteProjectCapabilities(project.id);
+      await deleteProjectPolicyEvidence(project.id);
+      await deleteProjectReleases(project.id);
+      await deleteProjectCredentials(project.id);
+      await deleteProjectRunnerKeys(project.id);
+      deletedRunsCount += await deleteRunsWithEvidence(await runIdsOf(project.id));
+      return ProjectStore.deleteProject(project.id);
+    });
     return { success: deleted, deletedRunsCount };
   }
 }
