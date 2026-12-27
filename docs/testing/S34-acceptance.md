@@ -83,7 +83,7 @@ The published 0.1.0 SDKs are still tested against this server (job `connectivity
 
 - Installing 0.2.0 from npm, PyPI or a container registry
 - Any developer outside the project ([protocol](external-adoption-protocol.md): not started)
-- The server package on macOS, Windows, or Node.js other than 22
+- The server package on macOS, or Node.js other than 22. Anything on Windows
 - PostgreSQL other than 16, and managed PostgreSQL
 - An upgrade on an existing container volume
 - A release of Moody Blues: there is none

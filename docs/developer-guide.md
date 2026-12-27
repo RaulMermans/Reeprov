@@ -4,7 +4,7 @@ From an empty machine to a blocked regression, a moved project and an upgrade. Y
 
 Every command below is run as written, in this order and from empty directories, by [`scripts/qualify-guide.mjs`](../scripts/qualify-guide.mjs) in CI. The PostgreSQL part runs with a disposable database, the Docker part only in hosted CI.
 
-**You need** Node.js 22 with npm, and Python 3.10 to 3.13 for the Python SDK. Tested on Linux. The SDKs are also tested on macOS and Windows.
+**You need** Node.js 22 with npm, and Python 3.10 to 3.13 for the Python SDK. Tested on Linux. The SDKs are also tested on macOS. Nothing is tested on Windows.
 
 ## 1. Get the packages
 
