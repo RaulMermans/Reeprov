@@ -64,6 +64,7 @@ describe("Sprint 10.2: IRIS External Dogfood & DX Hardening", () => {
   afterEach(() => {
     process.env = originalEnv;
     vi.restoreAllMocks();
+    vi.unstubAllGlobals(); // restoreAllMocks leaves a stubbed fetch in place.
   });
 
   // 1. One Authorization Policy Engine

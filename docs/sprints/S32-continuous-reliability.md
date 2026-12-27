@@ -1,6 +1,6 @@
 # Sprint 32: release gates in CI, and datasets that do not change
 
-**Verdict:** `SPRINT_32_CONTINUOUS_RELIABILITY_QUALIFIED`, within the [limits](#limits) and with one [pending item](#pending).
+**Verdict:** open until hosted CI passes on the last commit. Everything else that `SPRINT_32_CONTINUOUS_RELIABILITY_QUALIFIED` needs is there, within the [limits](#limits) and with one [pending item](#pending).
 
 Started from `01dedbc` on `main`. All 12 of its checks had passed, among them the Cloud Build that its merge started. Evidence and matrices: [acceptance](../testing/S32-acceptance.md).
 
