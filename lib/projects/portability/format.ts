@@ -47,7 +47,7 @@ export type ArchivedProject = z.infer<typeof archivedProjectSchema>;
 export const originSchema = z.object({ archive_digest: z.string(), exported_at: z.string(), imported_at: z.string() }).strict();
 export type Origin = z.infer<typeof originSchema>;
 
-const archiveSchema = z.object({
+export const archiveSchema = z.object({
   format: z.literal(ARCHIVE_FORMAT),
   version: z.literal(ARCHIVE_VERSION),
   exported_at: z.iso.datetime(),

@@ -1,11 +1,22 @@
 import { invalidRequest } from "@/lib/api/errors";
+import { maxRequestBytes, readText, refuseUnsafeJson } from "@/lib/api/readBody";
 
 /** The JSON object in a request body. Anything else is the sender's mistake: a 400, which clients do not retry. */
-export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
-  const body: unknown = await request.json().catch(() => undefined);
+export async function readJsonObject(request: Request, limit = maxRequestBytes()): Promise<Record<string, unknown>> {
+  return parseJsonObject(await readText(request, limit));
+}
+
+function parseJsonObject(text: string): Record<string, unknown> {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = undefined;
+  }
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw invalidRequest("The request body must be a JSON object.");
   }
+  refuseUnsafeJson(body);
   return body as Record<string, unknown>;
 }
 
@@ -13,9 +24,9 @@ export async function readJsonObject(request: Request): Promise<Record<string, u
 export const readJson = readJsonObject as (request: Request) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** The same where the body may be left out. A damaged one is still refused: it must not mean "the default". */
-export async function readOptionalJsonObject(request: Request): Promise<Record<string, unknown>> {
-  const text = await request.clone().text();
-  return text.trim() === "" ? {} : readJsonObject(request);
+export async function readOptionalJsonObject(request: Request, limit = maxRequestBytes()): Promise<Record<string, unknown>> {
+  const text = await readText(request, limit);
+  return text.trim() === "" ? {} : parseJsonObject(text);
 }
 
 interface FieldTypes { string?: string[]; number?: string[]; boolean?: string[]; object?: string[]; strings?: string[] }

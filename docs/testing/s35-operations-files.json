@@ -1,0 +1,95 @@
+{
+  "result": "pass",
+  "store": "file",
+  "finished_at": "2026-12-27T22:09:51.191Z",
+  "machine": {
+    "platform": "linux x64",
+    "processors": 4,
+    "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memory_gb": 16,
+    "node": "v22.24.0"
+  },
+  "agents_1": {
+    "runs": 10,
+    "requests_per_second": 76,
+    "p50_ms": 12.4,
+    "p95_ms": 20.8,
+    "max_ms": 42.3
+  },
+  "agents_10": {
+    "runs": 50,
+    "requests_per_second": 114,
+    "p50_ms": 74.2,
+    "p95_ms": 163.2,
+    "max_ms": 572.3
+  },
+  "agents_50": {
+    "runs": 200,
+    "requests_per_second": 116,
+    "p50_ms": 116.9,
+    "p95_ms": 1631.3,
+    "max_ms": 8104.9
+  },
+  "storage_growth": {
+    "kilobytes_per_run_of_10_calls": 28.7
+  },
+  "one_long_run": {
+    "one_more_call_at_100": 22.5,
+    "one_more_call_at_1000": 138.2,
+    "one_more_call_at_3000": 416.9,
+    "read_ms": 130.7
+  },
+  "large_payloads": {
+    "write_1_mb_ms": 32,
+    "write_10_mb_ms": 183,
+    "write_25_mb_ms": 518,
+    "a_request_of_33_mib": 413,
+    "server_memory_mb": {
+      "now": 458,
+      "highest": 482
+    }
+  },
+  "release_gate": {
+    "1_cases": {
+      "p50_ms": 9.1,
+      "p95_ms": 49,
+      "max_ms": 49
+    },
+    "20_cases": {
+      "p50_ms": 49.5,
+      "p95_ms": 203,
+      "max_ms": 203
+    },
+    "100_cases": {
+      "p50_ms": 194.7,
+      "p95_ms": 942.5,
+      "max_ms": 942.5
+    }
+  },
+  "lists": {
+    "runs_stored": 264,
+    "runs_page": {
+      "p50_ms": 10,
+      "p95_ms": 10.9,
+      "max_ms": 10.9
+    },
+    "one_run": {
+      "p50_ms": 500.4,
+      "p95_ms": 501.4,
+      "max_ms": 501.4
+    }
+  },
+  "export_and_import": {
+    "archive_mb": 13.6,
+    "export_ms": 1351,
+    "server_memory_mb": {
+      "now": 334,
+      "highest": 563
+    },
+    "import_ms": 2563,
+    "importing_server_memory_mb": {
+      "idle": 100,
+      "highest": 352
+    }
+  }
+}

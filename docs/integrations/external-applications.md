@@ -72,6 +72,15 @@ A read-only key gets the codes of a decision, not text that comes from runs.
 
 The server never runs agent code, so no endpoint starts a replay. Run `reeprov host-replay` where your agent lives, with a **separate** runner credential and signing key ([how](../replay/host-contract.md#sign-results)). Your backend then reads the result with its read-only key.
 
-## Not there yet
+## Possible later
 
-Possible after V1.0 if somebody needs them, not implemented: short-lived tokens for browsers, components to embed, an MCP server, notifications when a run changes, and keys that cover several projects.
+None of this exists, and none of it is promised. It is written down so that it can be added without changing what you use today. All of it would be general: Reeprov takes no code for one application.
+
+| Extension | What it would need | What stays |
+| --- | --- | --- |
+| Notifications when a run, evaluation or decision changes | Signed deliveries, repeated until they are confirmed, with ids and no content | The routes above remain the source. Until then, ask again: decisions are cheap to read |
+| Tokens for browsers | Short life, one project, read only, given out by your backend | Read-only keys |
+| Components to embed | Built on the public routes alone | The routes |
+| An MCP server | The same routes and permissions, as tools that only read | Permissions |
+| Keys for several projects | A list of projects in the credential | One project per key |
+| A stream of new runs | An order that does not change, and a position to go on from | `GET /api/runs` |

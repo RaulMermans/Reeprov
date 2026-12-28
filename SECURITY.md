@@ -4,12 +4,15 @@ Reeprov takes the security of agent execution evidence, trace data, and private 
 
 ## Supported Versions
 
-Only the latest beta and release candidate versions receive active security updates.
+Fixes go into the next release. Earlier ones are not patched.
 
-| Version | Supported |
+| Version | Security fixes |
 |---------|-----------|
-| `0.1.x` (Beta) | :white_check_mark: |
-| `< 0.1.0` | :x: |
+| `main`, and the latest published version | Yes |
+| `0.1.0-beta.1` | Until 0.2.0 is published. Its SDKs work with a current server, which has all fixes so far |
+| Anything else | No |
+
+What was reviewed, by whom, and what was found: [security dossier](docs/security/security-dossier.md). **No independent review has been done yet.**
 
 ## Reporting a Vulnerability
 
@@ -21,6 +24,7 @@ To report a vulnerability:
 3. Provide a detailed summary, including:
    - Operating mode (`PERSONAL_LOCAL`, `PRIVATE_SELF_HOSTED`, or `HEADLESS_CI`)
    - Attack vector and reproduction steps
+   - The version or commit, and how you installed it
    - Potential impact
    - Any remediation suggestions
 
@@ -50,6 +54,8 @@ Offline replay intercepts known Node network and subprocess APIs within its proc
 ## Security Architecture & References
 
 For deep dives into Reeprov's security model, refer to our architecture specifications:
+- [Security dossier](docs/security/security-dossier.md): assets, attackers, findings, open points
+- [Evidence trust model](docs/security/evidence-trust-model.md)
 - [Capture & Secret Redaction](docs/security/capture-and-redaction.md)
 - [Fork Safety & Execution Isolation](docs/security/fork-safety.md)
 - [Offline Replay Safety](docs/security/offline-replay-safety.md)

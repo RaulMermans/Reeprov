@@ -14,6 +14,10 @@ import type { RedactionStatus } from "../contracts/replay";
 
 // ── Secret Patterns ─────────────────────────────────────────────────────────
 
+/**
+ * Recorded text can come from an agent's own users, so every pattern has to take
+ * linear time on any text: repeats that can start anywhere are bounded.
+ */
 export const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   // Anthropic API keys (must precede generic sk- pattern)
   { pattern: /\bsk-ant-[a-zA-Z0-9_-]{20,}\b/g, replacement: "[REDACTED_ANTHROPIC_KEY]" },
@@ -30,12 +34,12 @@ export const SECRET_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = 
   { pattern: /\bBearer\s+[a-zA-Z0-9_.~+/-]{16,}=*/gi, replacement: "Bearer [REDACTED_BEARER_TOKEN]" },
   // Private Key blocks (PEM)
   {
-    pattern: /-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+)?PRIVATE KEY-----/g,
+    pattern: /-----BEGIN (?:[A-Z ]+)?PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END (?:[A-Z ]+)?PRIVATE KEY-----/g,
     replacement: "[REDACTED_PRIVATE_KEY]",
   },
-  // DB & service URLs with passwords: proto://user:password@host
+  // DB & service URLs with passwords: proto://user:password@host, also without a user as in redis://:password@host
   {
-    pattern: /((?:https?|postgres|postgresql|mysql|mongodb|redis):\/\/[^:\s]+:)([^@\s]+)(@)/gi,
+    pattern: /((?:https?|postgres|postgresql|mysql|mongodb|rediss?):\/\/[^:\s]{0,256}:)([^@\s]{1,512})(@)/gi,
     replacement: "$1[REDACTED_CREDENTIALS]$3",
   },
   // URL secret query parameters: ?key=..., &token=...
@@ -71,13 +75,19 @@ function getSensitiveEnvValues(): string[] {
   return values;
 }
 
+/** A zero character and half of a surrogate pair. PostgreSQL can store neither, so neither store does. */
+// eslint-disable-next-line no-control-regex
+const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const UNSTORABLE_MARK = "[REPLACED_UNSTORABLE_CHARACTER]";
+
 /**
  * Sanitizes a raw string using regex secret patterns and optional env values.
  */
 export function sanitizeString(
   text: string,
   additionalPatterns: RegExp[] = [],
-  redactEnv = true
+  /** The values themselves save reading the environment again for each string. */
+  redactEnv: boolean | string[] = true
 ): { sanitized: string; redacted: boolean; matches: string[] } {
   if (!text || typeof text !== "string") {
     return { sanitized: text, redacted: false, matches: [] };
@@ -97,6 +107,14 @@ export function sanitizeString(
     }
   }
 
+  const storable = result.replace(UNSTORABLE, "\uFFFD");
+  if (storable !== result) {
+    // Reported like a redaction: what is stored is not exactly what was sent.
+    didRedact = true;
+    matches.push(UNSTORABLE_MARK);
+    result = storable;
+  }
+
   for (const customPattern of additionalPatterns) {
     customPattern.lastIndex = 0;
     if (customPattern.test(result)) {
@@ -107,7 +125,7 @@ export function sanitizeString(
   }
 
   if (redactEnv) {
-    for (const secretVal of getSensitiveEnvValues()) {
+    for (const secretVal of Array.isArray(redactEnv) ? redactEnv : getSensitiveEnvValues()) {
       if (result.includes(secretVal)) {
         didRedact = true;
         matches.push("[REDACTED_ENV_SECRET]");
@@ -119,13 +137,17 @@ export function sanitizeString(
   return { sanitized: result, redacted: didRedact, matches };
 }
 
+const plainName = (name: string) => name.toLowerCase().replace(/[-_]/g, "");
+const normalizedNames = new WeakMap<string[], string[]>();
+
 /**
  * Checks whether an object key name represents a sensitive field.
  */
 export function isSensitiveKey(key: string, sensitiveList: string[]): boolean {
-  const normalized = key.toLowerCase().replace(/[-_]/g, "");
-  return sensitiveList.some((sensitive) => {
-    const normSensitive = sensitive.toLowerCase().replace(/[-_]/g, "");
+  let names = normalizedNames.get(sensitiveList);
+  if (names?.length !== sensitiveList.length) normalizedNames.set(sensitiveList, (names = sensitiveList.map(plainName)));
+  const normalized = plainName(key);
+  return names.some((normSensitive) => {
     // Broad substring matching redacts structural fields such as
     // token_measurement and breaks canonical schemas during validation.
     return normalized === normSensitive || normalized.endsWith(normSensitive);
@@ -146,6 +168,7 @@ function sanitizeValue(
   value: unknown,
   policy: CapturePolicy,
   fieldsRedacted: Set<string>,
+  envValues: string[],
   seen = new WeakSet<object>()
 ): unknown {
   if (value === null || value === undefined) {
@@ -156,7 +179,7 @@ function sanitizeValue(
     const { sanitized, redacted, matches } = sanitizeString(
       value,
       policy.redaction.additionalSecretPatterns ?? [],
-      policy.redaction.redactEnvironmentVariables ?? true
+      envValues
     );
     if (redacted) {
       matches.forEach((m) => fieldsRedacted.add(m));
@@ -188,13 +211,15 @@ function sanitizeValue(
 
     try {
       if (Array.isArray(value)) {
-        return value.map((item) => sanitizeValue(item, policy, fieldsRedacted, seen));
+        return value.map((item) => sanitizeValue(item, policy, fieldsRedacted, envValues, seen));
       }
 
       const result: Record<string, unknown> = {};
       const obj = value as Record<string, unknown>;
 
-      for (const [k, v] of Object.entries(obj)) {
+      for (const [name, v] of Object.entries(obj)) {
+        const k = name.replace(UNSTORABLE, "\uFFFD");
+        if (k !== name) fieldsRedacted.add(UNSTORABLE_MARK);
         // If already redacted marker, preserve it
         if (typeof v === "string" && v.startsWith("[REDACTED_")) {
           result[k] = v;
@@ -212,7 +237,7 @@ function sanitizeValue(
         }
 
         // 2. Otherwise recurse
-        result[k] = sanitizeValue(v, policy, fieldsRedacted, seen);
+        result[k] = sanitizeValue(v, policy, fieldsRedacted, envValues, seen);
       }
 
       return result;
@@ -308,7 +333,7 @@ export function sanitizePayload<T = unknown>(
 
   // Mode: SAFE_CONTENT or FULL_CONTENT
   // Note: FULL_CONTENT still runs mandatory secret scrubbing!
-  const sanitized = sanitizeValue(payload, policy, fieldsRedacted) as T;
+  const sanitized = sanitizeValue(payload, policy, fieldsRedacted, policy.redaction.redactEnvironmentVariables ?? true ? getSensitiveEnvValues() : []) as T;
   const persistedHash = hashPayload(sanitized, policy.hashAlgorithm);
   const didRedact = fieldsRedacted.size > 0 || originalHash !== persistedHash;
 
@@ -336,8 +361,16 @@ export function sanitizeCanonicalValue<T>(value: T, policy: CapturePolicy): T {
 
 /** Scrub structural fields of an assembled record without changing its schema. */
 export function sanitizeCanonicalRecord<T>(value: T, policy: CapturePolicy): T {
-  return sanitizePayload(value, {
-    policy: { ...policy, redaction: { ...policy.redaction, enabled: true } },
-    modeOverride: "SAFE_CONTENT",
-  }).value;
+  return scrub(value, policy).value;
 }
+
+/** Whether scrubbing an assembled record would leave it as it is. */
+export function isSanitizedRecord(value: unknown, policy: CapturePolicy): boolean {
+  const { original_hash, persisted_hash } = scrub(value, policy);
+  return original_hash === persisted_hash;
+}
+
+const scrub = <T>(value: T, policy: CapturePolicy) => sanitizePayload(value, {
+  policy: { ...policy, redaction: { ...policy.redaction, enabled: true } },
+  modeOverride: "SAFE_CONTENT",
+});

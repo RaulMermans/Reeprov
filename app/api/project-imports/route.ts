@@ -12,27 +12,21 @@
 import { ApiError, apiErrorResponse } from "@/lib/api/errors";
 import { authorizeRequest } from "@/lib/auth/accessControl";
 import { maxArchiveBytes } from "@/lib/projects/portability/format";
+import { readText } from "@/lib/api/readBody";
 import { importProject } from "@/lib/projects/portability/importProject";
 
 export async function POST(request: Request) {
   try {
     await authorizeRequest(request, { capability: "ADMIN" });
     const dryRun = new URL(request.url).searchParams.get("dry_run") === "true";
-    const result = await importProject(await readLimited(request, maxArchiveBytes()), { dryRun });
+    const result = await importProject(await readArchiveText(request), { dryRun });
     return Response.json(result, { status: result.status === "IMPORTED" ? 201 : 200 });
   } catch (error) {
     return apiErrorResponse(error);
   }
 }
 
-/** Stops reading at the limit, whatever length the sender declared. */
-async function readLimited(request: Request, limit: number): Promise<string> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of (request.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
-    size += chunk.byteLength;
-    if (size > limit) throw new ApiError(413, "archive_too_large", `The archive is larger than this server accepts (${limit / 1024 / 1024} MB, REEPROV_MAX_ARCHIVE_MB).`, true);
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
+function readArchiveText(request: Request): Promise<string> {
+  const limit = maxArchiveBytes();
+  return readText(request, limit, new ApiError(413, "archive_too_large", `The archive is larger than this server accepts (${limit / 1024 / 1024} MB, REEPROV_MAX_ARCHIVE_MB).`, true));
 }

@@ -3,7 +3,7 @@
  * request in one store transaction, acknowledged only after it is durable.
  */
 
-import { ApiError } from "@/lib/api/errors";
+import { ApiError, isUnstorableText, unstorableText } from "@/lib/api/errors";
 import { AccessControlError } from "@/lib/auth/accessControl";
 import { getIntegrationStore, getRunStore, type IngestAuthResult } from "@/lib/db/getStores";
 import { ResultRefused } from "@/lib/core/attestation/refused";
@@ -24,6 +24,7 @@ export async function storing<T>(keys: string[], fn: () => Promise<T>): Promise<
     return await withStoreTransaction(keys, fn);
   } catch (error) {
     if (error instanceof ApiError || error instanceof AccessControlError || error instanceof ResultRefused) throw error;
+    if (isUnstorableText(error)) throw unstorableText(); // Sending it again cannot help.
     console.error("[ingest] The store refused a write:", error);
     throw new PersistenceError(error);
   }

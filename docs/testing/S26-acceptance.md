@@ -44,7 +44,7 @@ On the starting commit, the script stops at host replay: payloads above 4 KB do 
 
 ## Release qualification matrix
 
-For Sprint 35 to run on the release candidate. "Now" is the state after Sprint 33.
+Written for Sprint 35. "Now" is the state after Sprint 33. **The results of Sprint 35 are in [its acceptance](S35-acceptance.md).**
 
 | Area | Required for V1.0 | Now |
 | --- | --- | --- |

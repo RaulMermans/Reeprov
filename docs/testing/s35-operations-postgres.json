@@ -1,0 +1,102 @@
+{
+  "result": "pass",
+  "store": "postgres",
+  "finished_at": "2026-12-27T22:11:02.263Z",
+  "machine": {
+    "platform": "linux x64",
+    "processors": 4,
+    "processor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memory_gb": 16,
+    "node": "v22.24.0"
+  },
+  "agents_1": {
+    "runs": 10,
+    "requests_per_second": 107,
+    "p50_ms": 8.5,
+    "p95_ms": 13.7,
+    "max_ms": 44.7
+  },
+  "agents_10": {
+    "runs": 50,
+    "requests_per_second": 212,
+    "p50_ms": 42.7,
+    "p95_ms": 73.9,
+    "max_ms": 160.2
+  },
+  "agents_50": {
+    "runs": 200,
+    "requests_per_second": 241,
+    "p50_ms": 192.2,
+    "p95_ms": 314.5,
+    "max_ms": 389.3
+  },
+  "storage_growth": {
+    "kilobytes_per_run_of_10_calls": 38
+  },
+  "agents_50_on_two_servers": {
+    "runs": 200,
+    "requests_per_second": 360,
+    "p50_ms": 111.6,
+    "p95_ms": 199.6,
+    "max_ms": 662
+  },
+  "one_long_run": {
+    "one_more_call_at_100": 18.9,
+    "one_more_call_at_1000": 167.1,
+    "one_more_call_at_3000": 534.9,
+    "read_ms": 186.4
+  },
+  "large_payloads": {
+    "write_1_mb_ms": 27,
+    "write_10_mb_ms": 205,
+    "write_25_mb_ms": 562,
+    "a_request_of_33_mib": 413,
+    "server_memory_mb": {
+      "now": 367,
+      "highest": 597
+    }
+  },
+  "release_gate": {
+    "1_cases": {
+      "p50_ms": 13.2,
+      "p95_ms": 53.4,
+      "max_ms": 53.4
+    },
+    "20_cases": {
+      "p50_ms": 52.9,
+      "p95_ms": 234.6,
+      "max_ms": 234.6
+    },
+    "100_cases": {
+      "p50_ms": 212.9,
+      "p95_ms": 987.9,
+      "max_ms": 987.9
+    }
+  },
+  "lists": {
+    "runs_stored": 464,
+    "runs_page": {
+      "p50_ms": 14.3,
+      "p95_ms": 17.7,
+      "max_ms": 17.7
+    },
+    "one_run": {
+      "p50_ms": 267.4,
+      "p95_ms": 268.7,
+      "max_ms": 268.7
+    }
+  },
+  "export_and_import": {
+    "archive_mb": 17.6,
+    "export_ms": 1927,
+    "server_memory_mb": {
+      "now": 448,
+      "highest": 597
+    },
+    "import_ms": 3708,
+    "importing_server_memory_mb": {
+      "idle": 91,
+      "highest": 328
+    }
+  }
+}

@@ -12,9 +12,13 @@ A small refund agent with its own `package.json`. It uses the published SDK and 
 | `campaign.mjs` | Measures several versions, several times each |
 | `status.mjs` | What another application can show, with a key that only reads |
 | `archive.mjs` | Moves the project to another server |
-| `workflow-example.yml` | The pipeline for GitHub Actions |
+| `check.mjs` | Shows on an empty server that the gate refuses, accepts and leaves open what it should |
+| `workflow-example.yml` | The pipeline of a real agent, for GitHub Actions |
+| `.github/workflows/check.yml` | Runs `check.mjs` with the published packages, when this folder is a repository. **It needs `reeprov` 0.2.0-beta.1 on npm, which is not published yet** |
 
 ## Try it
+
+In one step, on a server for tests that has no suite `refund-checks` yet: `REEPROV_ACCESS_KEY=… REEPROV_URL=… npm run check`. Or step by step:
 
 With a Reeprov server, its `REEPROV_ACCESS_KEY`, and a copy of this folder:
 
@@ -46,3 +50,9 @@ REEPROV_ACCESS_KEY=… node archive.mjs export project.json
 ```
 
 `npm run test:release-gate` in the Reeprov repository does all of this from a separate directory, and recovers the project on a second server. **This sample was written by the authors of Reeprov.** It shows that the public interface is enough. It is not an integration by somebody else.
+
+## What it does not show
+
+- The agent is scripted. The gate sees the same evidence as from a model, but one run for each case says little about an agent whose answers vary: use `--repeat`, and more cases.
+- It records and evaluates. It does not replay: its runs have no checkpoints.
+- `PASS` means that these cases did not get worse. It says nothing about others.

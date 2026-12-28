@@ -1,6 +1,7 @@
 /** What the qualification scripts share: a production server of their own and its API. */
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,6 +13,14 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 export const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+
+const windows = process.platform === "win32";
+
+/** npm as a program and first arguments: on Windows `npm` is a script that only a shell can start. */
+export const npm = process.env.npm_execpath?.endsWith(".js") ? [process.execPath, process.env.npm_execpath] : [windows ? "npm.cmd" : "npm"];
+/** The Python on PATH, and the programs of a virtual environment. */
+export const python = windows ? "python" : "python3";
+export const venvPython = (directory) => join(directory, windows ? "Scripts/python.exe" : "bin/python");
 
 export function freePort() {
   return new Promise((resolve, reject) => {
@@ -35,7 +44,7 @@ export async function packTypescriptSdk(directory) {
     filter: (path) => !/client-typescript[\\/](node_modules|dist)|\.tgz$/.test(path),
   });
   await exec(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", directory, "--typeRoots", join(root, "node_modules/@types")]);
-  const { stdout } = await exec("npm", ["pack", "--silent", "--ignore-scripts"], { cwd: directory });
+  const { stdout } = await exec(npm[0], [...npm.slice(1), "pack", "--silent", "--ignore-scripts"], { cwd: directory });
   return join(directory, stdout.trim());
 }
 
@@ -45,17 +54,19 @@ export async function packTypescriptSdk(directory) {
  * the package that npm installed into that directory.
  */
 export class StudioServer {
-  /** `checkout` starts the build of another checkout, such as an earlier release. */
-  constructor({ accessKey, store, databaseUrl, checkout, verbose = false }) {
-    Object.assign(this, { accessKey, store, databaseUrl, checkout, verbose, url: "" });
+  /** `checkout` starts the build of another checkout, such as an earlier release; `installed` a package that is installed there. */
+  constructor({ accessKey, store, databaseUrl, checkout, installed, verbose = false }) {
+    Object.assign(this, { accessKey, store, databaseUrl, checkout, installed, verbose, url: "" });
   }
 
   /** `env` adds variables for this start only. */
   async start(env = {}) {
     const port = await freePort();
     this.url = `http://127.0.0.1:${port}`;
-    const installed = this.checkout ? undefined : process.env.REEPROV_INSTALLED;
-    this.process = spawn(process.execPath, installed ? [join(installed, "node_modules/reeprov/bin/reeprov.mjs"), "start"] : ["bin/start-reeprov.mjs"], {
+    const installed = this.installed ?? (this.checkout ? undefined : process.env.REEPROV_INSTALLED);
+    // 0.1.0-beta.1 starts its script with tsx.
+    const shipped = existsSync(join(this.checkout ?? root, "bin/start-reeprov.mjs")) ? ["bin/start-reeprov.mjs"] : ["node_modules/tsx/dist/cli.mjs", "scripts/start-reeprov.ts"];
+    this.process = spawn(process.execPath, installed ? [join(installed, "node_modules/reeprov/bin/reeprov.mjs"), "start"] : shipped, {
       // An installed server has to work from any directory.
       cwd: installed ? tmpdir() : this.checkout ?? root,
       env: cleanEnv({
@@ -69,7 +80,8 @@ export class StudioServer {
         ...env,
       }),
       stdio: ["ignore", "ignore", this.verbose ? "inherit" : "ignore"],
-      detached: true,
+      detached: !windows,
+      windowsHide: true,
     });
     for (let i = 0; i < 120; i++) {
       if (await globalThis.fetch(`${this.url}/api/health`).then((r) => r.ok, () => false)) return;
@@ -84,7 +96,8 @@ export class StudioServer {
     if (!server || server.exitCode !== null || server.signalCode !== null) return;
     const exited = new Promise((resolve) => server.once("exit", resolve));
     try {
-      process.kill(-server.pid, "SIGKILL");
+      if (windows) await exec("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
+      else process.kill(-server.pid, "SIGKILL");
     } catch {
       return;
     }

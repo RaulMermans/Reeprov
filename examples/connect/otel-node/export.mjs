@@ -25,11 +25,9 @@ const exporter = new OTLPTraceExporter({
   },
   timeoutMillis: 15_000,
 });
-const provider = new NodeTracerProvider();
-provider.addSpanProcessor(new BatchSpanProcessor(exporter, {
-  scheduledDelayMillis: 60_000,
-  maxExportBatchSize: 64,
-}));
+const provider = new NodeTracerProvider({
+  spanProcessors: [new BatchSpanProcessor(exporter, { scheduledDelayMillis: 60_000, maxExportBatchSize: 64 })],
+});
 provider.register();
 const tracer = trace.getTracer("reeprov-official-otel", "1.0.0");
 

@@ -21,6 +21,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Sprint 29 evidence integrity](sprints/S29-evidence-integrity.md) · [acceptance](testing/S29-acceptance.md)
 - [Sprint 32 release gates in CI](sprints/S32-continuous-reliability.md) · [acceptance](testing/S32-acceptance.md)
 - [Sprint 34 distribution and adoption](sprints/S34-distribution-and-adoption.md) · [acceptance](testing/S34-acceptance.md)
+- [Sprint 35 V1.0 qualification](sprints/S35-v1-qualification.md) · [acceptance](testing/S35-acceptance.md)
 - **[Block a release from CI](integrations/ci-release-gate.md)** — with [the gate contract](evaluation/release-gate.md) and [datasets](evaluation/datasets.md).
 - **[Replay contracts](replay/host-contract.md)** — make an agent replayable, with or without Studio.
 - [Investigation architecture](architecture/investigations.md)
@@ -54,6 +55,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Integration Overview](INTEGRATION_GUIDE.md) — Broad telemetry and trace ingestion guide.
 - [TypeScript Client SDK (`@reeprov/client`)](../packages/client-typescript/README.md) — Official Node.js/TypeScript SDK.
 - [Python Client SDK (`reeprov-client`)](../packages/client-python/README.md) — Official pure-stdlib Python SDK.
+- **[HTTP API](api-reference.md)** — Every route for project keys, errors and exit codes.
 - [REST Ingest API](../examples/integrations/rest/README.md) — Direct HTTP endpoints for custom runtimes.
 - [Show reliability information in your own application](integrations/external-applications.md) — Read-only access from a backend.
 - [Framework Integration Strategy](integrations/frameworks.md) — Adapter status and community contracts.
@@ -78,6 +80,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 
 ## 6. Security
 - [Security Policy](../SECURITY.md) — Supported versions and vulnerability disclosure process.
+- **[Security dossier](security/security-dossier.md)** — Assets, attackers, findings, and the brief for an independent reviewer.
 - [Evidence trust model](security/evidence-trust-model.md) — What a record, a signature and a verdict prove.
 - [Capture & Secret Redaction](security/capture-and-redaction.md) — Multi-family secret scrubbing rules.
 - [Fork Safety](security/fork-safety.md) — Side-effect tier gates during replay and branching.
@@ -98,6 +101,7 @@ Welcome to the Reeprov documentation. Reeprov is local-first debugging, offline 
 - [Move a project between servers](operations/project-portability.md) — Archive format, guarantees and limits.
 - [Publication checklist](releases/publication-checklist.md) · [External adoption test](testing/external-adoption-protocol.md) — Both open.
 - [Upgrade, backup and recovery](operations/migration-and-recovery.md) — For operators.
+- **[Support and limits](operations/support-and-limits.md)** — Tested platforms, measured limits, recommended setups.
 - [Deployment Guide](DEPLOYMENT.md) — Infrastructure deployment options.
 - [Roadmap](ROADMAP.md) — The way to V1.0, and history.
 - [Sprint P2 Multi-Agent Testbed](sprints/P2-universal-multi-agent-testbed.md) — Research laboratory (not SwarmGuard).

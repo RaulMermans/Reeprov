@@ -9,6 +9,7 @@
  * No I/O, no LLM calls — these only read the records that are already loaded.
  */
 
+import { webLink } from "@/lib/dashboard/webLink";
 import type { EvalResult, RunRecord, TraceEvent, WorkflowNode } from "@/lib/proof-layer/schemas";
 import type { WorkflowSpec } from "@/lib/proof-layer/schemas";
 export { BLOG_AGENT_STAGE_ORDER as BLOGAGENT_STAGE_ORDER } from "@/lib/workflows/builtInWorkflowSpecs";
@@ -485,7 +486,7 @@ export function buildArtifactCards(traceEvents: TraceEvent[], fallbackRefs: stri
       const artifactType = metadataAny(event, "artifact_type");
       const sizeBytes = metadataNumber(event, "size_bytes", "size");
       const preview = metadataAny(event, "preview", "content", "markdown", "body");
-      const downloadUrl = metadataAny(event, "download_url", "url");
+      const downloadUrl = webLink(metadataAny(event, "download_url", "url"));
       const isMarkdownArticle = Boolean(
         artifactType && /markdown|article/i.test(artifactType),
       );

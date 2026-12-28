@@ -1,0 +1,141 @@
+{
+  "result": "pass",
+  "recorded_in": "postgres",
+  "restored_in": "files",
+  "platform": "linux x64 6.18.44-fc-v5796",
+  "node": "v22.24.0",
+  "python": "3.13.18",
+  "finished_at": "2026-12-27T22:29:54.418Z",
+  "version": "0.2.0-beta.1",
+  "commit": "c73d88bef89f1d6f869ce5eda247dae84e4bb96e",
+  "packages": {
+    "reeprov-0.2.0-beta.1.tgz": "19470168aa8b54b04dfd9c5c114c6a1a487446ca44b26869cd193d8f8e00ec05",
+    "reeprov-client-0.2.0-beta.1.tgz": "7ba208d11f2c7024a3268ceea664ff284dea887f85b71c8e6159dc2940d5d828",
+    "reeprov-release-gate-sample.tgz": "b05060a4663caa5112ad8fa4d7c45c7c78a66e39252d1b088a117bab215950c5",
+    "reeprov_client-0.2.0b1-py3-none-any.whl": "e1792871c9a9eb0bb978eac354356a54b26aaf95a0fc779dd52ba8a330819e6c",
+    "reeprov_client-0.2.0b1.tar.gz": "989129badc4b42fa521354b789215891cd709fc07e9632794dfc8c152b9cc460"
+  },
+  "steps": [
+    {
+      "step": "1 install the packages, whose checksums match, into empty directories",
+      "result": "pass",
+      "seconds": 14.9
+    },
+    {
+      "step": "2 start the production server",
+      "result": "pass",
+      "seconds": 0.9
+    },
+    {
+      "step": "3 create a project, its scoped credentials and a signing key",
+      "result": "pass",
+      "seconds": 2.6
+    },
+    {
+      "step": "4 connect agents outside: TypeScript, Python, and one that only sends telemetry",
+      "result": "pass",
+      "seconds": 0.6
+    },
+    {
+      "step": "5 keep a success, a wrong decision and a crash",
+      "result": "pass",
+      "seconds": 0.4,
+      "detail": {
+        "runs": 6,
+        "telemetry_only": "UNSUPPORTED for replay"
+      }
+    },
+    {
+      "step": "6 replay the wrong run offline, signed, without repeating a side effect",
+      "result": "pass",
+      "seconds": 0.6,
+      "detail": {
+        "boundaries_substituted": 5
+      }
+    },
+    {
+      "step": "7 restore a checkpoint and continue from it, unchanged",
+      "result": "pass",
+      "seconds": 0.6
+    },
+    {
+      "step": "8 fork with the fix, and let the server verify the improvement in an investigation",
+      "result": "pass",
+      "seconds": 0.9,
+      "detail": {
+        "decision": "VERIFIED_IMPROVEMENT"
+      }
+    },
+    {
+      "step": "9 evaluate against a dataset version that nobody can change",
+      "result": "pass",
+      "seconds": 0.6,
+      "detail": {
+        "change_answered_with": 409
+      }
+    },
+    {
+      "step": "10 approve a baseline, which only the owner can",
+      "result": "pass",
+      "seconds": 0
+    },
+    {
+      "step": "11, 12 the pipeline outside refuses the agent that got worse",
+      "result": "pass",
+      "seconds": 0.7,
+      "detail": {
+        "exit_code": 1,
+        "reasons": [
+          "CRITICAL_FAILURE",
+          "REGRESSION"
+        ]
+      }
+    },
+    {
+      "step": "13 and accepts the corrected one",
+      "result": "pass",
+      "seconds": 0.6,
+      "detail": {
+        "exit_code": 0
+      }
+    },
+    {
+      "step": "14 an application reads the results with a key that can do nothing else",
+      "result": "pass",
+      "seconds": 0.1
+    },
+    {
+      "step": "15 export the project from postgres",
+      "result": "pass",
+      "seconds": 0.7,
+      "detail": {
+        "bytes": 1051316,
+        "entries": 38
+      }
+    },
+    {
+      "step": "16 restore it into files, on another server",
+      "result": "pass",
+      "seconds": 1.4
+    },
+    {
+      "step": "17 the restored evidence is intact and leads to the same decisions",
+      "result": "pass",
+      "seconds": 2.2
+    },
+    {
+      "step": "a killed server has everything again after its restart",
+      "result": "pass",
+      "seconds": 0.9
+    },
+    {
+      "step": "18 replace the earlier release by this one, on the store that it wrote",
+      "result": "pass",
+      "seconds": 15,
+      "detail": {
+        "from": "0.2.0-beta.1"
+      }
+    }
+  ],
+  "not_run": []
+}

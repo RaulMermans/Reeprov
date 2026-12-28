@@ -12,6 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse } from "@/lib/api/errors";
+import { readBytes, refuseLargeBody, refuseUnsafeJson } from "@/lib/api/readBody";
 import { requireIngestAuth } from "@/lib/db/getStores";
 import { INGEST_LIMITS } from "@/lib/ingest/limits";
 import { decodeOtlpRequest, peekJsonBody } from "@/lib/ingest/otlp/decode";
@@ -24,24 +25,18 @@ import { ProjectStore } from "@/lib/projects/projectStore";
 
 export async function POST(request: Request) {
   try {
-    const contentLength = Number(request.headers.get("content-length") ?? "0");
-    if (contentLength > INGEST_LIMITS.maxCompressedBytes) {
-      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
-    }
-
+    refuseLargeBody(request, INGEST_LIMITS.maxCompressedBytes);
     const auth = await requireIngestAuth(request, "POST /v1/traces");
     const projectId = ingestProject(request, auth);
 
-    const body = new Uint8Array(await request.arrayBuffer());
-    if (body.byteLength > INGEST_LIMITS.maxCompressedBytes) {
-      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
-    }
+    const body = await readBytes(request, INGEST_LIMITS.maxCompressedBytes);
 
     const json = peekJsonBody({
       body,
       contentType: request.headers.get("content-type"),
       contentEncoding: request.headers.get("content-encoding"),
     });
+    refuseUnsafeJson(json);
     if (isMoodyBluesPayload(json)) {
       const owner = await ProjectStore.getProject(projectId);
       const { status, receipt } = await ingestProxyEvidence(json, projectId, owner?.name ?? projectId, auth);

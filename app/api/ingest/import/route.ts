@@ -5,6 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { apiErrorResponse, invalidRequest } from "@/lib/api/errors";
+import { readText, refuseLargeBody, refuseUnsafeJson } from "@/lib/api/readBody";
 import { requireIngestAuth, getRunStore } from "@/lib/db/getStores";
 import { ingestProject } from "@/lib/ingest/projectScope";
 import { ProjectStore } from "@/lib/projects/projectStore";
@@ -16,9 +17,7 @@ import { ingestProxyEvidence } from "@/lib/integrations/moody-blues/ingest";
 
 export async function POST(request: Request) {
   try {
-    if (Number(request.headers.get("content-length") ?? "0") > INGEST_LIMITS.maxImportBytes) {
-      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
-    }
+    refuseLargeBody(request, INGEST_LIMITS.maxImportBytes);
     const auth = await requireIngestAuth(request, "POST /api/ingest/import");
     const projectId = ingestProject(request, auth);
 
@@ -26,10 +25,7 @@ export async function POST(request: Request) {
     if (!contentType.includes("application/json")) {
       throw invalidRequest("Import accepts application/json only. Archives and executables are rejected.");
     }
-    const raw = await request.text();
-    if (Buffer.byteLength(raw) > INGEST_LIMITS.maxImportBytes) {
-      return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
-    }
+    const raw = await readText(request, INGEST_LIMITS.maxImportBytes);
 
     let payload: unknown;
     try {
@@ -37,6 +33,7 @@ export async function POST(request: Request) {
     } catch {
       throw invalidRequest("Malformed JSON.");
     }
+    refuseUnsafeJson(payload);
 
     if (isMoodyBluesPayload(payload)) {
       const owner = await ProjectStore.getProject(projectId);

@@ -1,5 +1,6 @@
 "use client";
 
+import { webLink } from "@/lib/dashboard/webLink";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -509,11 +510,11 @@ export default function IntegrationDetailPage() {
             <dt className="text-xs font-medium text-slate-400">Default workflow</dt>
             <dd className="mt-0.5 font-mono text-xs text-slate-600">{integration.defaultWorkflowId ?? "—"}</dd>
           </div>
-          {integration.repositoryUrl && (
+          {webLink(integration.repositoryUrl) && (
             <div className="col-span-2">
               <dt className="text-xs font-medium text-slate-400">Repository</dt>
               <dd className="mt-0.5 truncate text-xs text-teal-700">
-                <a href={integration.repositoryUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                <a href={webLink(integration.repositoryUrl)} target="_blank" rel="noopener noreferrer" className="hover:underline">
                   {integration.repositoryUrl}
                 </a>
               </dd>

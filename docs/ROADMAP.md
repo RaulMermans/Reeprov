@@ -25,7 +25,7 @@ Reeprov is an open-source, framework-independent reliability platform for AI age
 | 32 | [Continuous reliability engineering](sprints/S32-continuous-reliability.md) | Done, except a [public sample repository](sprints/S32-continuous-reliability.md#pending) | S29 |
 | 33 | [Moody Blues interoperability qualification](sprints/S33-moody-blues-interoperability.md) | Done with a source snapshot. The claim for a release [waits for one](sprints/S33-moody-blues-interoperability.md#pending) | S29, S32 |
 | 34 | [External developer experience and distribution](sprints/S34-distribution-and-adoption.md) | Engineering done. [Publication and three outside testers](sprints/S34-distribution-and-adoption.md#pending) are open | S27, S29 |
-| 35 | V1.0 qualification and release readiness | Mandatory | All mandatory sprints |
+| 35 | [V1.0 qualification and release readiness](sprints/S35-v1-qualification.md) | Engineering done. [Publication, outside testers and an independent security review](sprints/S35-v1-qualification.md#final-gate) are open | All mandatory sprints |
 
 Order that matters: 27 before 28, 28 before 29, 29 before 32, and all mandatory sprints before 35. Sprints 30 and 31 can move after V1.0 without blocking it.
 
@@ -67,9 +67,10 @@ A stranger succeeds without help.
 
 Decide, on evidence, whether to ship.
 
+- **Status:** Everything that needs no other person is done. **V1.0 is not ready.** It waits for the owner (publication), three outside developers, and an independent security reviewer.
 - **Deliverables:** The full [release matrix](testing/S26-acceptance.md#release-qualification-matrix) run on the release candidate; API freeze; security review; upgrade from 0.2.
 - **Not included:** New features.
-- **Accepted when:** No open debt marked "Blocks V1"; every V1 claim QUALIFIED.
+- **Accepted when:** No open debt marked "Blocks V1"; every V1 claim QUALIFIED; the [final gate](sprints/S35-v1-qualification.md#final-gate).
 - **Evidence required:** Signed-off matrix with commit and CI links.
 - **Hardware and providers:** PostgreSQL, Docker, hosted CI.
 - **Release effect:** V1.0, **with owner approval**.

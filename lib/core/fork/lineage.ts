@@ -189,6 +189,8 @@ export async function getChildren(runId: string): Promise<RunArtifact[]> {
     for (const file of canonicalFiles) {
       try {
         const raw = await readFile(join(storeDir, file), "utf8");
+        // Checking a whole run costs much more than finding its parent's id in the text.
+        if (!raw.includes(JSON.stringify(runId))) continue;
         children.push(...readable(raw).filter((child) => child.lineage?.parent_run_id === runId));
       } catch {
         // Skip unparseable files

@@ -49,7 +49,7 @@ export const secretPatterns: SecretPattern[] = [
   },
   {
     name: "Private key block",
-    regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+    regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END [A-Z ]*PRIVATE KEY-----/g,
     confidence: "high",
   },
   // Medium confidence: named variable assignments with long, high-entropy values.

@@ -7,9 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Contracts
+- The HTTP API, SDKs, schemas, key permissions, gate decisions, exit codes, host contract and archive are frozen as the candidate for 1.0. A test refuses a change that breaks a client. [What is promised](docs/architecture/api-stability.md), [HTTP API](docs/api-reference.md)
+
 ### Upgrade steps for this release
 - **PostgreSQL** goes to schema 3 with the first request. Back up first, and stop servers of earlier releases: they refuse the newer schema. [Upgrade](docs/operations/migration-and-recovery.md)
 - `POST /api/projects` with an id that exists answers 409 `project_exists`. It was 500.
+
+- **JSON requests are limited to 32 MB.** A larger one gets 413. `REEPROV_MAX_REQUEST_MB` changes it.
+- A browser page of another origin, also another port of the same host, can no longer change anything (403 `cross_origin_request`). Programs are not affected.
+- Values nested more than 100 levels deep, and properties named `__proto__`, are refused with 400.
+
+### Security
+- **Replace your copy of `integrations/ci/reeprov-gate.mjs`, and the commit that your workflow pins.** Started through a path with a symbolic link in it, the old script did nothing and exited with 0, as if the release were allowed. Temporary directories on macOS are such paths.
+- Found by an internal review, not an independent one: [security dossier](docs/security/security-dossier.md).
+- Recorded addresses become links only if they are `http` or `https`. Studio is sent with a content security policy.
+- Looking for secrets takes linear time. Chosen text could keep a server busy for seconds.
+- `redis://:password@host` is redacted.
+- The launcher warns about an owner's key that can be guessed.
+
+### Performance
+- A call that is added to a long run, and the reliability of one run among many, are read and stored in less than half the time. [Measurements](docs/operations/support-and-limits.md)
+- The OpenTelemetry example for Node.js uses SDK 2.12. The older one had known vulnerabilities.
+- The container image no longer holds development dependencies and the build cache.
 
 ### Added
 - Projects can be imported: `reeprov project export` and `import`, `POST /api/project-imports`. The archive now holds everything, with checksums. Exports of version 1.0.0 cannot be imported. [Portability](docs/operations/project-portability.md)
@@ -18,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Developer guide](docs/developer-guide.md), whose commands CI runs as written.
 
 ### Fixed
+- PostgreSQL refused text with U+0000 or half a character pair, so its record was lost. It is kept, with a mark.
 - Dashboard routes answer damaged JSON and wrong types with 400, not 500, and no error names internals.
 - PostgreSQL lost the canonical family of a recorded evaluation, and lists could come in another order than with files.
 - A lineage that names no root run shows its real root.

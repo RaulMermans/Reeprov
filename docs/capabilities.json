@@ -241,7 +241,8 @@
    "class": "PARTIALLY_QUALIFIED",
    "evidence": [
     "lib/core/capture/__tests__/redaction.test.ts",
-    "tests/s16/otlp.integrity.test.ts"
+    "tests/s16/otlp.integrity.test.ts",
+    "tests/s35/adversarial.test.ts"
    ],
    "runs": [
     "ci"
@@ -259,12 +260,14 @@
     "scripts/qualify-golden-lifecycle.mjs",
     "scripts/qualify-crash.mjs",
     "tests/s29/recovery.test.ts",
-    "tests/s29/upgrade.test.ts"
+    "tests/s29/upgrade.test.ts",
+    "scripts/qualify-lifecycle.mjs",
+    "scripts/qualify-upgrade.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "One machine. Killed processes were tested at chosen points, power loss was not."
+   "limits": "One machine. Beyond about 10 agents at once, use PostgreSQL: [measured limits](operations/support-and-limits.md). Killed processes were tested at chosen points, power loss was not."
   },
   {
    "id": "persistence-postgres",
@@ -279,12 +282,14 @@
     "scripts/qualify-crash.mjs",
     "scripts/qualify-two-servers.mjs",
     "tests/s29/upgrade.test.ts",
-    "tests/s29/storeContracts.test.ts"
+    "tests/s29/storeContracts.test.ts",
+    "scripts/qualify-lifecycle.mjs",
+    "scripts/qualify-upgrade.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "PostgreSQL 16, up to two servers on one database. No managed provider, connection pooler or replica was tested."
+   "limits": "PostgreSQL 14 to 18, up to two servers on one database. PgBouncer was tested by hand, in transaction mode [with one setting](operations/support-and-limits.md#recommended-setups). No managed provider or replica was tested."
   },
   {
    "id": "crash-recovery",
@@ -513,7 +518,8 @@
     "tests/s26/gatePreconditions.test.ts",
     "scripts/qualify-golden-lifecycle.mjs",
     "tests/s32/releaseGate.test.ts",
-    "scripts/qualify-release-gate.mjs"
+    "scripts/qualify-release-gate.mjs",
+    "tests/contracts/freeze.test.ts"
    ],
    "runs": [
     "ci"
@@ -527,12 +533,14 @@
    "class": "QUALIFIED",
    "evidence": [
     "scripts/qualify-release-gate.mjs",
-    "tests/s32/gateCredential.test.ts"
+    "tests/s32/gateCredential.test.ts",
+    "tests/s35/gateScript.test.ts",
+    "scripts/qualify-lifecycle.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "GitHub Actions and plain shell. The sample project lives in this repository; no outside project uses it yet."
+   "limits": "GitHub Actions and plain shell, on Linux, macOS and Windows. The sample project lives in this repository; no outside project uses it yet."
   },
   {
    "id": "moody-blues-evidence",
@@ -621,7 +629,8 @@
     "lib/auth/__tests__/selfHosted.test.ts",
     "tests/s26/accessBoundary.test.ts",
     "tests/s27/localTrust.test.ts",
-    "scripts/qualify-local-trust.mjs"
+    "scripts/qualify-local-trust.mjs",
+    "tests/s35/adversarial.test.ts"
    ],
    "runs": [
     "ci"
@@ -645,7 +654,8 @@
    "evidence": [
     "tests/s34/portability.test.ts",
     "scripts/qualify-crash.mjs",
-    "scripts/qualify-distribution.mjs"
+    "scripts/qualify-distribution.mjs",
+    "scripts/qualify-lifecycle.mjs"
    ],
    "runs": [
     "ci"
@@ -663,27 +673,26 @@
     "scripts/qualify-golden-lifecycle.mjs",
     "scripts/qualify-replay.mjs",
     "scripts/qualify-distribution.mjs",
-    "scripts/qualify-guide.mjs"
+    "scripts/qualify-guide.mjs",
+    "scripts/qualify-lifecycle.mjs"
    ],
    "runs": [
     "ci"
    ],
-   "limits": "Runs from the packed npm package or a checkout. The package is not published. Commands outside the developer guide are tested less."
+   "limits": "Runs from the packed npm package or a checkout, on Linux, macOS and Windows. The package is not published. Commands outside the developer guide are tested less."
   },
   {
    "id": "container",
    "area": "Operate and secure",
    "name": "Container image",
-   "class": "PARTIALLY_QUALIFIED",
+   "class": "QUALIFIED",
    "evidence": [
-    "Dockerfile",
-    ".github/workflows/cloud-demo.yml"
+    "scripts/qualify-container.mjs"
    ],
    "runs": [
-    "ci",
-    "local"
+    "ci"
    ],
-   "limits": "CI builds and starts both images. An upgrade on an existing volume was not tested."
+   "limits": "Built from the Dockerfile, linux/amd64. CI upgrades a volume of 0.1.0-beta.1, kills the server, and restores a copy. It also starts the image of the public demo. No image is published."
   },
   {
    "id": "sdk-registries",
@@ -693,7 +702,8 @@
    "evidence": [
     "scripts/qualify-connectivity.mjs",
     "scripts/qualify-distribution.mjs",
-    "docs/architecture/api-stability.md"
+    "docs/architecture/api-stability.md",
+    "scripts/qualify-lifecycle.mjs"
    ],
    "runs": [
     "ci"

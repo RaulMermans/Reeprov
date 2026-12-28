@@ -1,0 +1,14 @@
+{
+  "result": "pass",
+  "from": "e8b54e03c8edcf5a6fc17fe49aa17031157a038f",
+  "store": "file",
+  "finished_at": "2026-12-27T22:11:43.254Z",
+  "steps": [
+    "the first beta records runs through its published SDK",
+    "a backup is made as documented",
+    "this release reads the same runs, calls and events",
+    "the published SDK and its old key go on recording",
+    "the project can be exported, deleted and imported",
+    "the way back: the backup is restored and the first beta reads it"
+  ]
+}
