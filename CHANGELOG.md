@@ -5,7 +5,7 @@ All notable changes to Reeprov will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.2.0-beta.1] - 2026-12-28
 
 ### Contracts
 - The HTTP API, SDKs, schemas, key permissions, gate decisions, exit codes, host contract and archive are frozen as the candidate for 1.0. A test refuses a change that breaks a client. [What is promised](docs/architecture/api-stability.md), [HTTP API](docs/api-reference.md)
@@ -157,7 +157,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Sprint P3 scientific-integrity correction (`p3.benchmark.v1.1`, evaluation v2): `se-d02` injected a true validation-success claim; provenance (stale/cross-run) was labeled contradicted; rumor-only intern causation was labeled contradicted; skipped-validation mapping claims ignored artifact evidence; primary accuracy/recall omitted missing predictions. See `docs/research/p3-oracle-audit.md`. Frozen baselines are unchanged.
 
-## [0.2.0-beta.1] - 2026-10-27
+### Earlier candidate notes (2026-10-27)
 
 External replay, checkpoint integrity and SDK contract (Sprints 12–13).
 
